@@ -55,8 +55,22 @@ post-publication recovery. Its final aggregate records R4-C0 through R4-C7
 The 2-of-3 policy proves threshold-signature mechanics, not that separate
 people or organisations held the keys. The durable verified copy on Bobs Mini
 is operator custody, not independent external custody. The signed publication
-is portable operator publication, not a remote registry. The broader external
-North Star therefore remains **Not yet**.
+is portable operator publication, not a remote registry.
+
+To close those external technical boundaries without manufacturing human facts
+that have not yet occurred, the R5 qualification stack
+([`contracts/component-complete/R5_EXTERNAL_NORTH_STAR.md`](contracts/component-complete/R5_EXTERNAL_NORTH_STAR.md),
+[`artifacts/component-complete/r5-qualification/`](artifacts/component-complete/r5-qualification/README.md))
+adds and verifies precommitted live OpenRouter HTTPS proposals inside `#![no_std]`
+Wasm (`exchange-service`), single-dispatch restart replay with zero secret
+leakage, cross-host 2PC `tlsn` (`v0.1.0-beta.1`) MPC-TLS origin provenance, live
+GHCR OCI v2 and GitHub Releases distribution and clean-directory HTTPS
+resolution, `#![no_std]` RFC 8032 Ed25519 signature verification inside
+`closure-evaluator`, a 16-case Wasm tamper matrix, and a ready-to-sign external
+human ceremony packet. Until genuinely separate external human custodians
+(2-of-3) and an independent human reviewer counter-sign that packet,
+`closure-evaluator` evaluates the authoritative R5 dossier to `not-yet` and the
+broader external North Star remains **Not yet**.
 
 The useful workflow remains deliberately narrow. Its language is
 `wasm-biotic:text-program@1`, its workspace is supplied inline, its ordinary

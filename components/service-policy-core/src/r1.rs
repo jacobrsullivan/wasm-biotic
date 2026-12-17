@@ -22,6 +22,9 @@ pub const DEPLOYMENT_PLAN_MEDIA_TYPE: &str =
 pub const DEPLOYMENT_STATE_MEDIA_TYPE: &str =
     "application/vnd.wasm-biotic.r1-deployment-state.v1+json";
 pub const WORK_STATE_SCHEMA: &str = "wasm-biotic.r1-work-state.v1";
+pub const PROVIDER_PROPOSAL_ENVELOPE_SCHEMA: &str = "wasm-biotic.provider-proposal-envelope.v1";
+pub const OPENROUTER_PROVIDER_POLICY: &str = "openrouter-chat-completions-v1";
+pub const OPENROUTER_DESTINATION_URL: &str = "https://openrouter.ai/api/v1/chat/completions";
 
 const CHANGE_REQUEST_SCHEMA: &str = "wasm-biotic.r1-change-request.v1";
 const PROGRAM_SCHEMA: &str = "wasm-biotic.text-program.v1";
@@ -65,9 +68,88 @@ struct CasPatch {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
-enum ProviderMode {
+pub enum ProviderMode {
     LocalFixture,
     Remote,
+    OpenrouterExchangeV1,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum EnvelopeSignatureAlgorithm {
+    Ed25519,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct UnsignedProviderProposalEnvelopeView<'a> {
+    schema: &'a str,
+    proposal_id: &'a str,
+    provider: &'a str,
+    model: &'a str,
+    destination_url: &'a str,
+    request_digest_hex: &'a str,
+    tree_digest_hex: &'a str,
+    artifact_digest_hex: &'a str,
+    prompt_body_digest_hex: &'a str,
+    response_body_digest_hex: &'a str,
+    effect_receipt_digest_hex: &'a str,
+    recommendation: &'a str,
+    external_transport_used: bool,
+    created_at_ms: u64,
+    expires_at_ms: u64,
+    idempotency_key: &'a str,
+}
+
+/// Signed live provider proposal envelope produced by `exchange-service` and
+/// verified across `factory-provider-proposal`, `validation-prove` and
+/// `review-candidate` when `provider_mode == "openrouter-exchange-v1"`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ProviderProposalEnvelopeV1 {
+    pub schema: String,
+    pub proposal_id: String,
+    pub provider: String,
+    pub model: String,
+    pub destination_url: String,
+    pub request_digest_hex: String,
+    pub tree_digest_hex: String,
+    pub artifact_digest_hex: String,
+    pub prompt_body_digest_hex: String,
+    pub response_body_digest_hex: String,
+    pub effect_receipt_digest_hex: String,
+    pub recommendation: String,
+    pub external_transport_used: bool,
+    pub created_at_ms: u64,
+    pub expires_at_ms: u64,
+    pub idempotency_key: String,
+    pub signed_digest: String,
+    pub key_id: String,
+    pub signature_algorithm: EnvelopeSignatureAlgorithm,
+    pub signature_hex: String,
+}
+
+impl ProviderProposalEnvelopeV1 {
+    fn unsigned_view(&self) -> UnsignedProviderProposalEnvelopeView<'_> {
+        UnsignedProviderProposalEnvelopeView {
+            schema: &self.schema,
+            proposal_id: &self.proposal_id,
+            provider: &self.provider,
+            model: &self.model,
+            destination_url: &self.destination_url,
+            request_digest_hex: &self.request_digest_hex,
+            tree_digest_hex: &self.tree_digest_hex,
+            artifact_digest_hex: &self.artifact_digest_hex,
+            prompt_body_digest_hex: &self.prompt_body_digest_hex,
+            response_body_digest_hex: &self.response_body_digest_hex,
+            effect_receipt_digest_hex: &self.effect_receipt_digest_hex,
+            recommendation: &self.recommendation,
+            external_transport_used: self.external_transport_used,
+            created_at_ms: self.created_at_ms,
+            expires_at_ms: self.expires_at_ms,
+            idempotency_key: &self.idempotency_key,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -79,6 +161,8 @@ struct ChangeRequest {
     package_version: String,
     entrypoint: String,
     provider_mode: ProviderMode,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    provider_envelope: Option<ProviderProposalEnvelopeV1>,
     files: Vec<InlineFile>,
     patch: CasPatch,
 }
@@ -639,7 +723,128 @@ fn validate_request(request: &ChangeRequest) -> Result<(String, u64), PolicyErro
             "patch expected digest/media does not match the base entrypoint",
         ));
     }
+    match request.provider_mode {
+        ProviderMode::LocalFixture | ProviderMode::Remote => {
+            if request.provider_envelope.is_some() {
+                return Err(error(
+                    "unexpected-r1-provider-envelope",
+                    "provider_envelope is permitted only for openrouter-exchange-v1",
+                ));
+            }
+        }
+        ProviderMode::OpenrouterExchangeV1 => {
+            let envelope = request.provider_envelope.as_ref().ok_or_else(|| {
+                error(
+                    "missing-r1-provider-envelope",
+                    "openrouter-exchange-v1 requires a signed provider_envelope",
+                )
+            })?;
+            validate_provider_envelope(request, envelope)?;
+        }
+    }
     Ok((tree, total))
+}
+
+fn candidate_intent_digest_hex(request: &ChangeRequest) -> Result<String, PolicyError> {
+    let mut intent = request.clone();
+    intent.provider_envelope = None;
+    Ok(hex_sha256(&canonical_bytes(&intent)?))
+}
+
+fn validate_lower_hex_bytes(field: &str, value: &str, byte_len: usize) -> Result<(), PolicyError> {
+    if value.len() != byte_len * 2
+        || !value
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+    {
+        return Err(error(
+            "invalid-r1-provider-signature",
+            format!("{field} must be {} lower-case hex characters", byte_len * 2),
+        ));
+    }
+    Ok(())
+}
+
+fn validate_provider_envelope(
+    request: &ChangeRequest,
+    envelope: &ProviderProposalEnvelopeV1,
+) -> Result<(), PolicyError> {
+    if envelope.schema != PROVIDER_PROPOSAL_ENVELOPE_SCHEMA
+        || envelope.provider != OPENROUTER_PROVIDER_POLICY
+        || envelope.destination_url != OPENROUTER_DESTINATION_URL
+        || envelope.proposal_id.trim().is_empty()
+        || envelope.model.trim().is_empty()
+        || !envelope.external_transport_used
+        || (envelope.recommendation != "validate" && envelope.recommendation != "reject")
+    {
+        return Err(error(
+            "invalid-r1-provider-envelope",
+            "provider_envelope does not match closed R5 OpenRouter proposal schema",
+        ));
+    }
+    for (field, value) in [
+        (
+            "provider_envelope.request_digest_hex",
+            envelope.request_digest_hex.as_str(),
+        ),
+        (
+            "provider_envelope.tree_digest_hex",
+            envelope.tree_digest_hex.as_str(),
+        ),
+        (
+            "provider_envelope.artifact_digest_hex",
+            envelope.artifact_digest_hex.as_str(),
+        ),
+        (
+            "provider_envelope.prompt_body_digest_hex",
+            envelope.prompt_body_digest_hex.as_str(),
+        ),
+        (
+            "provider_envelope.response_body_digest_hex",
+            envelope.response_body_digest_hex.as_str(),
+        ),
+        (
+            "provider_envelope.effect_receipt_digest_hex",
+            envelope.effect_receipt_digest_hex.as_str(),
+        ),
+        (
+            "provider_envelope.idempotency_key",
+            envelope.idempotency_key.as_str(),
+        ),
+        (
+            "provider_envelope.signed_digest",
+            envelope.signed_digest.as_str(),
+        ),
+    ] {
+        validate_sha256_hex(field, value)?;
+    }
+    let key_digest = envelope.key_id.strip_prefix("sha256:").ok_or_else(|| {
+        error(
+            "invalid-r1-provider-key-id",
+            "provider_envelope.key_id must use sha256:<hex>",
+        )
+    })?;
+    validate_sha256_hex("provider_envelope.key_id", key_digest)?;
+    validate_lower_hex_bytes(
+        "provider_envelope.signature_hex",
+        &envelope.signature_hex,
+        64,
+    )?;
+    let expected_signed_digest = hex_sha256(&canonical_bytes(&envelope.unsigned_view())?);
+    if expected_signed_digest != envelope.signed_digest {
+        return Err(error(
+            "r1-provider-envelope-digest-mismatch",
+            "provider_envelope.signed_digest does not match canonical unsigned envelope bytes",
+        ));
+    }
+    let expected_intent_digest = candidate_intent_digest_hex(request)?;
+    if envelope.request_digest_hex != expected_intent_digest {
+        return Err(error(
+            "r1-provider-intent-digest-mismatch",
+            "provider_envelope.request_digest_hex is not bound to this exact candidate intent",
+        ));
+    }
+    Ok(())
 }
 
 fn file(path: &str, media_type: &str, content: String) -> InlineFile {
@@ -701,6 +906,7 @@ pub fn canonical_positive_fixture_bytes(label: &str) -> Vec<u8> {
         package_version: "1.0.0".to_string(),
         entrypoint: entrypoint.to_string(),
         provider_mode: ProviderMode::LocalFixture,
+        provider_envelope: None,
         files: vec![
             file(entrypoint, PROGRAM_MEDIA_TYPE, base_content.clone()),
             file(
@@ -718,6 +924,70 @@ pub fn canonical_positive_fixture_bytes(label: &str) -> Vec<u8> {
         },
     };
     canonical_bytes(&request).expect("positive fixture is serializable")
+}
+
+/// Builds the deterministic R5 candidate intent (`provider_mode:
+/// "openrouter-exchange-v1"`, `provider_envelope: None`) and returns
+/// `(intent_bytes, intent_digest_hex, patched_tree_digest_hex, artifact_digest_hex)`
+/// so `exchange-service` can obtain a live OpenRouter proposal bound to these
+/// exact digests before job submission.
+#[must_use]
+pub fn canonical_openrouter_intent_fixture(label: &str) -> (Vec<u8>, String, String, String) {
+    let base_bytes = canonical_positive_fixture_bytes(label);
+    let mut request: ChangeRequest =
+        parse_canonical(&base_bytes, "positive fixture").expect("valid positive fixture");
+    request.provider_mode = ProviderMode::OpenrouterExchangeV1;
+    request.provider_envelope = None;
+    let intent_bytes = canonical_bytes(&request).expect("openrouter intent serializable");
+    let intent_digest_hex = hex_sha256(&intent_bytes);
+
+    let mut patched_files = request.files.clone();
+    let target = patched_files
+        .iter_mut()
+        .find(|item| item.path == request.patch.path)
+        .expect("patch target exists");
+    target
+        .media_type
+        .clone_from(&request.patch.replacement_media_type);
+    target
+        .content
+        .clone_from(&request.patch.replacement_content);
+    target
+        .digest_hex
+        .clone_from(&request.patch.replacement_digest_hex);
+    let (patched_tree_digest_hex, _) = validate_files(&patched_files).expect("patched files valid");
+    let program: Program =
+        parse_canonical(request.patch.replacement_content.as_bytes(), "text program")
+            .expect("replacement program valid");
+    let bytecode = compile_program(&program).expect("replacement program compiles");
+    let artifact_digest_hex = hex_sha256(&bytecode);
+    (
+        intent_bytes,
+        intent_digest_hex,
+        patched_tree_digest_hex,
+        artifact_digest_hex,
+    )
+}
+
+/// Attaches a signed [`ProviderProposalEnvelopeV1`] returned by
+/// `exchange-service` to its pre-exchange `openrouter-exchange-v1` candidate
+/// intent and returns canonical `ChangeRequest` bytes for `POST /v1/jobs`.
+pub fn attach_openrouter_provider_envelope(
+    intent_bytes: &[u8],
+    envelope: ProviderProposalEnvelopeV1,
+) -> Result<Vec<u8>, PolicyError> {
+    let mut request: ChangeRequest = parse_canonical(intent_bytes, "R5 candidate intent")?;
+    if request.provider_mode != ProviderMode::OpenrouterExchangeV1
+        || request.provider_envelope.is_some()
+    {
+        return Err(error(
+            "invalid-r1-openrouter-intent",
+            "intent bytes must declare openrouter-exchange-v1 without an existing envelope",
+        ));
+    }
+    request.provider_envelope = Some(envelope);
+    let _ = validate_request(&request)?;
+    canonical_bytes(&request)
 }
 
 fn validate_program(program: &Program) -> Result<(), PolicyError> {
@@ -1371,41 +1641,79 @@ fn provider_proposal(
             "provider policy may be evaluated only once per immutable built state",
         ));
     }
-    if state.request.provider_mode != ProviderMode::LocalFixture {
-        return Err(error(
-            "external-transport-disabled",
-            "remote provider modes are unavailable in the bounded-local R1 profile",
-        ));
-    }
     let artifact = state.artifact.as_ref().ok_or_else(|| {
         error(
             "missing-r1-artifact",
             "provider proposal requires an artifact",
         )
     })?;
-    let material = (
-        "wasm-biotic.r1-provider-request.v1",
-        state.request_digest_hex.as_str(),
-        state.current_tree_digest_hex.as_str(),
-        artifact.digest_hex.as_str(),
-        LOCAL_MODEL,
-    );
-    let request_digest_hex = hex_sha256(&canonical_bytes(&material)?);
-    let response = format!(
-        "local-fixture|validate|{}|{}",
-        state.current_tree_digest_hex, artifact.digest_hex
-    );
-    state.records.provider = Some(record(ProviderRecord {
-        operation: Operation::FactoryProviderProposal.as_str().to_string(),
-        input_state_digest_hex: invocation.input_digest_hex.to_string(),
-        policy: "local-fixture".to_string(),
-        model: LOCAL_MODEL.to_string(),
-        request_digest_hex,
-        response_digest_hex: hex_sha256(response.as_bytes()),
-        recommendation: "validate".to_string(),
-        external_transport_used: false,
-        producer_component_hex: invocation.service_component_hex.to_string(),
-    })?);
+    match state.request.provider_mode {
+        ProviderMode::LocalFixture => {
+            let material = (
+                "wasm-biotic.r1-provider-request.v1",
+                state.request_digest_hex.as_str(),
+                state.current_tree_digest_hex.as_str(),
+                artifact.digest_hex.as_str(),
+                LOCAL_MODEL,
+            );
+            let request_digest_hex = hex_sha256(&canonical_bytes(&material)?);
+            let response = format!(
+                "local-fixture|validate|{}|{}",
+                state.current_tree_digest_hex, artifact.digest_hex
+            );
+            state.records.provider = Some(record(ProviderRecord {
+                operation: Operation::FactoryProviderProposal.as_str().to_string(),
+                input_state_digest_hex: invocation.input_digest_hex.to_string(),
+                policy: "local-fixture".to_string(),
+                model: LOCAL_MODEL.to_string(),
+                request_digest_hex,
+                response_digest_hex: hex_sha256(response.as_bytes()),
+                recommendation: "validate".to_string(),
+                external_transport_used: false,
+                producer_component_hex: invocation.service_component_hex.to_string(),
+            })?);
+        }
+        ProviderMode::OpenrouterExchangeV1 => {
+            let envelope = state.request.provider_envelope.as_ref().ok_or_else(|| {
+                error(
+                    "missing-r1-provider-envelope",
+                    "openrouter-exchange-v1 requires a signed provider_envelope",
+                )
+            })?;
+            validate_provider_envelope(&state.request, envelope)?;
+            if envelope.tree_digest_hex != state.current_tree_digest_hex
+                || envelope.artifact_digest_hex != artifact.digest_hex
+            {
+                return Err(error(
+                    "r1-provider-envelope-lineage-mismatch",
+                    "provider_envelope does not bind the exact patched tree and compiled artifact",
+                ));
+            }
+            if envelope.recommendation != "validate" {
+                return Err(error(
+                    "r1-provider-proposal-rejected",
+                    "external provider proposal did not recommend candidate validation",
+                ));
+            }
+            state.records.provider = Some(record(ProviderRecord {
+                operation: Operation::FactoryProviderProposal.as_str().to_string(),
+                input_state_digest_hex: invocation.input_digest_hex.to_string(),
+                policy: OPENROUTER_PROVIDER_POLICY.to_string(),
+                model: envelope.model.clone(),
+                request_digest_hex: envelope.prompt_body_digest_hex.clone(),
+                response_digest_hex: envelope.response_body_digest_hex.clone(),
+                recommendation: "validate".to_string(),
+                external_transport_used: true,
+                producer_component_hex: invocation.service_component_hex.to_string(),
+            })?);
+        }
+        ProviderMode::Remote => {
+            return Err(error(
+                "external-transport-disabled",
+                "remote provider modes are unavailable in the bounded-local R1 profile",
+            ));
+        }
+    }
     // Provider policy enriches the built candidate; it does not manufacture a
     // build or advance validation state.
     state_output(&state)
@@ -1420,15 +1728,48 @@ fn validation_body(
         .as_ref()
         .ok_or_else(|| error("missing-r1-artifact", "validation requires an artifact"))?;
     let provider = record_ref(&state.records.provider, "provider")?;
-    if provider.body.policy != "local-fixture"
-        || provider.body.model != LOCAL_MODEL
-        || provider.body.recommendation != "validate"
-        || provider.body.external_transport_used
-    {
-        return Err(error(
-            "invalid-r1-provider-record",
-            "validation requires the exact bounded-local provider policy record",
-        ));
+    match state.request.provider_mode {
+        ProviderMode::LocalFixture => {
+            if provider.body.policy != "local-fixture"
+                || provider.body.model != LOCAL_MODEL
+                || provider.body.recommendation != "validate"
+                || provider.body.external_transport_used
+            {
+                return Err(error(
+                    "invalid-r1-provider-record",
+                    "validation requires the exact bounded-local provider policy record",
+                ));
+            }
+        }
+        ProviderMode::OpenrouterExchangeV1 => {
+            let envelope = state.request.provider_envelope.as_ref().ok_or_else(|| {
+                error(
+                    "missing-r1-provider-envelope",
+                    "openrouter-exchange-v1 validation requires provider_envelope",
+                )
+            })?;
+            validate_provider_envelope(&state.request, envelope)?;
+            if provider.body.policy != OPENROUTER_PROVIDER_POLICY
+                || provider.body.model != envelope.model
+                || provider.body.recommendation != "validate"
+                || !provider.body.external_transport_used
+                || provider.body.request_digest_hex != envelope.prompt_body_digest_hex
+                || provider.body.response_digest_hex != envelope.response_body_digest_hex
+                || envelope.tree_digest_hex != state.current_tree_digest_hex
+                || envelope.artifact_digest_hex != artifact.digest_hex
+            {
+                return Err(error(
+                    "invalid-r1-provider-record",
+                    "validation requires an exact verified OpenRouter exchange provider record",
+                ));
+            }
+        }
+        ProviderMode::Remote => {
+            return Err(error(
+                "external-transport-disabled",
+                "remote provider modes are unavailable in the bounded-local R1 profile",
+            ));
+        }
     }
     let mut test_files = Vec::new();
     let mut observations = Vec::new();
@@ -1528,18 +1869,35 @@ fn review_candidate(
     let build = record_ref(&state.records.build, "build")?;
     let provider = record_ref(&state.records.provider, "provider")?;
     let validation = record_ref(&state.records.validation, "validation")?;
+    let (provider_check_label, provider_approved) = match state.request.provider_mode {
+        ProviderMode::LocalFixture => (
+            "local-fixture-provider-policy",
+            provider.body.policy == "local-fixture" && !provider.body.external_transport_used,
+        ),
+        ProviderMode::OpenrouterExchangeV1 => (
+            "openrouter-exchange-provider-policy",
+            provider.body.policy == OPENROUTER_PROVIDER_POLICY
+                && provider.body.external_transport_used
+                && provider.body.recommendation == "validate",
+        ),
+        ProviderMode::Remote => {
+            return Err(error(
+                "external-transport-disabled",
+                "remote provider modes are unavailable in the bounded-local R1 profile",
+            ));
+        }
+    };
     let checks = vec![
         "cas-source-change".to_string(),
         "component-compiler-bytecode".to_string(),
-        "local-fixture-provider-policy".to_string(),
+        provider_check_label.to_string(),
         "discovered-tests-green".to_string(),
         "exact-content-lineage".to_string(),
     ];
     let approved = patch.body.source_changed
         && patch.body.path.starts_with("src/")
         && build.body.source_tree_digest_hex == state.current_tree_digest_hex
-        && provider.body.policy == "local-fixture"
-        && !provider.body.external_transport_used
+        && provider_approved
         && validation.body.total_tests > 0
         && validation.body.all_passed
         && validation.body.artifact_digest_hex == build.body.artifact_digest_hex;
@@ -2102,36 +2460,83 @@ pub fn verify_resolved_work_state(bytes: &[u8]) -> Result<ResolvedWorkSummary, P
             "source change/build records do not identify the exact patched artifact",
         ));
     }
-    if provider.body.policy != "local-fixture"
-        || provider.body.model != LOCAL_MODEL
-        || provider.body.recommendation != "validate"
-        || provider.body.external_transport_used
-        || validation.body.provider_record_digest_hex != provider.digest_hex
-    {
-        return Err(error(
-            "r1-provider-closure-mismatch",
-            "resolved work lacks the exact bounded-local provider/model policy",
-        ));
-    }
-    let expected_provider_material = (
-        "wasm-biotic.r1-provider-request.v1",
-        state.request_digest_hex.as_str(),
-        state.current_tree_digest_hex.as_str(),
-        artifact.digest_hex.as_str(),
-        LOCAL_MODEL,
-    );
-    let expected_provider_response = format!(
-        "local-fixture|validate|{}|{}",
-        state.current_tree_digest_hex, artifact.digest_hex
-    );
-    if provider.body.request_digest_hex
-        != hex_sha256(&canonical_bytes(&expected_provider_material)?)
-        || provider.body.response_digest_hex != hex_sha256(expected_provider_response.as_bytes())
-    {
-        return Err(error(
-            "r1-provider-digest-mismatch",
-            "provider request/response digests are not reproducible",
-        ));
+    match state.request.provider_mode {
+        ProviderMode::LocalFixture => {
+            if provider.body.policy != "local-fixture"
+                || provider.body.model != LOCAL_MODEL
+                || provider.body.recommendation != "validate"
+                || provider.body.external_transport_used
+                || validation.body.provider_record_digest_hex != provider.digest_hex
+            {
+                return Err(error(
+                    "r1-provider-closure-mismatch",
+                    "resolved work lacks the exact bounded-local provider/model policy",
+                ));
+            }
+            let expected_provider_material = (
+                "wasm-biotic.r1-provider-request.v1",
+                state.request_digest_hex.as_str(),
+                state.current_tree_digest_hex.as_str(),
+                artifact.digest_hex.as_str(),
+                LOCAL_MODEL,
+            );
+            let expected_provider_response = format!(
+                "local-fixture|validate|{}|{}",
+                state.current_tree_digest_hex, artifact.digest_hex
+            );
+            if provider.body.request_digest_hex
+                != hex_sha256(&canonical_bytes(&expected_provider_material)?)
+                || provider.body.response_digest_hex
+                    != hex_sha256(expected_provider_response.as_bytes())
+            {
+                return Err(error(
+                    "r1-provider-digest-mismatch",
+                    "provider request/response digests are not reproducible",
+                ));
+            }
+        }
+        ProviderMode::OpenrouterExchangeV1 => {
+            let envelope = state.request.provider_envelope.as_ref().ok_or_else(|| {
+                error(
+                    "r1-provider-closure-mismatch",
+                    "resolved openrouter-exchange-v1 work lacks provider_envelope",
+                )
+            })?;
+            validate_provider_envelope(&state.request, envelope)?;
+            if provider.body.policy != OPENROUTER_PROVIDER_POLICY
+                || provider.body.model != envelope.model
+                || provider.body.recommendation != "validate"
+                || !provider.body.external_transport_used
+                || validation.body.provider_record_digest_hex != provider.digest_hex
+                || envelope.tree_digest_hex != state.current_tree_digest_hex
+                || envelope.artifact_digest_hex != artifact.digest_hex
+                || envelope.recommendation != "validate"
+                || !review
+                    .body
+                    .checks
+                    .iter()
+                    .any(|check| check == "openrouter-exchange-provider-policy")
+            {
+                return Err(error(
+                    "r1-provider-closure-mismatch",
+                    "resolved work lacks the exact verified OpenRouter exchange provider policy",
+                ));
+            }
+            if provider.body.request_digest_hex != envelope.prompt_body_digest_hex
+                || provider.body.response_digest_hex != envelope.response_body_digest_hex
+            {
+                return Err(error(
+                    "r1-provider-digest-mismatch",
+                    "OpenRouter provider request/response digests do not match signed envelope",
+                ));
+            }
+        }
+        ProviderMode::Remote => {
+            return Err(error(
+                "r1-provider-closure-mismatch",
+                "remote provider mode cannot resolve in bounded R1/R5 closure",
+            ));
+        }
     }
 
     let test_paths = state
@@ -2650,5 +3055,83 @@ mod tests {
             AuthorityClass::PromotionControl
         );
         assert!(operation_policy(Operation::DeploymentActivate).approval_required);
+    }
+
+    #[test]
+    fn openrouter_exchange_v1_completes_pipeline_and_rejects_misbound_envelopes() {
+        let (intent_bytes, intent_digest, tree_digest, artifact_digest) =
+            canonical_openrouter_intent_fixture("r5-live-proposal");
+        let mut envelope = ProviderProposalEnvelopeV1 {
+            schema: PROVIDER_PROPOSAL_ENVELOPE_SCHEMA.to_string(),
+            proposal_id: "r5-openrouter-proposal-01".to_string(),
+            provider: OPENROUTER_PROVIDER_POLICY.to_string(),
+            model: "openai/gpt-4o-mini".to_string(),
+            destination_url: OPENROUTER_DESTINATION_URL.to_string(),
+            request_digest_hex: intent_digest,
+            tree_digest_hex: tree_digest,
+            artifact_digest_hex: artifact_digest,
+            prompt_body_digest_hex: "1".repeat(64),
+            response_body_digest_hex: "2".repeat(64),
+            effect_receipt_digest_hex: "3".repeat(64),
+            recommendation: "validate".to_string(),
+            external_transport_used: true,
+            created_at_ms: 1_765_900_000_000,
+            expires_at_ms: 1_893_456_000_000,
+            idempotency_key: "4".repeat(64),
+            signed_digest: "0".repeat(64),
+            key_id: format!("sha256:{}", "5".repeat(64)),
+            signature_algorithm: EnvelopeSignatureAlgorithm::Ed25519,
+            signature_hex: "ab".repeat(64),
+        };
+        envelope.signed_digest = hex_sha256(&canonical_bytes(&envelope.unsigned_view()).unwrap());
+        let mut bytes =
+            attach_openrouter_provider_envelope(&intent_bytes, envelope.clone()).unwrap();
+        let mut media = CHANGE_REQUEST_MEDIA_TYPE;
+        for operation in [
+            Operation::WorkspaceOpen,
+            Operation::WorkspaceSnapshot,
+            Operation::WorkspacePatch,
+            Operation::CandidateBuild,
+            Operation::FactoryProviderProposal,
+            Operation::ValidationProve,
+            Operation::ReviewCandidate,
+            Operation::PackagePublish,
+            Operation::PackageVerify,
+            Operation::EvidencePublish,
+            Operation::EvidenceResolve,
+        ] {
+            let out = invoke(operation, media, &bytes).unwrap();
+            bytes = out.bytes;
+            media = WORK_STATE_MEDIA_TYPE;
+        }
+        let summary = verify_resolved_work_state(&bytes).unwrap();
+        assert_eq!(summary.provider_policy, OPENROUTER_PROVIDER_POLICY);
+        assert!(summary.review_approved);
+        assert!(summary.package_verified);
+        assert!(summary.evidence_resolved);
+        assert_eq!(summary.operation_history.len(), 12);
+
+        // Misbound artifact digest fails closed inside FactoryProviderProposal
+        let mut wrong_art = envelope;
+        wrong_art.artifact_digest_hex = "f".repeat(64);
+        wrong_art.signed_digest = hex_sha256(&canonical_bytes(&wrong_art.unsigned_view()).unwrap());
+        let mut bad_bytes = attach_openrouter_provider_envelope(&intent_bytes, wrong_art).unwrap();
+        let mut bad_media = CHANGE_REQUEST_MEDIA_TYPE;
+        for operation in [
+            Operation::WorkspaceOpen,
+            Operation::WorkspaceSnapshot,
+            Operation::WorkspacePatch,
+            Operation::CandidateBuild,
+        ] {
+            let out = invoke(operation, bad_media, &bad_bytes).unwrap();
+            bad_bytes = out.bytes;
+            bad_media = WORK_STATE_MEDIA_TYPE;
+        }
+        assert_eq!(
+            invoke(Operation::FactoryProviderProposal, bad_media, &bad_bytes)
+                .unwrap_err()
+                .code,
+            "r1-provider-envelope-lineage-mismatch"
+        );
     }
 }

@@ -121,11 +121,15 @@ def build(args: argparse.Namespace) -> dict[str, object]:
             }
         )
 
+    max_response_headers = getattr(args, "max_response_headers", 16)
+    max_response_header_bytes = getattr(args, "max_response_header_bytes", 16384)
     for name, value in (
         ("max-url-bytes", args.max_url_bytes),
         ("max-body-bytes", args.max_body_bytes),
         ("max-timeout-ms", args.max_timeout_ms),
         ("max-concurrency", args.max_concurrency),
+        ("max-response-headers", max_response_headers),
+        ("max-response-header-bytes", max_response_header_bytes),
     ):
         if value <= 0:
             fail(f"{name} must be positive")
@@ -155,8 +159,8 @@ def build(args: argparse.Namespace) -> dict[str, object]:
         },
         "response_headers": {
             "exposed_names": ["content-type"],
-            "max_count": 16,
-            "max_total_bytes": 16384,
+            "max_count": max_response_headers,
+            "max_total_bytes": max_response_header_bytes,
         },
         "max_url_bytes": args.max_url_bytes,
         "max_request_body_bytes": args.max_body_bytes,
@@ -186,6 +190,8 @@ def parser() -> argparse.ArgumentParser:
     value.add_argument("--max-body-bytes", type=int, default=1_048_576)
     value.add_argument("--max-timeout-ms", type=int, default=10_000)
     value.add_argument("--max-concurrency", type=int, default=2)
+    value.add_argument("--max-response-headers", type=int, default=16)
+    value.add_argument("--max-response-header-bytes", type=int, default=16384)
     value.add_argument("--out", required=True, type=Path)
     return value
 

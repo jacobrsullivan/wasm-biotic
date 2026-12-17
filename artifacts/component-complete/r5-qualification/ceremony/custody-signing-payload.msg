@@ -1,0 +1,2 @@
+wasm-biotic.r5-external-custody.release.v1
+sha256:aef4d5db7645aa6ff98784b4efb4a0a2aaf94097a2e78f9e9e01f258fcbb5940

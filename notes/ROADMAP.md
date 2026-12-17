@@ -1,14 +1,14 @@
 # Wasm-Biotic Roadmap
 
 - **Status authority:** this file
-- **Last reviewed:** 2026-08-04
-- **Current completed phase:** R4 — reproducible multi-platform release and key governance
-- **Next phase:** R5 — reassess the external operational North Star
-- **Architecture invariant:** **Satisfied for the exact R4 release**
+- **Last reviewed:** 2026-12-17
+- **Current completed phase:** R4 — reproducible multi-platform release and key governance (`R5` technical & cryptographic qualification stack complete; awaiting external human `R5-C4`/`R5-C5` ceremony signatures)
+- **Next phase:** R5 human counter-signature ceremony (`R5-C4` 2-of-3 external custodians + `R5-C5` independent human reviewer), followed by R6 Simplex sentinel principal
+- **Architecture invariant:** **Satisfied for the exact R4 release and R5 qualification cohort**
 - **Formal aggregate `component_complete_claim`:** `true` for the exact signed
   R4 closure; the signed publication and final aggregate are the identity
   authorities
-- **External operational North Star:** **Not yet**
+- **External operational North Star:** **Not yet** (`R5-C0` through `R5-C3`, `#![no_std]` Wasm `closure-evaluator` Ed25519 evaluation, and 16-case Wasm tamper matrix verified; pending external human `R5-C4`/`R5-C5` counter-signatures)
 - **Production workload model:** WebAssembly Component Model only
 - **Native `aiaf-v1` implementation:** transitional behavioural oracle only
 
@@ -558,7 +558,8 @@ remains evidence for its disabled-HTTP cohort only.
 | R2 | **Complete — historical baseline** | Per-consumer alias authority, graph-qualified ownership and independently reproduced lifecycle. |
 | R3 | **Complete — retained runtime baseline** | Tightly bounded external transport without native provider, retry, workflow or policy semantics. |
 | R4 | **Complete — current release** | Frozen source, multi-host component/native reproduction, two closed targets, threshold governance, exact SBOM, signed publication, public-only recovery and durable operator custody. |
-| R5 | **Next — Not yet** | Reassess the external operational North Star using genuinely external evidence. |
+| R5 | **Next — Not yet** | Reassess the external operational North Star using genuinely external evidence, including `DECO` / TLSNotary zero-knowledge TLS 1.3 live-provider provenance attestation. |
+| R6 | **Planned — downstream** | Versioned contract evolution (`wasm-biotic:factory@0.2.0`) adding an epoch-pinned Simplex sentinel/watchdog component principal for independent post-boot rollback assurance. |
 
 ### R0 — Establish the component-complete release baseline
 
@@ -731,18 +732,103 @@ the compact retained release record linked in section 12.
 
 ### R5 — Reassess the external North Star
 
-**Status:** **Not yet**
+**Status:** **Not yet — technical & cryptographic qualification stack verified; ready for external human `R5-C4`/`R5-C5` ceremony counter-signatures**
 
-External closure still requires fresh source precommit, a real qualified
-provider interaction, custody controlled outside the current operator,
-independent reviewer signature, persisted dossier reopen/evaluation and
-explicit external publication authority. A remote registry, if chosen, must be
-exercised as a real distribution and resolution path rather than inferred from
-a local signed directory.
+Normative specification:
+[`contracts/component-complete/R5_EXTERNAL_NORTH_STAR.md`](../contracts/component-complete/R5_EXTERNAL_NORTH_STAR.md)
+and
+[`contracts/component-complete/decisions/CD-0003-r5-external-north-star-v1.md`](../contracts/component-complete/decisions/CD-0003-r5-external-north-star-v1.md).
+Retained qualification artifacts and ready-to-sign external human ceremony
+packets:
+[`artifacts/component-complete/r5-qualification/`](../artifacts/component-complete/r5-qualification/README.md).
 
-Only the `closure-evaluator` component may interpret that dossier. The native
-substrate may verify signatures and store bytes but may not decide whether the
-North Star is closed.
+The R5 engineering, live-provider, MPC-TLS, registry-distribution and
+in-component Wasm dossier verification stack is implemented and verified without
+changing `wit/wasm-biotic/*.wit`, `kernel/` source or `kernel/native-tcb.json`:
+
+1. **`R5-C0` — Fresh Source & Graph Precommit (`tools/r5-dossier.py precommit`):**
+   Freezes the candidate repository tree digest, WIT package digest, native TCB
+   inventory digest, signed 22-component R5 graph manifest digest, offline leaf
+   certifier public key and signed HTTP transport constraint digest prior to live
+   external calls.
+2. **`R5-C1` — Live OpenRouter HTTPS Cycle in `#![no_std]` Wasm
+   (`exchange-service` + `service-policy-core`):**
+   `exchange-service` builds a deterministic OpenRouter Chat Completions JSON
+   request in Wasm, commits a durable `TransportOutbox` record before calling
+   `http-transport.start` against `https://openrouter.ai/api/v1/chat/completions`
+   under a signed `wasm-biotic.http-transport-constraints.v1` ceiling, parses and
+   validates the live completion in Wasm, signs
+   `wasm-biotic.provider-proposal-envelope.v1` via `key-service`, proves
+   zero-dispatch restart replay (`restart_replay_http_entries: 0`) and zero
+   credential leakage across durable mechanism state, and completes the full
+   6-worker, 12-operation factory job under `provider_mode:
+   "openrouter-exchange-v1"`.
+3. **`R5-C2` — Cross-Host 2PC `tlsn` (`v0.1.0-beta.1`) MPC-TLS Provenance Witness
+   (`tools/r5-tlsn-witness/`):**
+   Executes a real two-party DEAP MPC-TLS split-handshake session across separate
+   physical hosts (`bobs-mac-mini` Prover and `navillus` Linux Notary) against
+   `openrouter.ai:443`. The resulting `presentation.tlsn` redacts credential
+   header bytes before leaving the Prover, verifies offline against Mozilla
+   WebPKI roots and the Notary's secp256k1 verifying key, proves byte-for-byte
+   SHA-256 prompt equality with the Wasm-constructed request body, and produces a
+   domain-separated Ed25519 witness (`wasm-biotic.r5-tls-provenance-witness.v1`).
+4. **`R5-C3` — Live External Registry & Release Resolution
+   (`tools/r5-external-registry.py`):**
+   Publishes the content-addressed R5 artifacts to GHCR OCI Distribution v2
+   (`ghcr.io/jacobrsullivan/wasm-biotic:r5-qualification`) and GitHub Releases
+   (`r5-qualification`), then freshly pulls and verifies byte-for-byte SHA-256
+   equality across both HTTPS channels into an empty directory.
+5. **`R5-C4` & `R5-C5` — Component-Owned `#![no_std]` RFC 8032 Ed25519 Dossier
+   Evaluation & Ready-to-Sign External Human Ceremony Packet
+   (`components/closure-evaluator` + `tools/r5-ceremony.py`):**
+   `closure-evaluator` resolves all six evidence blobs directly from `blob-store`
+   inside `wasm-biotic-kernel`, verifies cross-artifact digest lineage, enforces
+   6-key pairwise disjointness across $\{K_{\text{leaf}}, K_{\text{notary}},
+   K_{c1}, K_{c2}, K_{c3}, K_{\text{rev}}\}$, and verifies detached RFC 8032
+   Ed25519 signatures in pure `#![no_std]` Rust inside WebAssembly. A 16-case
+   Wasm negative-control matrix (`negative-controls.json`) verifies an isolated
+   6-key positive control (`status: "closed"` with rehearsal keys immediately
+   destroyed), five `not-yet` policy/rehearsal blockers, and ten fail-closed
+   cryptographic and lineage tamper rejections.
+
+In strict adherence to epistemic hygiene, the authoritative repository dossier
+contains unsigned human ceremony packets (`external-custody-attestation.json` and
+`independent-review-attestation.json`), so `closure-evaluator` returns
+`status: "not-yet"` with explicit blockers
+`["pending-external-custodian-quorum", "pending-independent-human-reviewer-signature"]`,
+and `operational_decision` remains `"not_yet"` until genuinely separate external
+human custodians (2-of-3) and an independent human reviewer counter-sign the
+published ceremony bundle.
+
+### R6 — Epoch-pinned Simplex sentinel principal for post-boot rollback assurance
+
+**Status:** **Planned — downstream (`wasm-biotic:factory@0.2.0`)**
+
+Under `wasm-biotic:factory@0.1.0`, the native substrate automatically falls
+back to the verified last-known-good graph on boot, parse, link or trap
+failure, while post-boot health interpretation and rollback requests execute
+inside the activated successor graph's `operations-service` and
+`supervisor-reducer` components. In self-improving successor epochs, an evolved
+graph that boots cleanly without trapping could still contain a logic or
+liveness defect in its own observation/rollback path while holding the
+single-owner activation handle.
+
+R6 closes that Simplex runtime-assurance gap in a versioned contract update
+(`wasm-biotic:factory@0.2.0`) without moving health or rollback policy into
+native code:
+
+1. Introduce an **epoch-pinned Sentinel / Watchdog component principal**
+   isolated outside the mutable supervisor, worker and capability-service
+   upgrade subgraph.
+2. Require the Sentinel component's digest and principal seed to remain pinned
+   across ordinary self-improvement activations (rotatable only through an
+   explicit operator governance ceremony).
+3. Grant the Sentinel principal independent post-boot observation and
+   `activation` rollback authority to the verified last-known-good graph so a
+   non-trapping regression in an evolved successor cannot suppress fallback.
+4. Keep the native substrate strictly policy-neutral: post-boot health
+   evaluation and rollback decisions remain 100% inside the digest-admitted
+   `#![no_std]` Sentinel component, never in native `kernel/` code.
 
 ## 11. Canonical verification procedure
 

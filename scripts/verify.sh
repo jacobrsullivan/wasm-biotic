@@ -20,7 +20,7 @@ run_record() {
 run_python() {
   require_openssl3
   python3 -m unittest discover -s "$repository/tools" -p 'test_*.py'
-  python3 -m unittest "$repository/kernel/tools/test_native_tcb_inventory.py"
+  python3 -m unittest discover -s "$repository/kernel/tools" -p 'test_native_tcb_inventory.py'
   build_kernel_fixtures
   python3 "$repository/kernel/tools/native_tcb_inventory.py" --check
 }
@@ -70,12 +70,16 @@ build_kernel_fixtures() {
 
 run_components() {
   build_component_test_fixtures
+  rm -rf "$target_root/component-test-fixtures"
   CARGO_TARGET_DIR="$target_root/components" cargo test --locked \
     --manifest-path "$repository/components/Cargo.toml" --workspace --all-targets
+  rm -rf "$target_root/components"
   CARGO_TARGET_DIR="$target_root/supervisor" cargo test --locked \
     --manifest-path "$repository/components/supervisor-reducer/Cargo.toml" --all-targets
+  rm -rf "$target_root/supervisor"
   CARGO_TARGET_DIR="$target_root/workers" cargo test --locked \
     --manifest-path "$repository/components/workers/Cargo.toml" --all-targets
+  rm -rf "$target_root/workers"
 }
 
 build_component_test_fixtures() {
@@ -98,8 +102,10 @@ run_kernel() {
   # The kernel tests compile these bytes with include_bytes!, so each scope
   # must materialize them independently in a fresh checkout.
   build_kernel_fixtures
+  rm -rf "$target_root/kernel-fixtures"
   CARGO_TARGET_DIR="$target_root/kernel" cargo test --locked \
     --manifest-path "$repository/kernel/Cargo.toml" --all-targets
+  rm -rf "$target_root/kernel"
 }
 
 run_rust_tools() {
@@ -117,6 +123,7 @@ run_rust_tools() {
 run_oracle() {
   CARGO_TARGET_DIR="$target_root/oracle" cargo test --locked \
     --manifest-path "$repository/Cargo.toml" --lib
+  rm -rf "$target_root/oracle"
 }
 
 run_format() {

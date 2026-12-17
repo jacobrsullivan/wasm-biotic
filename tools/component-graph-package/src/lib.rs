@@ -40,6 +40,8 @@ use wasm_biotic_kernel::{
 use wasm_biotic_service_policy_core::{Operation, operation_policy};
 use wasm_encoder::reencode::{Error as ReencodeError, Reencode, ReencodeComponent};
 
+pub mod r5_gate;
+
 type DynError = Box<dyn Error + Send + Sync>;
 type Result<T> = std::result::Result<T, DynError>;
 type KernelBlobRef = wasm_biotic_kernel::bindings::root::wasm_biotic::factory::foundation::BlobRef;
@@ -427,7 +429,16 @@ impl OfflineCertifier {
 
 /// Builds, composes, validates, packages and executes the release.
 pub fn run_from_env() -> Result<()> {
-    let mut args = std::env::args().skip(1);
+    let mut peek_args = std::env::args().skip(1).peekable();
+    if peek_args.peek().map(String::as_str) == Some("r5-live-cycle") {
+        let _ = peek_args.next();
+        return r5_gate::run_r5_live_cycle(peek_args);
+    }
+    if peek_args.peek().map(String::as_str) == Some("r5-evaluate-dossier") {
+        let _ = peek_args.next();
+        return r5_gate::run_r5_evaluate_dossier(peek_args);
+    }
+    let mut args = peek_args;
     let mut output = PathBuf::from("/tmp/wasm-biotic-component-graph");
     let mut wasm_tools = std::env::var_os("WASM_TOOLS")
         .map(PathBuf::from)
