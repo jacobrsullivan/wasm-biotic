@@ -2,7 +2,7 @@
 
 This document codifies the **North-Star goal** of the Wasm-Biotic and AIAF (AI-Agent-Factory) project, unifying the long-range architectural destination with the concrete operational gate tracked by the release roadmap.
 
-It sits in `reference-docs/` alongside [Wasm-Biotic Core Principles](./Wasm-Biotic-Core-Principles.md), [Wasm-Biotic Paradigm](./Wasm-Biotic%20Paradigm.md), [System View](./System-View-WASM-Biotic-Paradigm.md), [North Star Inspiration](./AIAF-NorthStar-Inspiration.md), [Self-Hosting Thesis](./AIAF-Self-Hosting-Thesis.md), and [Design Memo: Evolution Engine](./Design-Memo-Wasm-Biotic-EvolutionEngine.md), while [`../contracts/component-complete/`](../contracts/component-complete/README.md) and [`../notes/ROADMAP.md`](../notes/ROADMAP.md) remain the normative contract and release-status authorities.
+It sits in `reference-docs/` alongside [Wasm-Biotic Core Principles](./Wasm-Biotic-Core-Principles.md), [Wasm-Biotic Literature Review](./Wasm-Biotic-Literature-Review.md), [Wasm-Biotic North-Star Research](./Wasm-Biotic-North-Star-Research.md), [Wasm-Biotic Paradigm](./Wasm-Biotic%20Paradigm.md), [System View](./System-View-WASM-Biotic-Paradigm.md), [North Star Inspiration](./AIAF-NorthStar-Inspiration.md), [Self-Hosting Thesis](./AIAF-Self-Hosting-Thesis.md), and [Design Memo: Evolution Engine](./Design-Memo-Wasm-Biotic-EvolutionEngine.md), while [`../contracts/component-complete/`](../contracts/component-complete/README.md) and [`../notes/ROADMAP.md`](../notes/ROADMAP.md) remain the normative contract and release-status authorities.
 
 ---
 
@@ -84,7 +84,11 @@ All technical, cryptographic, network-provenance, and external-registry layers o
 
 ---
 
-## III. Staged Trajectory to the North Star
+## III. Staged Trajectory & Charted Course to the North Star (`R0` → `R10`)
+
+R0 through R5 establish the **containment, provenance, and governance shell** (frozen 8-interface native TCB, 22 per-consumer capability principals, non-mutating shadow execution, live OpenRouter `exchange-service` proposals with cross-host 2PC `tlsn` MPC-TLS provenance, GHCR OCI v2 + GitHub Releases distribution, and `#![no_std]` Wasm Ed25519 `closure-evaluator`).
+
+The remaining trajectory (`R6` through `R10`, tracked in [`../notes/ROADMAP.md`](../notes/ROADMAP.md) and grounded in [`Wasm-Biotic-Literature-Review.md`](./Wasm-Biotic-Literature-Review.md) and [`Wasm-Biotic-North-Star-Research.md`](./Wasm-Biotic-North-Star-Research.md)) upgrades **what flows inside those 22 membranes**—replacing the narrow `wasm-biotic:text-program@1` placeholder workload in five disciplined stages:
 
 ```text
 R0–R1: Bounded component-complete baseline & local 6-worker / 7-service workflow
@@ -93,19 +97,53 @@ R0–R1: Bounded component-complete baseline & local 6-worker / 7-service workfl
 R2–R3: Per-consumer OCap import aliases (22 principals, 34 aliases) + bounded HTTPS byte pipe
   |
   v
-R4 (Current): Hermetic source/vendor closure, multi-host arm64/x86_64 reproduction, 2-of-3 governance & SBOM
+R4 (Completed Baseline): Hermetic source/vendor closure, multi-host arm64/x86_64 reproduction, 2-of-3 governance & SBOM
   |
   v
 R5 (Technical Stack Verified; Ready for External Human Ceremony):
-  Live OpenRouter Wasm cycle, cross-host 2PC `tlsn` MPC-TLS witness, GHCR OCI + GitHub Releases resolution,
+  Live OpenRouter Wasm cycle, cross-host 2PC `tlsn` MPC-TLS witness, public GHCR OCI + GitHub Releases resolution,
   `#![no_std]` Wasm Ed25519 `closure-evaluator` & 16-case tamper matrix -> awaiting human `R5-C4`/`R5-C5` signatures
   |
   v
-R6 (Planned `wasm-biotic:factory@0.2.0`): Epoch-pinned Simplex Sentinel / Watchdog component principal for independent post-boot rollback assurance
+R6 (`wasm-biotic:factory@0.2.0` — Simplex Sentinel Principal):
+  23rd epoch-pinned `#![no_std]` Sentinel / Watchdog component outside the mutable supervisor/worker subgraph
+  with independent post-boot observation and `activation` rollback authority to last-known-good
   |
   v
-Evolution Engine (MVP 1–4): Intracellular typed-DAG synthesis, macromolecule library learning, organelles & mitochondria
+R7 (Evolution Engine `MVP-1` — In-Wasm Typed-DAG → `.wasm` Synthesis):
+  Deterministic `wasm-encoder` / `wit-component` emission inside `build-service`, proposer/holdout capability
+  isolation against reward hacking, receipt-gated lineage, and measured Wasm32 fuel/memory Pareto gates
   |
   v
-Architectural North Star: "Wasm-Biotic creating Wasm-Biotic" — self-hosting generational factory evolution
+R8 (Evolution Engine `MVP-2` — Macromolecule Library Learning & Comparative Niches):
+  Epoch-bounded `egg`/`Stitch`/`LILO` subgraph compression (*atoms → molecules → macromolecules*) and
+  `Mendel Gödel Machine` comparative sibling-trajectory evolution across `POET` ecological niches
+  |
+  v
+R9 (Evolution Engine `MVP-3` & `MVP-4` — Boundary-Tax Partition/Fusion & Mitochondria Assimilation):
+  Pointer-free DAG fusion of pure cells vs. isolation of capability organelles (`SOAAP`), plus `OGIS` /
+  LLM-guided Verified Lifting (`VIPER`) distilling R5 `exchange-service` + `tlsn` traces into zero-network Wasm
+  |
+  v
+R10 (First Self-Hosting Generational Closure — "Wasm-Biotic creating Wasm-Biotic"):
+  Sequenced evolution and promotion of Wasm-Biotic's own pure policy/scoring components, `supervisor-reducer`,
+  and multi-node factory graphs (G_t -> G_{t+1} -> G_{t+2}) under `state-migration` and R6 Sentinel supervision
 ```
+
+### Concrete Post-R5 Stage Definitions & Exit Gates
+
+| Stage | Architectural Focus & Academic Grounding | Concrete Exit Gate |
+| :--- | :--- | :--- |
+| **`R5` Human Ceremony** | External 2-of-3 human custody (`R5-C4`) + independent human review (`R5-C5`) over the public GHCR/GitHub Release bundle (`DECO`, `CHAINIAC`, `TUF`). | `closure-evaluator` evaluates the counter-signed R5 dossier to `status: "closed"` with 6 pairwise-disjoint Ed25519 keys. |
+| **`R6` Simplex Sentinel** | Version `wasm-biotic:factory@0.2.0` adding an epoch-pinned `#![no_std]` Sentinel component outside the mutating supervisor/worker subgraph (Sha `Simplex`, `Neural Simplex`). | Fault-injected non-trapping successor regression that suppresses self-rollback is deterministically rolled back to $G_{\text{LKG}}$ by the Sentinel while `kernel/` stays policy-neutral. |
+| **`R7` In-Wasm Synthesis (`MVP-1`)** | Retire `wasm-biotic:text-program@1` via `#![no_std]` Typed-DAG → `.wasm` emission (`wasm-encoder`), strict WIT capability separation of holdout blobs (`RSI-Audit`, `FalseLead`), and Wasm32 fuel Pareto scoring. | 6-worker factory synthesizes, validates, packages, and replay-verifies real zero-import `.wasm` isotopes across $\ge 3$ nontrivial WIT *Species*, beating beam/random baselines. |
+| **`R8` Library Epochs (`MVP-2`)** | Epoch-bounded `library-compressor` component (`egg`, `Stitch`, `babble`, `LILO`) plus comparative pass/fail trajectory recombination (`MGM`) across `POET` niches. | Measurable drop in average DAG nodes-to-solution and synthesis Wasm fuel on held-out *Species* across $\ge 3$ consecutive epochs without archive bloat. |
+| **`R9` Boundary & Assimilation (`MVP-3`/`MVP-4`)** | Fuse pure helper cells to cut Canonical ABI `cabi_realloc` copies while isolating capability *organelles* (`SOAAP`); apply `OGIS` + Verified Lifting (`VIPER`) to R5 `exchange-service` + `tlsn` replay traces. | Measured Canonical ABI vs. authority Pareto win on multi-component assemblies, plus $\ge 1$ recurring external `exchange-service` behavior assimilated into a zero-network Wasm component (dropping `http-transport`). |
+| **`R10` Self-Hosting Closure** | Blast-radius-sequenced self-improvement: (1) pure scoring/migration components → (2) `supervisor-reducer` under `factory-evolution.shadow` → (3) signed multi-node $G_t \to G_{t+1} \to G_{t+2}$ handoff. | Factory synthesizes, shadow-proves, packages, and promotes a measurably superior successor generation of its own components that then synthesizes the next generation. |
+
+### Four Non-Negotiable Guardrails Along the Course
+
+1. **Freeze the Native TCB:** Keep `kernel/` restricted to the eight generic WIT mechanisms; every new synthesis, compression, sentinel, or assimilation capability enters solely as a digest-admitted `#![no_std]` WebAssembly component.
+2. **Evolve Structured Genotypes, Never Raw Source Trees:** Mutate typed DAGs and WIT *Species/Isotope* assemblies rather than patching arbitrary source directories in place, preserving legibility and compositional reuse.
+3. **Hard Capability Wall Between Proposers and Evaluators:** `planner-worker`, `builder-worker`, and external LLM mitochondria may propose candidate genomes, never read holdout test suites or mutate `validation-service`, `review-service`, `closure-evaluator`, or the `R6` Sentinel.
+4. **Physical Cost Honesty:** Measure actual `wasm-biotic-kernel` Wasm fuel, linear-memory pages, Canonical ABI copy bytes, and capability-import diffs on every candidate so selection favors smaller, faster, lower-authority components across generations.

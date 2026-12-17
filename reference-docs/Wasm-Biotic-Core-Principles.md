@@ -2,7 +2,7 @@
 
 This document codifies the **five foundational principles** of the Wasm-Biotic and AIAF (AI-Agent-Factory) architecture.
 
-It sits in `reference-docs/` alongside the [Wasm-Biotic North Star](./Wasm-Biotic-North-Star.md), [Wasm-Biotic Paradigm](./Wasm-Biotic%20Paradigm.md), [System View](./System-View-WASM-Biotic-Paradigm.md), [North Star Inspiration](./AIAF-NorthStar-Inspiration.md), and [Self-Hosting Thesis](./AIAF-Self-Hosting-Thesis.md) as a stable architectural constitution across release phases, while [`../contracts/component-complete/`](../contracts/component-complete/README.md) and [`../notes/ROADMAP.md`](../notes/ROADMAP.md) remain the normative contract and release-status authorities.
+It sits in `reference-docs/` alongside the [Wasm-Biotic North Star](./Wasm-Biotic-North-Star.md), [Wasm-Biotic Literature Review](./Wasm-Biotic-Literature-Review.md), [Wasm-Biotic North-Star Research](./Wasm-Biotic-North-Star-Research.md), [Wasm-Biotic Paradigm](./Wasm-Biotic%20Paradigm.md), [System View](./System-View-WASM-Biotic-Paradigm.md), [North Star Inspiration](./AIAF-NorthStar-Inspiration.md), and [Self-Hosting Thesis](./AIAF-Self-Hosting-Thesis.md) as a stable architectural constitution across release phases, while [`../contracts/component-complete/`](../contracts/component-complete/README.md) and [`../notes/ROADMAP.md`](../notes/ROADMAP.md) remain the normative contract and release-status authorities.
 
 ---
 

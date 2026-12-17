@@ -830,6 +830,149 @@ native code:
    evaluation and rollback decisions remain 100% inside the digest-admitted
    `#![no_std]` Sentinel component, never in native `kernel/` code.
 
+**Exit gate:** An adversarial fault-injection suite where a promoted successor
+boots cleanly without trapping, exhibits a post-boot liveness or health
+invariant regression, refuses to trigger self-rollback, and is deterministically
+rolled back to the verified last-known-good graph by the epoch-pinned Sentinel.
+
+### R7 — In-Wasm typed-DAG to `.wasm` synthesis (Evolution Engine `MVP-1`)
+
+**Status:** **Planned — downstream**
+
+R0 through R5 establish the complete object-capability containment, provenance
+and governance shell, while the inner workload inside `build-service`,
+`validation-service` and `packaging-service` still targets the narrow
+`wasm-biotic:text-program@1` inline text-patch fixture. R7 replaces that
+placeholder workload with real WebAssembly Component synthesis inside
+`#![no_std]` Wasm without ever granting ambient host `cargo`, `rustc` or shell
+authority (see
+[`reference-docs/Design-Memo-Wasm-Biotic-EvolutionEngine.md`](../reference-docs/Design-Memo-Wasm-Biotic-EvolutionEngine.md)
+and
+[`reference-docs/Wasm-Biotic-North-Star-Research.md`](../reference-docs/Wasm-Biotic-North-Star-Research.md)):
+
+1. **Structured Typed-DAG Genotypes & In-Wasm Bytecode Emission:** Represent
+   candidate implementations as structured `Genome` DAGs over a finite,
+   versioned *Atom* library (never arbitrary source-tree patches), and embed a
+   deterministic `#![no_std]` **Typed-DAG → WebAssembly Component emitter**
+   (`wasm-encoder` / `wit-component`) directly inside `build-service` and
+   `packaging-service`.
+2. **Proposer / Holdout Capability Isolation:** Upgrade `validation-service` to
+   execute candidate `.wasm` isotopes through `component-runner` against
+   example, property and differential suites while keeping holdout evaluation
+   blobs strictly outside `planner-worker` and `builder-worker` capability
+   aliases, preventing benchmark reward-hacking and self-authored record
+   poisoning.
+3. **Physical Cost Pareto Accounting:** Incorporating the empirical R5 Wasm32
+   fuel findings, measure actual `wasm-biotic-kernel` Wasm fuel consumption,
+   linear-memory pages, allocation counts and DAG node counts as first-class
+   correctness-gated Pareto objectives, and bind every candidate's lineage to
+   kernel-verified `effect-receipt` blobs.
+
+**Exit gate:** The 6-worker factory synthesizes, validates, packages and
+replay-verifies real zero-import `.wasm` components across at least three
+nontrivial WIT *Species*, outperforming beam/random baselines on the
+correctness-first Pareto frontier with end-to-end deterministic lineage replay.
+
+### R8 — Macromolecule library learning and comparative niches (Evolution Engine `MVP-2`)
+
+**Status:** **Planned — downstream**
+
+R8 prevents combinatorial search plateau as target *Species* grow in depth by
+adding epoch-bounded library compression and comparative multi-trajectory
+evolution:
+
+1. **Epoch-Bounded Macromolecule Compression:** Introduce a deterministic
+   `library-compressor` `#![no_std]` component (`egg` / `Stitch` / `babble`
+   anti-unification and `LILO`-style named abstraction summaries) that mines
+   accepted lineage archives at discrete *ecosystem epoch* boundaries, verifies
+   semantic equivalence, and emits a finite, quota-bounded next-epoch
+   `LibrarySnapshot` (*atoms → molecules → macromolecules*).
+2. **Comparative Trajectory Mutation & Ecological Niches:** Upgrade
+   `planner-worker` (optionally querying an external LLM *mitochondrion* via
+   `exchange-service` strictly as a candidate genome mutator, never an
+   acceptance judge) to perform comparative recombination across paired
+   pass/fail sibling trajectories (`Mendel Gödel Machine`) over distinct
+   `POET`-style ecological niches (minimum Wasm fuel, minimum binary footprint,
+   strict zero-import purity).
+
+**Exit gate:** Measurable reduction in average DAG nodes-to-solution and
+synthesis Wasm fuel on held-out target *Species* across three or more
+consecutive epochs without archive bloat or semantic failure regressions.
+
+### R9 — Boundary-tax partition/fusion and mitochondria assimilation (Evolution Engine `MVP-3` & `MVP-4`)
+
+**Status:** **Planned — downstream**
+
+R9 elevates WebAssembly Component Model boundaries and external API symbiosis
+into governed evolutionary dimensions:
+
+1. **Pointer-Free Canonical ABI Partition & Fusion:** Exploit value-only typed
+   DAG cut points (`SOAAP` / `Cimplifier`) to **fuse** adjacent zero-import pure
+   helper cells (eliminating `cabi_realloc` and Canonical ABI copy tax
+   $\mathcal{C}_{\text{ABI}}$) while **partitioning** capability-bearing
+   *organelles* (`http-transport`, `key-service`, `transaction-store`,
+   `activation`) into minimal-code principals to minimize authority exposure
+   $\mathcal{A}$, quarantining any capability-envelope expansion behind explicit
+   review.
+2. **Mitochondria → Native Wasm Assimilation (`OGIS` & Verified Lifting):** Use
+   the R5 `exchange-service` + `tlsn` MPC-TLS membrane as a formal
+   **mitochondrial oracle** recording content-addressed, origin-authenticated
+   I/O replay traces. Apply Oracle-Guided Inductive Synthesis (`OGIS`) and
+   LLM-assisted Verified Lifting (`VIPER`) to distill recurring external
+   mitochondrial behaviors into deterministic, zero-network `#![no_std]` Wasm
+   components proven equivalent on replay and adversarial holdouts, strictly
+   shrinking authority ($\text{Imports}(C_{\text{native}}) \subsetneq
+   \text{Imports}(\mathcal{O})$, dropping `http-transport`).
+
+**Exit gate:** Multi-component assembly evolution demonstrates Pareto
+improvements on measured Canonical ABI copy bytes versus per-principal
+capability surface, and at least one recurring external `exchange-service`
+behavior is assimilated into a provenance-preserving, zero-network native Wasm
+component.
+
+### R10 — First self-hosting generational closure ("Wasm-Biotic creating Wasm-Biotic")
+
+**Status:** **Planned — ultimate architectural North-Star milestone**
+
+R10 closes all five Material Realization Criteria in
+[`reference-docs/Wasm-Biotic-North-Star.md`](../reference-docs/Wasm-Biotic-North-Star.md)
+by using the governed R6–R9 pipeline to synthesize, shadow-compare, package and
+promote measurably superior generations of **Wasm-Biotic's own factory
+components**, sequenced from lowest to highest blast radius:
+
+1. **Tier 1 — Zero-import pure policy & scoring components:** Evolve and
+   promote improved `#![no_std]` pure sub-components (`planner-worker` ranking
+   DAGs, `state-migration` transformers, and pure rule modules inside
+   `validation-service`).
+2. **Tier 2 — Zero-import workflow reducers:** Evolve and shadow-verify
+   successor `supervisor-reducer` scheduling and reduction isotopes via
+   `factory-evolution.shadow` over the full historical replay corpus.
+3. **Tier 3 — Multi-node successor factory generations:** Synthesize and sign a
+   complete successor factory graph $G_{t+1}$, migrate durable state via
+   `state-migration`, transfer `activation` under R6 Sentinel supervision, and
+   use $G_{t+1}$ to synthesize and qualify $G_{t+2}$.
+
+#### Non-negotiable guardrails across R6–R10
+
+Every downstream phase toward the North Star remains bound by four hard
+invariants:
+
+1. **Frozen native mechanism boundary:** `kernel/` remains restricted to the
+   eight generic substrate primitives; every new synthesis, compression,
+   sentinel or assimilation capability enters solely as a digest-admitted
+   `#![no_std]` Wasm component.
+2. **Structured genotypes, never raw source-tree self-patching:** Evolution
+   operates over typed DAGs, explicit WIT *Species* contracts and content-hashed
+   *Isotopes*, never in-place mutation of arbitrary source directories.
+3. **Unforgeable WIT capability wall between proposers and evaluators:**
+   `planner-worker`, `builder-worker` and external LLM mitochondria may propose
+   candidate genomes, but cannot read holdout test blobs or mutate
+   `validation-service`, `review-service`, `closure-evaluator` or the R6
+   Sentinel.
+4. **Physical cost honesty:** Real kernel-measured Wasm fuel, linear-memory
+   pages, Canonical ABI copy bytes and capability-import diffs govern selection
+   so evolution favors smaller, faster, lower-authority components over time.
+
 ## 11. Canonical verification procedure
 
 For the ordinary networked Git checkout, run the pinned, sharded verification
