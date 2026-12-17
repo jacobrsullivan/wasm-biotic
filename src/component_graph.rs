@@ -87,6 +87,7 @@ pub enum FactoryComponentKind {
     StateMigration,
     ClosureEvaluator,
     AdmittedTool,
+    SimplexSentinel,
 }
 
 impl FactoryComponentKind {
@@ -114,6 +115,7 @@ impl FactoryComponentKind {
             Self::StateMigration => "wasm-biotic:factory/state-migration-component@0.1.0",
             Self::ClosureEvaluator => "wasm-biotic:factory/closure-evaluator-component@0.1.0",
             Self::AdmittedTool => "wasm-biotic:factory/admitted-tool-component@0.1.0",
+            Self::SimplexSentinel => "wasm-biotic:factory/factory-evolution-component@0.1.0",
         }
     }
 
@@ -143,7 +145,7 @@ impl FactoryComponentKind {
     }
 
     fn is_required(self) -> bool {
-        self != Self::AdmittedTool
+        !matches!(self, Self::AdmittedTool | Self::SimplexSentinel)
     }
 }
 

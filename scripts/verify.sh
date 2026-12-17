@@ -178,10 +178,12 @@ run_component_build() {
     wasm_biotic_exchange_service \
     wasm_biotic_factory_control \
     wasm_biotic_factory_evolution \
+    wasm_biotic_library_compressor \
     wasm_biotic_operations_service \
     wasm_biotic_packaging_service \
     wasm_biotic_review_service \
     wasm_biotic_scheduling_service \
+    wasm_biotic_simplex_sentinel \
     wasm_biotic_state_migration \
     wasm_biotic_validation_service \
     wasm_biotic_worker_router

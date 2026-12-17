@@ -578,6 +578,11 @@ mod component {
         if request.path.starts_with("/v1/exchange/") {
             return route_exchange(request);
         }
+        if request.method == "POST" && request.path == "/v1/sentinel/run" {
+            let body = required_body(request.body)?;
+            let result = wasm_biotic::factory::factory_evolution::propose(&body)?;
+            return Ok(api_response(200, Some(result)));
+        }
         if request.path.starts_with("/v1/evolution/") {
             return route_evolution(request);
         }

@@ -2,13 +2,14 @@
 
 - **Status authority:** this file
 - **Last reviewed:** 2026-12-17
-- **Current completed phase:** R4 — reproducible multi-platform release and key governance (`R5` technical & cryptographic qualification stack complete; awaiting external human `R5-C4`/`R5-C5` ceremony signatures)
-- **Next phase:** R5 human counter-signature ceremony (`R5-C4` 2-of-3 external custodians + `R5-C5` independent human reviewer), followed by R6 Simplex sentinel principal
-- **Architecture invariant:** **Satisfied for the exact R4 release and R5 qualification cohort**
+- **Current completed phase:** R4 — reproducible multi-platform release and key governance; **R6–R10** — Horizon A Architectural Self-Hosting North Star (*"Wasm-Biotic creating Wasm-Biotic"*, $G_0 \to G_1 \to G_2$) closed (`R5` technical & cryptographic qualification stack complete; awaiting external human `R5-C4`/`R5-C5` ceremony signatures)
+- **Next phase:** R5 external human counter-signature ceremony (`R5-C4` 2-of-3 external custodians + `R5-C5` independent human reviewer)
+- **Architecture invariant:** **Satisfied for the exact R4 release, R5 qualification cohort, and R6–R10 self-hosting $G_0 \to G_1 \to G_2$ lineage**
 - **Formal aggregate `component_complete_claim`:** `true` for the exact signed
   R4 closure; the signed publication and final aggregate are the identity
   authorities
-- **External operational North Star:** **Not yet** (`R5-C0` through `R5-C3`, `#![no_std]` Wasm `closure-evaluator` Ed25519 evaluation, and 16-case Wasm tamper matrix verified; pending external human `R5-C4`/`R5-C5` counter-signatures)
+- **Architectural self-hosting North Star (`R6`–`R10`, Horizon A):** **Closed** for the verified 24-component $G_0 \to G_1 \to G_2$ generational lineage (`wasm-biotic.architectural-north-star-decision.v1` `sha256:e463546e2166400eff823518fd41f8039d89f7c21eeb0bc3da8c4b85dcbdaa3a`, `status: "closed"`, `external_qualification_claimed: false`)
+- **External operational North Star (`R5`, Horizon B):** **Not yet** (`R5-C0` through `R5-C3`, `#![no_std]` Wasm `closure-evaluator` Ed25519 evaluation, and 16-case Wasm tamper matrix verified; pending external human `R5-C4`/`R5-C5` counter-signatures)
 - **Production workload model:** WebAssembly Component Model only
 - **Native `aiaf-v1` implementation:** transitional behavioural oracle only
 
@@ -68,13 +69,14 @@ keys. Likewise, the durable copy on Bobs Mini is operator custody, not
 independent external or human custody, and the signed content-addressed
 publication is an operator publication artifact, not a remote registry.
 
-## 2. Three claims that must stay separate
+## 2. Four claims that must stay separate
 
 | Claim | Current answer | Meaning |
 | --- | --- | --- |
 | Does the bounded execution path obey “only run Wasm-Biotic components”? | **Yes** | Factory semantics execute in admitted components; native code provides only the declared generic substrate. |
 | Is the formal aggregate `component_complete_claim` released? | **Yes, for the exact R4 cohort** | The signed publication and post-publication aggregate close R4-C0 through R4-C7 for one exact source, graph, target and evidence cohort. |
-| Is the broader external North Star operationally closed? | **No — Not yet** | A qualified live provider, custody controlled outside the operator, independent human review and genuine external publication authority remain separate work. |
+| Is the architectural self-hosting North Star (`R6`–`R10`, Horizon A) closed? | **Yes, for the $G_0 \to G_1 \to G_2$ self-hosting cohort** | In-Wasm Typed-DAG → `.wasm` synthesis, epoch macromolecule learning, pure-cell boundary fusion, R5-bound zero-import distillation, epoch-pinned Simplex Sentinel rollback, and $G_0 \to G_1 \to G_2$ self-hosting closure are verified on the unmodified 8-interface native TCB (`external_qualification_claimed: false`). |
+| Is the broader external North Star (`R5`, Horizon B) operationally closed? | **No — Not yet** | Custody controlled by genuinely separate outside humans (2-of-3, `R5-C4`) and an independent human reviewer counter-signature (`R5-C5`) remain pending external human actions. |
 
 The formal claim attaches only to the exact graphs, WIT package, principal
 inventories, native TCB, substrate profile, two closed targets and evidence
@@ -802,155 +804,161 @@ published ceremony bundle.
 
 ### R6 — Epoch-pinned Simplex sentinel principal for post-boot rollback assurance
 
-**Status:** **Planned — downstream (`wasm-biotic:factory@0.2.0`)**
+**Status:** **Closed — Horizon A architectural self-hosting qualification (`wasm-biotic:factory@0.1.0`)**
 
-Under `wasm-biotic:factory@0.1.0`, the native substrate automatically falls
-back to the verified last-known-good graph on boot, parse, link or trap
-failure, while post-boot health interpretation and rollback requests execute
-inside the activated successor graph's `operations-service` and
-`supervisor-reducer` components. In self-improving successor epochs, an evolved
-graph that boots cleanly without trapping could still contain a logic or
-liveness defect in its own observation/rollback path while holding the
-single-owner activation handle.
+Normative specification:
+[`contracts/component-complete/R6_R10_SELF_HOSTING_NORTH_STAR.md`](../contracts/component-complete/R6_R10_SELF_HOSTING_NORTH_STAR.md)
+and
+[`contracts/component-complete/decisions/CD-0004-r6-r10-self-hosting-north-star-v1.md`](../contracts/component-complete/decisions/CD-0004-r6-r10-self-hosting-north-star-v1.md).
+Retained evidence:
+[`artifacts/component-complete/north-star-r6-r10/r6-simplex-sentinel.json`](../artifacts/component-complete/north-star-r6-r10/r6-simplex-sentinel.json)
+(`sha256:cba303a29be70e74484665041a19aafcd2bc28914d27eae654e864d40dc9b683`).
 
-R6 closes that Simplex runtime-assurance gap in a versioned contract update
-(`wasm-biotic:factory@0.2.0`) without moving health or rollback policy into
-native code:
+R6 closes the post-boot Simplex runtime-assurance gap on the unmodified frozen
+`wasm-biotic:factory@0.1.0` WIT package (`sha256:b7e64a6a131af7a89ab27a0488b1f020f5e26620a1c10abbaeb06f27d6ed2633`)
+and frozen native TCB (`sha256:3b7cf13a9308e94d4847d3cfceb80e6a4304f00482f4a83507091f4c24fbebf0`)
+by adding the optional `#![no_std]` `components/simplex-sentinel` component
+(`sha256:90c98f04cd6c080629b5924eeb1e03b2d2bec8ecd1a6a32b542b55985c544eee`,
+`principal_seed` `sha256:dbdc0791702858ff3b78b6e2525733033748339bae0e9fe376d003f521da137d`):
 
-1. Introduce an **epoch-pinned Sentinel / Watchdog component principal**
-   isolated outside the mutable supervisor, worker and capability-service
-   upgrade subgraph.
-2. Require the Sentinel component's digest and principal seed to remain pinned
-   across ordinary self-improvement activations (rotatable only through an
-   explicit operator governance ceremony).
-3. Grant the Sentinel principal independent post-boot observation and
-   `activation` rollback authority to the verified last-known-good graph so a
-   non-trapping regression in an evolved successor cannot suppress fallback.
-4. Keep the native substrate strictly policy-neutral: post-boot health
-   evaluation and rollback decisions remain 100% inside the digest-admitted
-   `#![no_std]` Sentinel component, never in native `kernel/` code.
-
-**Exit gate:** An adversarial fault-injection suite where a promoted successor
-boots cleanly without trapping, exhibits a post-boot liveness or health
-invariant regression, refuses to trigger self-rollback, and is deterministically
-rolled back to the verified last-known-good graph by the epoch-pinned Sentinel.
+1. **Isolated Epoch-Pinned Principal:** Targets `world factory-evolution-component`
+   (`blob-store`, `component-runner`, `activation`; zero `http-transport`)
+   outside the mutable supervisor, worker and capability-service subgraph.
+2. **Dual-Layer Sentinel Tamper Rejection:** Autonomous upgrades attempting to
+   alter `simplex-sentinel` (`G_tampered` `sha256:b7a5d13eb723dc723c8d06e775086af90b730713cea1daecbccde396b0e74c5e`)
+   are rejected both by Sentinel's Wasm pre-check (`sentinel-epoch-pin-violation`)
+   and by `wasm-biotic-kernel`'s single-owner `principal_seed` transfer check
+   (`not-granted`).
+3. **Post-Boot Probe & Forced LKG Rollback:** When `G_regressed`
+   (`sha256:bb0ffe2ac9d2006bac36e1a4abba7de52e77a5cc9aa9bed725b1bbf1cd7184db`)
+   boots cleanly without trapping (`200 OK`), fails post-boot live
+   `component-runner` probes, and suppresses self-rollback, `factory-control` is
+   denied handle hijack (`not-granted`) while `simplex-sentinel` executes
+   `observe-and-enforce` and atomically rolls back to LKG `G0`
+   (`sha256:d1c31921e9adec3fd7aa9c0377aade632a7ddfed4b1d3e4bfad2d02e5de88135`),
+   verified across fresh disk restart.
 
 ### R7 — In-Wasm typed-DAG to `.wasm` synthesis (Evolution Engine `MVP-1`)
 
-**Status:** **Planned — downstream**
+**Status:** **Closed — Horizon A architectural self-hosting qualification (`wasm-biotic:factory@0.1.0`)**
 
-R0 through R5 establish the complete object-capability containment, provenance
-and governance shell, while the inner workload inside `build-service`,
-`validation-service` and `packaging-service` still targets the narrow
-`wasm-biotic:text-program@1` inline text-patch fixture. R7 replaces that
-placeholder workload with real WebAssembly Component synthesis inside
-`#![no_std]` Wasm without ever granting ambient host `cargo`, `rustc` or shell
-authority (see
-[`reference-docs/Design-Memo-Wasm-Biotic-EvolutionEngine.md`](../reference-docs/Design-Memo-Wasm-Biotic-EvolutionEngine.md)
-and
-[`reference-docs/Wasm-Biotic-North-Star-Research.md`](../reference-docs/Wasm-Biotic-North-Star-Research.md)):
+Retained evidence:
+[`artifacts/component-complete/north-star-r6-r10/r7-in-wasm-synthesis.json`](../artifacts/component-complete/north-star-r6-r10/r7-in-wasm-synthesis.json)
+(`sha256:21be2fee6cb1c231f6459422ba2eea4554a43945ddf1e0551a56f2caed1988c2`).
 
-1. **Structured Typed-DAG Genotypes & In-Wasm Bytecode Emission:** Represent
-   candidate implementations as structured `Genome` DAGs over a finite,
-   versioned *Atom* library (never arbitrary source-tree patches), and embed a
-   deterministic `#![no_std]` **Typed-DAG → WebAssembly Component emitter**
-   (`wasm-encoder` / `wit-component`) directly inside `build-service` and
-   `packaging-service`.
-2. **Proposer / Holdout Capability Isolation:** Upgrade `validation-service` to
-   execute candidate `.wasm` isotopes through `component-runner` against
-   example, property and differential suites while keeping holdout evaluation
-   blobs strictly outside `planner-worker` and `builder-worker` capability
-   aliases, preventing benchmark reward-hacking and self-authored record
-   poisoning.
-3. **Physical Cost Pareto Accounting:** Incorporating the empirical R5 Wasm32
-   fuel findings, measure actual `wasm-biotic-kernel` Wasm fuel consumption,
-   linear-memory pages, allocation counts and DAG node counts as first-class
-   correctness-gated Pareto objectives, and bind every candidate's lineage to
-   kernel-verified `effect-receipt` blobs.
+R7 embeds a deterministic `#![no_std]`, `#![forbid(unsafe_code)]` Typed-DAG →
+WebAssembly Component Model binary emitter (`components/service-policy-core/src/wasm_codegen.rs`,
+`\0asm\x0d\0\x01\0`) and 6-worker, 12-operation synthesis pipeline
+(`components/service-policy-core/src/evolution.rs`) inside the capability
+services without host `cargo`, `rustc` or shell access:
 
-**Exit gate:** The 6-worker factory synthesizes, validates, packages and
-replay-verifies real zero-import `.wasm` components across at least three
-nontrivial WIT *Species*, outperforming beam/random baselines on the
-correctness-first Pareto frontier with end-to-end deterministic lineage replay.
+1. **Four Nontrivial WIT *Species* Verified End-to-End:** `saturating-affine-controller`
+   (`sha256:acd80775...`, `197` B, `368` fuel), `piecewise-risk-scorer`
+   (`sha256:672505c0...`, `188` B, `328` fuel), `bitmix-avalanche-mixer`
+   (`sha256:cad4c8cf...`, `173` B, `256` fuel) and `deadband-quota-governor`
+   (`sha256:7528f61f...`, `189` B, `336` fuel) all pass `wasm-tools validate --features component-model`,
+   achieve `8/8` public and `8/8` holdout accuracy inside `wasm-biotic-kernel::GraphRuntime`,
+   preserve exact mechanism-journal replay idempotence, and strictly Pareto-dominate
+   both `BeamOnly` and `RandomMutation` baselines under identical seeds and budgets.
+2. **Proposer / Holdout Capability Isolation:** Only `validation-service`
+   receives a `blob-store` holdout resolver; proposer invocations (`build-service`)
+   are denied with `holdout-capability-wall`, and reward-hacking lookup DAGs
+   memorizing 100% of `public_examples` are rejected fail-closed with
+   `holdout-suite-regression`.
 
 ### R8 — Macromolecule library learning and comparative niches (Evolution Engine `MVP-2`)
 
-**Status:** **Planned — downstream**
+**Status:** **Closed — Horizon A architectural self-hosting qualification (`wasm-biotic:factory@0.1.0`)**
 
-R8 prevents combinatorial search plateau as target *Species* grow in depth by
-adding epoch-bounded library compression and comparative multi-trajectory
-evolution:
+Retained evidence:
+[`artifacts/component-complete/north-star-r6-r10/r8-macromolecule-epochs.json`](../artifacts/component-complete/north-star-r6-r10/r8-macromolecule-epochs.json)
+(`sha256:ecd5e358f65dbfb5764630bbf4f677c8a53805b6d561796d541fdb2ef49b1c95`).
 
-1. **Epoch-Bounded Macromolecule Compression:** Introduce a deterministic
-   `library-compressor` `#![no_std]` component (`egg` / `Stitch` / `babble`
-   anti-unification and `LILO`-style named abstraction summaries) that mines
-   accepted lineage archives at discrete *ecosystem epoch* boundaries, verifies
-   semantic equivalence, and emits a finite, quota-bounded next-epoch
-   `LibrarySnapshot` (*atoms → molecules → macromolecules*).
-2. **Comparative Trajectory Mutation & Ecological Niches:** Upgrade
-   `planner-worker` (optionally querying an external LLM *mitochondrion* via
-   `exchange-service` strictly as a candidate genome mutator, never an
-   acceptance judge) to perform comparative recombination across paired
-   pass/fail sibling trajectories (`Mendel Gödel Machine`) over distinct
-   `POET`-style ecological niches (minimum Wasm fuel, minimum binary footprint,
-   strict zero-import purity).
+R8 adds the digest-admitted `#![no_std]` `components/library-compressor`
+component (`sha256:515ced6cb7fac8cbb1110916bc8d5cbbec8730a507a3673fcc81bb3f75c6f8c9`,
+`world admitted-tool-component`) and `ComparativeMgm` paired sibling
+recombination across `POET` ecological niches (`balanced-pareto`, `min-fuel`,
+`min-wasm-bytes`):
 
-**Exit gate:** Measurable reduction in average DAG nodes-to-solution and
-synthesis Wasm fuel on held-out target *Species* across three or more
-consecutive epochs without archive bloat or semantic failure regressions.
+1. **Four-Epoch (`E0`..`E3`) In-Wasm Library Progression:** Executing live inside
+   `wasm-biotic-kernel` under progressive quotas (`2 -> 4 -> 6`),
+   `library-compressor` promotes `3` *Molecules* and `2` *Macromolecules* with
+   `LILO` signatures, semantic fingerprint deduplication and peephole equivalence
+   reduction (`zero_semantic_regressions: true`).
+2. **Held-Out Compression & Physical Fuel Reduction:** Across held-out control
+   species, average DAG nodes drop monotonically from `11.00` (`E0`) → `10.00`
+   (`E1`) → `6.00` (`E2`, `E3`, `-45.5%`), compiled `.wasm` Component bytes drop
+   `567 -> 555` B, and measured Wasmtime `GraphRuntime` fuel drops `756 -> 720`.
 
 ### R9 — Boundary-tax partition/fusion and mitochondria assimilation (Evolution Engine `MVP-3` & `MVP-4`)
 
-**Status:** **Planned — downstream**
+**Status:** **Closed — Horizon A architectural self-hosting qualification (`wasm-biotic:factory@0.1.0`)**
 
-R9 elevates WebAssembly Component Model boundaries and external API symbiosis
-into governed evolutionary dimensions:
+Retained evidence:
+[`artifacts/component-complete/north-star-r6-r10/r9-boundary-and-assimilation.json`](../artifacts/component-complete/north-star-r6-r10/r9-boundary-and-assimilation.json)
+(`sha256:3fa6e4fe7e5f6bb6dbcbe797f41d1ac21e56c935691bff5d16606fcacb3654c2`).
 
-1. **Pointer-Free Canonical ABI Partition & Fusion:** Exploit value-only typed
-   DAG cut points (`SOAAP` / `Cimplifier`) to **fuse** adjacent zero-import pure
-   helper cells (eliminating `cabi_realloc` and Canonical ABI copy tax
-   $\mathcal{C}_{\text{ABI}}$) while **partitioning** capability-bearing
-   *organelles* (`http-transport`, `key-service`, `transaction-store`,
-   `activation`) into minimal-code principals to minimize authority exposure
-   $\mathcal{A}$, quarantining any capability-envelope expansion behind explicit
-   review.
-2. **Mitochondria → Native Wasm Assimilation (`OGIS` & Verified Lifting):** Use
-   the R5 `exchange-service` + `tlsn` MPC-TLS membrane as a formal
-   **mitochondrial oracle** recording content-addressed, origin-authenticated
-   I/O replay traces. Apply Oracle-Guided Inductive Synthesis (`OGIS`) and
-   LLM-assisted Verified Lifting (`VIPER`) to distill recurring external
-   mitochondrial behaviors into deterministic, zero-network `#![no_std]` Wasm
-   components proven equivalent on replay and adversarial holdouts, strictly
-   shrinking authority ($\text{Imports}(C_{\text{native}}) \subsetneq
-   \text{Imports}(\mathcal{O})$, dropping `http-transport`).
-
-**Exit gate:** Multi-component assembly evolution demonstrates Pareto
-improvements on measured Canonical ABI copy bytes versus per-principal
-capability surface, and at least one recurring external `exchange-service`
-behavior is assimilated into a provenance-preserving, zero-network native Wasm
-component.
+1. **Pure-Cell Canonical ABI Fusion vs. Organelle Isolation (`MVP-3`):** On the
+   5-cell `r9-triage-scoring-pipeline` assembly, `library-compressor` isolates
+   both capability-bearing *organelles* (`http-transport`, `key-service`) while
+   fusing the 3 adjacent pure cells into a single `.wasm` Component. Instantiating
+   both the 3-component unfused WIT pipeline (`EdgeCall("upstream")`) and the
+   1-component fused binary in `wasm-biotic-kernel::GraphRuntime` proves
+   bit-for-bit identical outputs across the 8-point test grid while cutting
+   cross-component `edge_calls` from `16 -> 0`, Canonical ABI copy bytes per call
+   from `48 -> 24` (`-50%`), and measured Wasmtime fuel from `536 -> 376` (`-29.9%`).
+2. **R5-Bound Mitochondria → Zero-Import Wasm Assimilation (`MVP-4`):** Using
+   authenticated traces bound to the retained R5 proposal envelope
+   (`e7a5f7ae6cb6f1a7f701cf95b0cf60fc9c5a64f310f33d5c82a26a12d315508d`) and R5
+   `tlsn` witness statement
+   (`d320b4db39e2d77300835b22361817c8242e369718cc37b59262ca6cefefcae5`),
+   `library-compressor` synthesizes and certifies a zero-network `#![no_std]`
+   `.wasm` Component (`sha256:392fb53b8f23a9398b7e7cb935f4f46402ade2d518c37d80512cfda6f63563bf`,
+   `Imports: 5 -> 0`, `http_transport_dropped: true`) matching `9/9` replay
+   traces and `8/8` unseen holdouts in `GraphRuntime`.
 
 ### R10 — First self-hosting generational closure ("Wasm-Biotic creating Wasm-Biotic")
 
-**Status:** **Planned — ultimate architectural North-Star milestone**
+**Status:** **Closed — Horizon A architectural self-hosting qualification (`wasm-biotic:factory@0.1.0`)**
 
-R10 closes all five Material Realization Criteria in
-[`reference-docs/Wasm-Biotic-North-Star.md`](../reference-docs/Wasm-Biotic-North-Star.md)
-by using the governed R6–R9 pipeline to synthesize, shadow-compare, package and
-promote measurably superior generations of **Wasm-Biotic's own factory
-components**, sequenced from lowest to highest blast radius:
+Retained evidence:
+[`artifacts/component-complete/north-star-r6-r10/r10-self-hosting-generations.json`](../artifacts/component-complete/north-star-r6-r10/r10-self-hosting-generations.json)
+(`sha256:5821df94414183abd1fd7343135efaae5fbc65e90bd97c86dd3dccc01a8a69a9`),
+[`architectural-north-star-dossier.json`](../artifacts/component-complete/north-star-r6-r10/architectural-north-star-dossier.json)
+(`sha256:3cbec8c557445da6dfa5c4ffe49dd39d78e948c84fb654a6975ebdb9587366fd`),
+[`architectural-north-star-decision.json`](../artifacts/component-complete/north-star-r6-r10/architectural-north-star-decision.json)
+(`sha256:e463546e2166400eff823518fd41f8039d89f7c21eeb0bc3da8c4b85dcbdaa3a`), and
+[`negative-controls.json`](../artifacts/component-complete/north-star-r6-r10/negative-controls.json)
+(`sha256:a09cf21586329c5c1e6f017ec3c6d4ba27199ea0f0973c0d9fc63466610a744e`).
 
-1. **Tier 1 — Zero-import pure policy & scoring components:** Evolve and
-   promote improved `#![no_std]` pure sub-components (`planner-worker` ranking
-   DAGs, `state-migration` transformers, and pure rule modules inside
-   `validation-service`).
-2. **Tier 2 — Zero-import workflow reducers:** Evolve and shadow-verify
-   successor `supervisor-reducer` scheduling and reduction isotopes via
-   `factory-evolution.shadow` over the full historical replay corpus.
-3. **Tier 3 — Multi-node successor factory generations:** Synthesize and sign a
-   complete successor factory graph $G_{t+1}$, migrate durable state via
-   `state-migration`, transfer `activation` under R6 Sentinel supervision, and
-   use $G_{t+1}$ to synthesize and qualify $G_{t+2}$.
+1. **Tier 1 — Pure Policy Scorer Optimization:** Generation `G0`
+   (`sha256:d1c31921e9adec3fd7aa9c0377aade632a7ddfed4b1d3e4bfad2d02e5de88135`)
+   synthesizes and holdout-verifies an evolved `planner-priority-scorer`
+   (`.wasm` `sha256:069a453c...` vs. baseline `sha256:ac230e19...`), cutting
+   measured `GraphRuntime` Wasmtime fuel from `256 -> 208` (`-18.8%`).
+2. **Tier 2 — Zero-Alloc `supervisor-reducer` Evolution & Shadow Replay:**
+   Eliminating per-turn `BTreeSet` and `format!` heap allocations inside
+   `components/supervisor-reducer` (`fast-zero-alloc-validate`) shrinks
+   `wasm_biotic_supervisor_reducer.wasm` from `265,512 -> 249,085` bytes
+   (`-16,427` bytes, `sha256:986958ed...` → `sha256:e3883808...`) and cuts
+   measured 7-event Wasmtime reduction fuel from `10,899,278 -> 10,597,275`
+   (`-302,003` instructions) with bit-for-bit identical output state trajectories
+   and `4/4` promoted `/v1/evolution/shadow` + `/v1/evolution/assess` replay runs.
+3. **Tier 3 — Live $G_0 \to G_1 \to G_2$ Self-Hosting Generational Closure:**
+   `G0` migrates durable state via `/v1/state/migrate` and commits successor
+   factory generation `G1` (`sha256:ea205b56d7be9a1f8f9b86158f2ca391c1c5f36da2886fe2435a30eda42028b2`)
+   through the epoch-pinned `simplex-sentinel` (`sha256:90c98f04...`), which
+   verifies `G1` post-boot health (`healthy-retained`). Running live on `G1`, the
+   evolved factory executes a full 6-worker, 12-operation synthesis job over the
+   promoted R8 macromolecule library to synthesize `G2`'s policy isotope,
+   migrates `G1 -> G2` durable state, and activates `G2`
+   (`sha256:6c98c4ba89688d2e2a03995512bb0d4dad88d6fdafc29e92259323c6d843bc71`)
+   under `simplex-sentinel` supervision. `G2` passes Sentinel post-boot health,
+   completes a post-activation 6-worker job, reboots cleanly from persisted disk
+   state, evaluates `wasm-biotic.architectural-north-star-dossier.v1` inside
+   `#![no_std]` `closure-evaluator.wasm` to `status: "closed"`
+   (`external_qualification_claimed: false`), and rejects `12/12` adversarial
+   tamper cases fail-closed.
 
 #### Non-negotiable guardrails across R6–R10
 
@@ -1096,6 +1104,16 @@ wasm-biotic-kernel serve ACTIVE_GRAPH_PACKAGE MECHANISM_STATE
 ```
 
 Route meaning and response policy remain in `factory-control`.
+
+Re-execute and verify the complete Horizon A `R6`–`R10` self-hosting
+generational qualification cohort ($G_0 \to G_1 \to G_2$) and 12-case negative
+control suite:
+
+```bash
+cargo run --locked --release --manifest-path tools/component-graph-package/Cargo.toml -- \
+  north-star-qualify --out-dir artifacts/component-complete/north-star-r6-r10
+python3 -m unittest tools/test_r6_r10_north_star.py -v
+```
 
 ## 12. Evidence locations
 

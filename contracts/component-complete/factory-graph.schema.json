@@ -89,7 +89,8 @@
         "factory-evolution",
         "state-migration",
         "closure-evaluator",
-        "admitted-tool"
+        "admitted-tool",
+        "simplex-sentinel"
       ]
     },
     "host_capability": {

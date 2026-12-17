@@ -8,8 +8,10 @@
 //! declarative commands. Effect journalling and execution belong to the
 //! separately composed component driver and generic substrate.
 
+#[cfg(not(feature = "fast-zero-alloc-validate"))]
+use alloc::collections::BTreeSet;
 use alloc::{
-    collections::{BTreeMap, BTreeSet},
+    collections::BTreeMap,
     format,
     string::{String, ToString},
     vec,
@@ -140,6 +142,15 @@ impl DigestValue {
         }
     }
 
+    fn is_valid_sha256(&self) -> bool {
+        self.algorithm == "sha256"
+            && self.hex.len() == 64
+            && self
+                .hex
+                .bytes()
+                .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+    }
+
     fn validate(&self, field: &str) -> Result<(), PolicyError> {
         if self.algorithm != "sha256" {
             return Err(PolicyError::new(
@@ -147,12 +158,7 @@ impl DigestValue {
                 format!("{field} must use sha256"),
             ));
         }
-        if self.hex.len() != 64
-            || !self
-                .hex
-                .bytes()
-                .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
-        {
+        if !self.is_valid_sha256() {
             return Err(PolicyError::new(
                 "invalid-digest",
                 format!("{field} must be 64 lower-case hexadecimal characters"),
@@ -265,36 +271,74 @@ impl SupervisorStateV1 {
         }
         self.graph_digest.validate("state.graph_digest")?;
 
-        let actual = self
-            .worker_components
-            .keys()
-            .cloned()
-            .collect::<BTreeSet<_>>();
-        let expected = Stage::ALL.into_iter().collect::<BTreeSet<_>>();
-        if actual != expected {
-            return Err(PolicyError::new(
-                "incomplete-worker-graph",
-                "state must bind exactly the six governed worker stages",
-            ));
-        }
-        for (stage, digest) in &self.worker_components {
-            digest.validate(&format!("worker_components.{}", stage.as_str()))?;
+        #[cfg(feature = "fast-zero-alloc-validate")]
+        {
+            if self.worker_components.len() != Stage::ALL.len()
+                || !Stage::ALL
+                    .iter()
+                    .all(|stage| self.worker_components.contains_key(stage))
+            {
+                return Err(PolicyError::new(
+                    "incomplete-worker-graph",
+                    "state must bind exactly the six governed worker stages",
+                ));
+            }
+            for (stage, digest) in &self.worker_components {
+                if !digest.is_valid_sha256() {
+                    digest.validate(&format!("worker_components.{}", stage.as_str()))?;
+                }
+            }
+
+            if self.service_components.len() != ServiceFamilyValue::ALL.len()
+                || !ServiceFamilyValue::ALL
+                    .iter()
+                    .all(|family| self.service_components.contains_key(family))
+            {
+                return Err(PolicyError::new(
+                    "incomplete-service-graph",
+                    "state must bind exactly the seven capability-service families",
+                ));
+            }
+            for (family, digest) in &self.service_components {
+                if !digest.is_valid_sha256() {
+                    digest.validate(&format!("service_components.{}", family.as_str()))?;
+                }
+            }
         }
 
-        let actual = self
-            .service_components
-            .keys()
-            .copied()
-            .collect::<BTreeSet<_>>();
-        let expected = ServiceFamilyValue::ALL.into_iter().collect::<BTreeSet<_>>();
-        if actual != expected {
-            return Err(PolicyError::new(
-                "incomplete-service-graph",
-                "state must bind exactly the seven capability-service families",
-            ));
-        }
-        for (family, digest) in &self.service_components {
-            digest.validate(&format!("service_components.{}", family.as_str()))?;
+        #[cfg(not(feature = "fast-zero-alloc-validate"))]
+        {
+            let actual = self
+                .worker_components
+                .keys()
+                .cloned()
+                .collect::<BTreeSet<_>>();
+            let expected = Stage::ALL.into_iter().collect::<BTreeSet<_>>();
+            if actual != expected {
+                return Err(PolicyError::new(
+                    "incomplete-worker-graph",
+                    "state must bind exactly the six governed worker stages",
+                ));
+            }
+            for (stage, digest) in &self.worker_components {
+                digest.validate(&format!("worker_components.{}", stage.as_str()))?;
+            }
+
+            let actual = self
+                .service_components
+                .keys()
+                .copied()
+                .collect::<BTreeSet<_>>();
+            let expected = ServiceFamilyValue::ALL.into_iter().collect::<BTreeSet<_>>();
+            if actual != expected {
+                return Err(PolicyError::new(
+                    "incomplete-service-graph",
+                    "state must bind exactly the seven capability-service families",
+                ));
+            }
+            for (family, digest) in &self.service_components {
+                digest.validate(&format!("service_components.{}", family.as_str()))?;
+            }
         }
 
         for (job_id, job) in &self.jobs {

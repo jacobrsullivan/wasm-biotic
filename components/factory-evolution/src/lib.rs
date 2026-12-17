@@ -20,6 +20,7 @@ pub const PROPOSAL_SCHEMA: &str = "wasm-biotic.factory-proposal.v1";
 pub const SHADOW_REQUEST_SCHEMA: &str = "wasm-biotic.shadow-request.v1";
 pub const SHADOW_EVIDENCE_SCHEMA: &str = "wasm-biotic.shadow-evidence.v1";
 pub const ASSESSMENT_SCHEMA: &str = "wasm-biotic.factory-assessment.v1";
+pub const SENTINEL_DISPATCH_SCHEMA: &str = "wasm-biotic.simplex-sentinel-dispatch.v1";
 pub const JSON_MEDIA_TYPE: &str = "application/json";
 pub const FACTORY_GRAPH_SCHEMA: &str = "wasm-biotic.factory-graph.v1";
 pub const FACTORY_WIT_PACKAGE: &str = "wasm-biotic:factory@0.1.0";
@@ -54,13 +55,28 @@ pub struct Proposal {
     pub requires_operator_approval: bool,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
-struct BlobPointer {
-    digest: String,
-    size_bytes: u64,
-    media_type: String,
+pub struct SimplexSentinelDispatchV1 {
+    pub schema: String,
+    pub run_id: String,
+    pub sentinel_component_digest: String,
+    pub request: BlobPointer,
+    pub idempotency_key: String,
+    pub fuel: u64,
+    pub memory_bytes: u64,
+    pub output_bytes: u64,
+    pub wall_time_ms: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+pub struct BlobPointer {
+    pub digest: String,
+    pub size_bytes: u64,
+    pub media_type: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
@@ -104,6 +120,7 @@ enum FactoryComponentKindValue {
     StateMigration,
     ClosureEvaluator,
     AdmittedTool,
+    SimplexSentinel,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
@@ -718,6 +735,11 @@ mod component {
 
     fn propose(input: BlobRef) -> Result<BlobRef, Failure> {
         let bytes = wasm_biotic::factory::blob_store::get(&input)?;
+        if let Ok(peek) = serde_json::from_slice::<Value>(&bytes) {
+            if peek.get("schema").and_then(Value::as_str) == Some(SENTINEL_DISPATCH_SCHEMA) {
+                return dispatch_sentinel(&bytes);
+            }
+        }
         let proposal = propose_policy(&bytes).map_err(policy_failure)?;
         let decoded: Proposal = serde_json::from_slice(&proposal).map_err(|error| {
             failure(
@@ -735,6 +757,94 @@ mod component {
             JSON_MEDIA_TYPE,
             &proposal,
         )?)
+    }
+
+    fn dispatch_sentinel(bytes: &[u8]) -> Result<BlobRef, Failure> {
+        let dispatch: SimplexSentinelDispatchV1 =
+            serde_json::from_slice(bytes).map_err(|error| {
+                failure(
+                    "invalid-sentinel-dispatch",
+                    format!("cannot parse sentinel dispatch: {error}"),
+                )
+            })?;
+        if dispatch.run_id.trim().is_empty() {
+            return Err(failure(
+                "invalid-run-id",
+                "sentinel run_id must not be blank",
+            ));
+        }
+        for (field, value) in [
+            (
+                "sentinel_component_digest",
+                dispatch.sentinel_component_digest.as_str(),
+            ),
+            ("request.digest", dispatch.request.digest.as_str()),
+            ("idempotency_key", dispatch.idempotency_key.as_str()),
+        ] {
+            validate_digest(field, value).map_err(policy_failure)?;
+        }
+        if dispatch.fuel == 0
+            || dispatch.memory_bytes == 0
+            || dispatch.output_bytes == 0
+            || dispatch.wall_time_ms == 0
+        {
+            return Err(failure(
+                "invalid-sentinel-limits",
+                "all sentinel execution limits must be non-zero",
+            ));
+        }
+        require_active_candidates(core::slice::from_ref(&dispatch.sentinel_component_digest))?;
+        let run_request = RunRequest {
+            run_id: dispatch.run_id.clone(),
+            component_digest: digest(&dispatch.sentinel_component_digest),
+            input: BlobRef {
+                content_digest: digest(&dispatch.request.digest),
+                size_bytes: dispatch.request.size_bytes,
+                media_type: dispatch.request.media_type,
+            },
+            grants: alloc::vec![
+                CapabilityGrant {
+                    capability: "activation".to_string(),
+                    scope: "switch".to_string(),
+                    constraints: None,
+                },
+                CapabilityGrant {
+                    capability: "blob-store".to_string(),
+                    scope: "read-write".to_string(),
+                    constraints: None,
+                },
+                CapabilityGrant {
+                    capability: "component-runner".to_string(),
+                    scope: "run".to_string(),
+                    constraints: None,
+                },
+            ],
+            limits: ResourceLimits {
+                fuel: dispatch.fuel,
+                memory_bytes: dispatch.memory_bytes,
+                output_bytes: dispatch.output_bytes,
+                wall_time_ms: dispatch.wall_time_ms,
+            },
+            idempotency_key: digest(&dispatch.idempotency_key),
+        };
+        let operation_id = wasm_biotic::factory::component_runner::start(&run_request)?;
+        let completion =
+            wasm_biotic::factory::component_runner::poll(&operation_id)?.ok_or_else(|| {
+                failure(
+                    "sentinel-pending",
+                    "simplex-sentinel must complete synchronously",
+                )
+            })?;
+        match completion.outcome {
+            TerminalOutcome::Succeeded(verdict_blob) => Ok(verdict_blob),
+            TerminalOutcome::Rejected(err)
+            | TerminalOutcome::Failed(err)
+            | TerminalOutcome::Exhausted(err) => Err(err),
+            TerminalOutcome::Cancelled => Err(failure(
+                "sentinel-cancelled",
+                "simplex-sentinel run was cancelled",
+            )),
+        }
     }
 
     fn require_active_candidates(candidates: &[String]) -> Result<(), Failure> {

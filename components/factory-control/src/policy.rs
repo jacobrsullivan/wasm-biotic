@@ -212,6 +212,7 @@ enum FactoryComponentKindValue {
     StateMigration,
     ClosureEvaluator,
     AdmittedTool,
+    SimplexSentinel,
 }
 
 const REQUIRED_FACTORY_KINDS: [FactoryComponentKindValue; 21] = [

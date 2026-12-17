@@ -5,6 +5,7 @@
 
 extern crate alloc;
 
+pub mod architectural_north_star;
 pub mod ed25519;
 
 use alloc::{
@@ -444,6 +445,11 @@ where
     })?;
     if peek.schema == EXTERNAL_DOSSIER_SCHEMA {
         evaluate_external_policy_with_resolver(bytes, resolve_blob)
+    } else if peek.schema == architectural_north_star::ARCHITECTURAL_NORTH_STAR_DOSSIER_SCHEMA {
+        architectural_north_star::evaluate_architectural_north_star_with_resolver(
+            bytes,
+            resolve_blob,
+        )
     } else {
         evaluate_policy(bytes)
     }
@@ -582,7 +588,7 @@ where
     })
 }
 
-fn load_verified_json<T, F>(
+pub(crate) fn load_verified_json<T, F>(
     field: &str,
     pointer: &EvidenceBlobPointer,
     resolve_blob: &mut F,
@@ -1163,7 +1169,7 @@ fn validate_independent_review(
     }
 }
 
-fn validate_digest(field: &str, digest: &str) -> Result<(), ClosureError> {
+pub(crate) fn validate_digest(field: &str, digest: &str) -> Result<(), ClosureError> {
     if digest.len() != 64
         || !digest
             .bytes()

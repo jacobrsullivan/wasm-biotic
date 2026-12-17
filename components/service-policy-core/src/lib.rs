@@ -17,7 +17,9 @@ use alloc::{
 };
 use sha2::{Digest as _, Sha256};
 
+pub mod evolution;
 pub mod r1;
+pub mod wasm_codegen;
 
 pub const RESULT_MEDIA_TYPE: &str = "application/vnd.wasm-biotic.capability-result.v1+octet-stream";
 const RESULT_MAGIC: &[u8] = b"WASM-BIOTIC-CAPABILITY-RESULT\0\x01";
@@ -330,7 +332,7 @@ pub struct PolicyError {
 }
 
 impl PolicyError {
-    fn new(code: &'static str, message: impl Into<String>) -> Self {
+    pub fn new(code: &'static str, message: impl Into<String>) -> Self {
         Self {
             code,
             message: message.into(),
@@ -526,17 +528,32 @@ pub fn transform_blob(
     Ok(output)
 }
 
-/// Selects the strict semantic R1 path for reserved media types and otherwise
-/// preserves the frozen R0 compatibility envelope. A malformed R1 document
-/// can never fall through to a legacy success-shaped result.
+/// Selects the strict semantic R1 or R7–R10 Evolution Engine path for reserved
+/// media types and otherwise preserves the frozen R0 compatibility envelope. A
+/// malformed semantic document can never fall through to a legacy
+/// success-shaped result.
 pub fn transform_service(
     invocation: &Invocation<'_>,
     policy: OperationPolicy,
     input: &[u8],
 ) -> Result<ServiceOutput, PolicyError> {
+    transform_service_with_resolver(invocation, policy, input, None)
+}
+
+/// Capability-isolated variant of [`transform_service`] allowing ONLY
+/// `validation-service` to supply a `blob-store` holdout suite resolver.
+pub fn transform_service_with_resolver(
+    invocation: &Invocation<'_>,
+    policy: OperationPolicy,
+    input: &[u8],
+    holdout_resolver: Option<&evolution::HoldoutBlobResolver<'_>>,
+) -> Result<ServiceOutput, PolicyError> {
     verify_input_bytes(invocation, input)?;
     if r1::owns_media_type(invocation.input_media_type) {
         return r1::transform(invocation, input);
+    }
+    if evolution::owns_media_type(invocation.input_media_type) {
+        return evolution::transform(invocation, input, holdout_resolver);
     }
     Ok(ServiceOutput {
         media_type: RESULT_MEDIA_TYPE.to_string(),
@@ -691,8 +708,38 @@ macro_rules! define_blob_service_component {
                         Ok(input) => input,
                         Err(failure) => return failed(&request, failure),
                     };
-                    let output = match policy::transform_service(&invocation, operation_policy, &input)
-                    {
+                    let holdout_lookup = |digest_hex: &str,
+                                          size_bytes: u64,
+                                          media_type: &str|
+                     -> Result<Vec<u8>, policy::PolicyError> {
+                        let blob_ref = wasm_biotic::factory::foundation::BlobRef {
+                            content_digest: wasm_biotic::factory::foundation::Digest {
+                                algorithm: HashAlgorithm::Sha256,
+                                hex: digest_hex.to_string(),
+                            },
+                            size_bytes,
+                            media_type: media_type.to_string(),
+                        };
+                        wasm_biotic::factory::blob_store::get(&blob_ref).map_err(|err| {
+                            policy::PolicyError {
+                                code: "holdout-blob-lookup-failed",
+                                message: format!("{}: {}", err.code, err.message),
+                            }
+                        })
+                    };
+                    let resolver_opt: Option<&policy::evolution::HoldoutBlobResolver<'_>> =
+                        if matches!(policy::ServiceFamily::$family, policy::ServiceFamily::Validation)
+                        {
+                            Some(&holdout_lookup)
+                        } else {
+                            None
+                        };
+                    let output = match policy::transform_service_with_resolver(
+                        &invocation,
+                        operation_policy,
+                        &input,
+                        resolver_opt,
+                    ) {
                         Ok(output) => output,
                         Err(error) => return failed(&request, policy_failure(error)),
                     };

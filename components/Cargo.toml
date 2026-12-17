@@ -6,6 +6,8 @@ members = [
     "factory-evolution",
     "factory-control",
     "admitted-tool-probe",
+    "simplex-sentinel",
+    "library-compressor",
     "exchange-service",
     "state-migration",
     "worker-router",

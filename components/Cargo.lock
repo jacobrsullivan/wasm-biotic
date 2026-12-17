@@ -889,6 +889,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "wasm-biotic-library-compressor"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2",
+ "wasm-biotic-service-policy-core",
+ "wit-bindgen",
+]
+
+[[package]]
 name = "wasm-biotic-operations-service"
 version = "0.1.0"
 dependencies = [
@@ -929,6 +940,17 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+]
+
+[[package]]
+name = "wasm-biotic-simplex-sentinel"
+version = "0.1.0"
+dependencies = [
+ "dlmalloc",
+ "serde",
+ "serde_json",
+ "sha2",
+ "wit-bindgen",
 ]
 
 [[package]]

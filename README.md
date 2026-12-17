@@ -72,6 +72,32 @@ human ceremony packet. Until genuinely separate external human custodians
 `closure-evaluator` evaluates the authoritative R5 dossier to `not-yet` and the
 broader external North Star remains **Not yet**.
 
+In parallel, Horizon A — the **Architectural Self-Hosting North Star** (`R6`
+through `R10`, *"Wasm-Biotic creating Wasm-Biotic"*;
+[`contracts/component-complete/R6_R10_SELF_HOSTING_NORTH_STAR.md`](contracts/component-complete/R6_R10_SELF_HOSTING_NORTH_STAR.md),
+[`artifacts/component-complete/north-star-r6-r10/`](artifacts/component-complete/north-star-r6-r10/README.md))
+— is implemented and verified on the unmodified 8-interface native TCB
+(`sha256:3b7cf13a9308e94d4847d3cfceb80e6a4304f00482f4a83507091f4c24fbebf0`)
+and frozen WIT package (`sha256:b7e64a6a131af7a89ab27a0488b1f020f5e26620a1c10abbaeb06f27d6ed2633`).
+It adds an epoch-pinned `#![no_std]` `simplex-sentinel` principal
+(`sha256:90c98f04cd6c080629b5924eeb1e03b2d2bec8ecd1a6a32b542b55985c544eee`)
+owning post-boot probe rollback outside the mutable subgraph (`R6`), an in-Wasm
+`#![no_std]` Typed-DAG → `.wasm` Component Model emitter with capability-isolated
+holdout evaluation and Wasmtime `GraphRuntime` fuel Pareto dominance across four
+WIT *Species* (`R7`), 4-epoch macromolecule library compression inside
+`library-compressor` cutting held-out DAG nodes by `45.5%` and reducing Wasmtime
+fuel (`R8`), multi-component pure-cell boundary fusion (`16 -> 0` cross-component
+edge calls, `-29.9%` Wasmtime fuel) plus R5-bound `OGIS` distillation into a
+zero-import `.wasm` component (`R9`), and a live three-tier self-hosting
+generational closure ($G_0$ `sha256:d1c31921...` → $G_1$ `sha256:ea205b56...` →
+$G_2$ `sha256:6c98c4ba...`, including a zero-alloc `supervisor-reducer` cutting
+`-16,427` bytes and `-302,003` Wasmtime instructions, `R10`). Inside booted $G_2$,
+`closure-evaluator` evaluates the `R6`–`R10` dossier
+(`sha256:3cbec8c557445da6dfa5c4ffe49dd39d78e948c84fb654a6975ebdb9587366fd`) to
+`status: "closed"` (`sha256:e463546e2166400eff823518fd41f8039d89f7c21eeb0bc3da8c4b85dcbdaa3a`)
+with `external_qualification_claimed: false` and `12/12` fail-closed negative
+controls (`sha256:a09cf21586329c5c1e6f017ec3c6d4ba27199ea0f0973c0d9fc63466610a744e`).
+
 The useful workflow remains deliberately narrow. Its language is
 `wasm-biotic:text-program@1`, its workspace is supplied inline, its ordinary
 provider is `local-fixture`, and package/evidence stores and deployment records
