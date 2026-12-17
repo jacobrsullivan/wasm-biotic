@@ -117,8 +117,10 @@ independent human reviewer (`R5-C5`) are in
    Build `tools/r5-tlsn-witness/build.sh` and inspect/verify
    `artifacts/component-complete/r5-qualification/presentation.tlsn` against the
    Notary secp256k1 verifying key recorded in `tls-provenance-witness.json`.
-2. **Verify precommitted repository tree digest (`R5-C0`):**
+2. **Verify precommitted repository tree digest (`R5-C0`, pinned at tag
+   `r5-qualification` / commit `fc07b5d685341d8d93171972174ec4060a50175a`):**
    ```bash
+   git checkout r5-qualification
    python3 -c '
    import importlib.util, json
    from pathlib import Path
