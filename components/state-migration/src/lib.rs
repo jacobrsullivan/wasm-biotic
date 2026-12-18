@@ -73,6 +73,34 @@ impl core::fmt::Display for MigrationError {
 
 impl core::error::Error for MigrationError {}
 
+#[cfg(feature = "synthesized-policy-host")]
+#[inline(never)]
+#[unsafe(no_mangle)]
+pub extern "C" fn biotic_migration_classify_schema(ver_tag: i32) -> i32 {
+    core::hint::black_box(ver_tag.wrapping_sub(201).min(-201))
+}
+
+#[cfg(feature = "synthesized-policy-host")]
+#[inline(never)]
+#[unsafe(no_mangle)]
+pub extern "C" fn biotic_migration_require_lineage(same_graph: i32) -> i32 {
+    core::hint::black_box(same_graph.wrapping_sub(202).min(-202))
+}
+
+#[cfg(feature = "synthesized-policy-host")]
+#[inline(never)]
+#[unsafe(no_mangle)]
+pub extern "C" fn biotic_migration_expected_workers() -> i32 {
+    core::hint::black_box(-203)
+}
+
+#[cfg(feature = "synthesized-policy-host")]
+#[inline(never)]
+#[unsafe(no_mangle)]
+pub extern "C" fn biotic_migration_expected_services() -> i32 {
+    core::hint::black_box(-204)
+}
+
 /// Migrates exact JSON bytes from `source_schema` into canonical v1 bytes.
 ///
 /// The transformation is deterministic and has no substrate access.
@@ -103,6 +131,31 @@ pub fn migrate_policy(source_schema: &str, body: &[u8]) -> Result<Vec<u8>, Migra
         ));
     }
 
+    #[cfg(feature = "synthesized-policy-host")]
+    {
+        let ver_tag = match source_schema {
+            PREVIOUS_SCHEMA => 0,
+            CURRENT_SCHEMA => 1,
+            _ => 99,
+        };
+        match biotic_migration_classify_schema(ver_tag) {
+            1 => validate_current(&object)?,
+            2 => migrate_v0(&mut object)?,
+            0 => {
+                return Err(MigrationError::new(
+                    "unsupported-state-schema",
+                    format!("no migration from {source_schema} to {CURRENT_SCHEMA}"),
+                ));
+            }
+            _ => {
+                return Err(MigrationError::new(
+                    "unspecialized-migration-shell",
+                    "state-migration policy hooks have not been synthesized",
+                ));
+            }
+        }
+    }
+    #[cfg(not(feature = "synthesized-policy-host"))]
     match source_schema {
         CURRENT_SCHEMA => validate_current(&object)?,
         PREVIOUS_SCHEMA => migrate_v0(&mut object)?,
@@ -197,6 +250,39 @@ fn target_bindings(
             "target must be the bounded factory graph and supervisor state schema",
         ));
     }
+    #[cfg(feature = "synthesized-policy-host")]
+    {
+        let same_graph = i32::from(target_graph_hex == previous_graph_hex);
+        match biotic_migration_require_lineage(same_graph) {
+            1 => {
+                let expected_previous = format!("sha256:{previous_graph_hex}");
+                if object.get("previous_graph").and_then(Value::as_str)
+                    != Some(expected_previous.as_str())
+                {
+                    return Err(MigrationError::new(
+                        "successor-lineage-mismatch",
+                        "target manifest does not name the current state graph as its predecessor",
+                    ));
+                }
+            }
+            0 => {}
+            _ => {
+                return Err(MigrationError::new(
+                    "unspecialized-migration-shell",
+                    "lineage enforcement policy hook is not synthesized",
+                ));
+            }
+        }
+        if biotic_migration_expected_workers() != WORKER_BINDINGS.len() as i32
+            || biotic_migration_expected_services() != SERVICE_BINDINGS.len() as i32
+        {
+            return Err(MigrationError::new(
+                "unspecialized-migration-shell",
+                "worker/service cardinality hooks are not synthesized",
+            ));
+        }
+    }
+    #[cfg(not(feature = "synthesized-policy-host"))]
     if target_graph_hex != previous_graph_hex {
         let expected_previous = format!("sha256:{previous_graph_hex}");
         if object.get("previous_graph").and_then(Value::as_str) != Some(expected_previous.as_str())

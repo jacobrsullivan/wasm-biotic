@@ -98,6 +98,34 @@ $G_2$ `sha256:6c98c4ba...`, including a zero-alloc `supervisor-reducer` cutting
 with `external_qualification_claimed: false` and `12/12` fail-closed negative
 controls (`sha256:a09cf21586329c5c1e6f017ec3c6d4ba27199ea0f0973c0d9fc63466610a744e`).
 
+Building directly on Horizon A without altering a single line of `kernel/` or
+`wit/wasm-biotic/*.wit`, **Horizon C — Wider In-Wasm Synthesis & Closed-Loop
+Live Evolution** (`R11` through `R15`;
+[`contracts/component-complete/R11_R15_LIVE_SYNTHESIS_HORIZON_C.md`](contracts/component-complete/R11_R15_LIVE_SYNTHESIS_HORIZON_C.md),
+[`artifacts/component-complete/horizon-c-r11-r15/`](artifacts/component-complete/horizon-c-r11-r15/README.md))
+internalizes the remaining compilation, multi-component composition, and live
+LLM CEGIS loops inside a 25-node, 39-alias `#![no_std]` component graph:
+zero-`rustc` `#![no_std]` Canonical ABI linear-memory, `cabi_realloc`, and
+`cabi_post_*` arena-reset `.wasm` synthesis (`GenomeIrV2`, including zero-import
+`PureZeroImportTaskComponent`, `R11`); zero-`rustc` stateful WIT control-plane
+synthesis emitting standalone `supervisor-reducer.wasm` (`248,116` B, `-964` B
+and `-164,176` Wasmtime instructions below `R10`) and `state-migration.wasm`
+(`R12`); a dedicated `#![no_std]` `compiler-tool` principal
+(`sha256:b0e51a929f5e01533b81f60c59893fcd2dae59807e70b8df295414da05206683`)
+performing peephole optimization and `#![no_std]` 25-node / 39-alias graph
+composition with `0` host `wasm-tools compose` calls (`R13`); multi-turn live
+OpenRouter TLS 1.3 HTTPS CEGIS inside `exchange-service` with capability-walled
+`S3` holdout redaction and `0`-network-call credential-free restart replay
+(`R14`); and 4-epoch V2 macromolecule compression (`31 -> 22` held-out IR nodes,
+`2 -> 1 -> 0 -> 0` `http-transport` invocations) culminating in live
+$G_0 \to G_1 \to G_2 \to (G_{\text{fault}} \to G_2) \to G_3$ self-hosting
+closure evaluated inside `closure-evaluator` on booted $G_3$
+(`sha256:3dedd91c365fdc89a705d721bf11787ddcb1ca51179c1249281f1fc422012d2e`) to
+`status: "closed"`
+(`sha256:2c3d8ddb1717a1b15184f1ff4829fadb92707d647b036bf0d79db84220a81fce`,
+`external_qualification_claimed: false`) with `16/16` fail-closed negative
+controls (`sha256:2e6f9bd8f0e46ea50c1a9f7236a7c79ea59a76c600d19ce3e590aedcd6f2f7bf`, `R15`).
+
 The useful workflow remains deliberately narrow. Its language is
 `wasm-biotic:text-program@1`, its workspace is supplied inline, its ordinary
 provider is `local-fixture`, and package/evidence stores and deployment records

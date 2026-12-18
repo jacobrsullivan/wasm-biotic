@@ -17,8 +17,12 @@ use alloc::{
 };
 use sha2::{Digest as _, Sha256};
 
+pub mod canonical_codegen;
+pub mod cegis_sieve;
 pub mod evolution;
+pub mod graph_composer;
 pub mod r1;
+pub mod stateful_wit_codegen;
 pub mod wasm_codegen;
 
 pub const RESULT_MEDIA_TYPE: &str = "application/vnd.wasm-biotic.capability-result.v1+octet-stream";

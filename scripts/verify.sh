@@ -174,6 +174,7 @@ run_component_build() {
     wasm_biotic_build_service \
     wasm_biotic_capability_router \
     wasm_biotic_closure_evaluator \
+    wasm_biotic_compiler_tool \
     wasm_biotic_continuity_service \
     wasm_biotic_exchange_service \
     wasm_biotic_factory_control \

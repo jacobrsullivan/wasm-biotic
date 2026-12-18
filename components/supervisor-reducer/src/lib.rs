@@ -50,6 +50,32 @@ impl Stage {
         Self::ContinuityWorker,
     ];
 
+    #[cfg(feature = "synthesized-policy-host")]
+    const fn tag(&self) -> i32 {
+        match self {
+            Self::Planner => 0,
+            Self::Builder => 1,
+            Self::Validator => 2,
+            Self::Reviewer => 3,
+            Self::Packager => 4,
+            Self::ContinuityWorker => 5,
+        }
+    }
+
+    #[cfg(feature = "synthesized-policy-host")]
+    const fn from_tag(tag: i32) -> Option<Self> {
+        match tag {
+            0 => Some(Self::Planner),
+            1 => Some(Self::Builder),
+            2 => Some(Self::Validator),
+            3 => Some(Self::Reviewer),
+            4 => Some(Self::Packager),
+            5 => Some(Self::ContinuityWorker),
+            _ => None,
+        }
+    }
+
+    #[cfg(not(feature = "synthesized-policy-host"))]
     fn next(&self) -> Option<Self> {
         match self {
             Self::Planner => Some(Self::Builder),
@@ -72,6 +98,7 @@ impl Stage {
         }
     }
 
+    #[cfg(not(feature = "synthesized-policy-host"))]
     fn service_families(&self) -> &'static [ServiceFamilyValue] {
         const PLANNER: &[ServiceFamilyValue] =
             &[ServiceFamilyValue::Build, ServiceFamilyValue::Scheduling];
@@ -89,6 +116,35 @@ impl Stage {
             Self::ContinuityWorker => CONTINUITY,
         }
     }
+}
+
+#[cfg(feature = "synthesized-policy-host")]
+#[inline(never)]
+#[unsafe(no_mangle)]
+pub extern "C" fn biotic_policy_initial_stage() -> i32 {
+    core::hint::black_box(-101)
+}
+
+#[cfg(feature = "synthesized-policy-host")]
+#[inline(never)]
+#[unsafe(no_mangle)]
+pub extern "C" fn biotic_policy_stage_next(stage_tag: i32) -> i32 {
+    core::hint::black_box(stage_tag.wrapping_sub(102).min(-102))
+}
+
+#[cfg(feature = "synthesized-policy-host")]
+#[inline(never)]
+#[unsafe(no_mangle)]
+pub extern "C" fn biotic_policy_stage_service_mask(stage_tag: i32) -> i32 {
+    core::hint::black_box(stage_tag.wrapping_sub(103).min(-103))
+}
+
+#[cfg(feature = "synthesized-policy-host")]
+#[inline(never)]
+#[unsafe(no_mangle)]
+pub extern "C" fn biotic_policy_check_sequence(last_seq: u64, event_seq: u64) -> i32 {
+    let _ = core::hint::black_box((last_seq, event_seq));
+    core::hint::black_box(-104)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -177,7 +233,16 @@ pub struct BlobPointer {
 }
 
 impl BlobPointer {
+    #[cfg(feature = "synthesized-policy-host")]
+    fn is_valid_fast(&self) -> bool {
+        self.content_digest.is_valid_sha256() && !self.media_type.trim().is_empty()
+    }
+
     fn validate(&self, field: &str) -> Result<(), PolicyError> {
+        #[cfg(feature = "synthesized-policy-host")]
+        if self.is_valid_fast() {
+            return Ok(());
+        }
         self.content_digest
             .validate(&format!("{field}.content_digest"))?;
         if self.media_type.trim().is_empty() {
@@ -342,20 +407,44 @@ impl SupervisorStateV1 {
         }
 
         for (job_id, job) in &self.jobs {
-            if job_id != &job.job_id
-                || job_id != &format!("job-sha256-{}", job.source.content_digest.hex)
-            {
+            #[cfg(feature = "synthesized-policy-host")]
+            let id_matches = job_id == &job.job_id
+                && job_id.strip_prefix("job-sha256-")
+                    == Some(job.source.content_digest.hex.as_str());
+            #[cfg(not(feature = "synthesized-policy-host"))]
+            let id_matches = job_id == &job.job_id
+                && job_id == &format!("job-sha256-{}", job.source.content_digest.hex);
+            if !id_matches {
                 return Err(PolicyError::new(
                     "invalid-job-identity",
                     format!("job map key {job_id} does not match its source digest"),
                 ));
             }
-            job.source.validate(&format!("jobs.{job_id}.source"))?;
-            if let Some(output) = &job.latest_output {
-                output.validate(&format!("jobs.{job_id}.latest_output"))?;
+            #[cfg(feature = "synthesized-policy-host")]
+            {
+                if !job.source.is_valid_fast() {
+                    job.source.validate(&format!("jobs.{job_id}.source"))?;
+                }
+                if let Some(output) = &job.latest_output
+                    && !output.is_valid_fast()
+                {
+                    output.validate(&format!("jobs.{job_id}.latest_output"))?;
+                }
+                if let Some(checkpoint) = &job.checkpoint
+                    && !checkpoint.is_valid_fast()
+                {
+                    checkpoint.validate(&format!("jobs.{job_id}.checkpoint"))?;
+                }
             }
-            if let Some(checkpoint) = &job.checkpoint {
-                checkpoint.validate(&format!("jobs.{job_id}.checkpoint"))?;
+            #[cfg(not(feature = "synthesized-policy-host"))]
+            {
+                job.source.validate(&format!("jobs.{job_id}.source"))?;
+                if let Some(output) = &job.latest_output {
+                    output.validate(&format!("jobs.{job_id}.latest_output"))?;
+                }
+                if let Some(checkpoint) = &job.checkpoint {
+                    checkpoint.validate(&format!("jobs.{job_id}.checkpoint"))?;
+                }
             }
             match job.status {
                 JobStatus::Running if job.active_execution.is_none() => {
@@ -399,6 +488,11 @@ impl SupervisorStateV1 {
                     "completed execution identifier must not be blank",
                 ));
             }
+            #[cfg(feature = "synthesized-policy-host")]
+            if !digest.is_valid_sha256() {
+                digest.validate(&format!("completed_executions.{execution_id}"))?;
+            }
+            #[cfg(not(feature = "synthesized-policy-host"))]
             digest.validate(&format!("completed_executions.{execution_id}"))?;
         }
         Ok(())
@@ -535,14 +629,44 @@ pub fn reduce_policy(
             "request graph digest does not match the state graph digest",
         ));
     }
-    let expected_sequence = state.last_event_sequence.checked_add(1).ok_or_else(|| {
-        PolicyError::new("event-sequence-exhausted", "event sequence cannot advance")
-    })?;
-    if event_sequence != expected_sequence {
-        return Err(PolicyError::new(
-            "event-sequence-mismatch",
-            format!("expected event sequence {expected_sequence}, received {event_sequence}"),
-        ));
+    #[cfg(feature = "synthesized-policy-host")]
+    {
+        match biotic_policy_check_sequence(state.last_event_sequence, event_sequence) {
+            1 => {}
+            0 => {
+                let expected_sequence = state.last_event_sequence.saturating_add(1);
+                return Err(PolicyError::new(
+                    "event-sequence-mismatch",
+                    format!(
+                        "expected event sequence {expected_sequence}, received {event_sequence}"
+                    ),
+                ));
+            }
+            -1 => {
+                return Err(PolicyError::new(
+                    "event-sequence-exhausted",
+                    "event sequence cannot advance",
+                ));
+            }
+            _ => {
+                return Err(PolicyError::new(
+                    "unspecialized-policy-shell",
+                    "supervisor-reducer policy hooks have not been synthesized",
+                ));
+            }
+        }
+    }
+    #[cfg(not(feature = "synthesized-policy-host"))]
+    {
+        let expected_sequence = state.last_event_sequence.checked_add(1).ok_or_else(|| {
+            PolicyError::new("event-sequence-exhausted", "event sequence cannot advance")
+        })?;
+        if event_sequence != expected_sequence {
+            return Err(PolicyError::new(
+                "event-sequence-mismatch",
+                format!("expected event sequence {expected_sequence}, received {event_sequence}"),
+            ));
+        }
     }
 
     let mut commands = match &event {
@@ -596,12 +720,22 @@ fn submit_job(
         ));
     }
 
+    #[cfg(feature = "synthesized-policy-host")]
+    let initial_stage = Stage::from_tag(biotic_policy_initial_stage()).ok_or_else(|| {
+        PolicyError::new(
+            "unspecialized-policy-shell",
+            "initial worker stage policy hook is not synthesized",
+        )
+    })?;
+    #[cfg(not(feature = "synthesized-policy-host"))]
+    let initial_stage = Stage::Planner;
+
     state.jobs.insert(
         job_id.clone(),
         JobRecord {
             job_id: job_id.clone(),
             source: source.clone(),
-            current_stage: Stage::Planner,
+            current_stage: initial_stage.clone(),
             status: JobStatus::Running,
             active_execution: None,
             latest_output: None,
@@ -609,7 +743,7 @@ fn submit_job(
             terminal_code: None,
         },
     );
-    let dispatch = dispatch_stage(state, &job_id, Stage::Planner, source, None, 1)?;
+    let dispatch = dispatch_stage(state, &job_id, initial_stage, source, None, 1)?;
     Ok(vec![PolicyCommand::DispatchWorker(dispatch)])
 }
 
@@ -686,7 +820,21 @@ fn finish_worker(
     match response.outcome {
         PolicyWorkerOutcome::Completed(output) => {
             output.validate("worker.output")?;
-            if let Some(next_stage) = binding.stage.next() {
+            #[cfg(feature = "synthesized-policy-host")]
+            let next_stage_opt = match biotic_policy_stage_next(binding.stage.tag()) {
+                6 => None,
+                tag @ 0..=5 => Stage::from_tag(tag),
+                _ => {
+                    return Err(PolicyError::new(
+                        "unspecialized-policy-shell",
+                        "stage transition policy hook is not synthesized",
+                    ));
+                }
+            };
+            #[cfg(not(feature = "synthesized-policy-host"))]
+            let next_stage_opt = binding.stage.next();
+
+            if let Some(next_stage) = next_stage_opt {
                 {
                     let job = state
                         .jobs
@@ -795,6 +943,38 @@ fn dispatch_stage(
                 format!("{} worker is absent from the graph", stage.as_str()),
             )
         })?;
+    #[cfg(feature = "synthesized-policy-host")]
+    let service_bindings = {
+        let mask = biotic_policy_stage_service_mask(stage.tag());
+        if !(1..=0x7f).contains(&mask) {
+            return Err(PolicyError::new(
+                "unspecialized-policy-shell",
+                "service routing bitmask policy hook is not synthesized",
+            ));
+        }
+        let mut bindings = Vec::with_capacity(2);
+        for (bit, family) in ServiceFamilyValue::ALL.iter().enumerate() {
+            if (mask & (1 << bit)) != 0 {
+                let component_digest =
+                    state
+                        .service_components
+                        .get(family)
+                        .cloned()
+                        .ok_or_else(|| {
+                            PolicyError::new(
+                                "service-not-bound",
+                                format!("{} service is absent from the graph", family.as_str()),
+                            )
+                        })?;
+                bindings.push(ServiceBindingValue {
+                    family: *family,
+                    component_digest,
+                });
+            }
+        }
+        bindings
+    };
+    #[cfg(not(feature = "synthesized-policy-host"))]
     let service_bindings = stage
         .service_families()
         .iter()
@@ -816,6 +996,43 @@ fn dispatch_stage(
         })
         .collect::<Result<Vec<_>, _>>()?;
     let execution_id = format!("{job_id}:{}:{attempt}", stage.as_str());
+    #[cfg(feature = "synthesized-policy-host")]
+    let lease_digest = {
+        let mut hasher = Sha256::new();
+        hasher.update(b"lease-v1|");
+        hasher.update(state.graph_digest.hex.as_bytes());
+        hasher.update(b"|");
+        hasher.update(job_id.as_bytes());
+        hasher.update(b"|");
+        hasher.update(stage.as_str().as_bytes());
+        hasher.update(b"|");
+        let mut num_buf = [0u8; 16];
+        let mut n = attempt;
+        let mut pos = 16usize;
+        if n == 0 {
+            pos -= 1;
+            num_buf[pos] = b'0';
+        } else {
+            while n > 0 {
+                pos -= 1;
+                num_buf[pos] = b'0' + ((n % 10) as u8);
+                n /= 10;
+            }
+        }
+        hasher.update(&num_buf[pos..]);
+        let raw = hasher.finalize();
+        const HEX: &[u8; 16] = b"0123456789abcdef";
+        let mut hex = String::with_capacity(64);
+        for b in raw {
+            hex.push(char::from(HEX[usize::from(b >> 4)]));
+            hex.push(char::from(HEX[usize::from(b & 0x0f)]));
+        }
+        DigestValue {
+            algorithm: "sha256".to_string(),
+            hex,
+        }
+    };
+    #[cfg(not(feature = "synthesized-policy-host"))]
     let lease_digest = DigestValue::sha256(
         format!(
             "lease-v1|{}|{}|{}|{}",

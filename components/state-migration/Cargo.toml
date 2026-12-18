@@ -8,6 +8,10 @@ publish = false
 [lib]
 crate-type = ["cdylib", "rlib"]
 
+[features]
+default = []
+synthesized-policy-host = []
+
 [dependencies]
 dlmalloc = { version = "0.2.12", default-features = false, features = ["global"] }
 sha2.workspace = true

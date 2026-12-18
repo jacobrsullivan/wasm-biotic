@@ -845,6 +845,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "wasm-biotic-compiler-tool"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2",
+ "wasm-biotic-service-policy-core",
+ "wit-bindgen",
+]
+
+[[package]]
 name = "wasm-biotic-continuity-service"
 version = "0.1.0"
 dependencies = [

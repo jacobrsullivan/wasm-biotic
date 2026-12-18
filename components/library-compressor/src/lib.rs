@@ -24,6 +24,9 @@ use alloc::{
 use serde::{Deserialize, Serialize};
 use wasm_biotic_service_policy_core::{
     PolicyError,
+    cegis_sieve::{
+        EPOCH_COMPRESSION_REQUEST_V2_SCHEMA, EpochCompressionRequestV2, compress_epoch_archive_v2,
+    },
     evolution::{
         ASSEMBLY_FUSION_REQUEST_SCHEMA, AssemblyFusionRequestV1, MITOCHONDRIA_CORPUS_SCHEMA,
         MitochondriaTraceCorpusV1, assimilate_mitochondria_traces_ogis, eval_genome_all_nodes_fast,
@@ -958,6 +961,21 @@ pub fn execute_tool_payload(bytes: &[u8]) -> Result<Vec<u8>, PolicyError> {
                 )
             })
         }
+        EPOCH_COMPRESSION_REQUEST_V2_SCHEMA => {
+            let req: EpochCompressionRequestV2 = serde_json::from_slice(bytes).map_err(|err| {
+                PolicyError::new(
+                    "invalid-compression-v2-request",
+                    format!("cannot decode epoch compression v2 request: {err}"),
+                )
+            })?;
+            let result = compress_epoch_archive_v2(&req)?;
+            serde_json::to_vec(&result).map_err(|err| {
+                PolicyError::new(
+                    "compression-v2-encode-failed",
+                    format!("cannot encode compression v2 result: {err}"),
+                )
+            })
+        }
         other => Err(PolicyError::new(
             "unsupported-library-compressor-schema",
             format!("unsupported schema {other}"),
@@ -1112,5 +1130,31 @@ mod tests {
             nodes_e2 <= nodes_e1 && nodes_e1 < nodes_e0,
             "expected monotonic node reduction on held-out species: e0={nodes_e0}, e1={nodes_e1}, e2={nodes_e2}"
         );
+    }
+
+    #[test]
+    fn r15_execute_tool_payload_dispatches_epoch_compression_v2() {
+        use wasm_biotic_service_policy_core::canonical_codegen::{
+            LibrarySnapshotV2, reference_pure_zero_import_router_ir,
+            reference_utf8_json_validator_ir,
+        };
+        use wasm_biotic_service_policy_core::cegis_sieve::EpochCompressionResultV2;
+
+        let req = EpochCompressionRequestV2 {
+            schema: EPOCH_COMPRESSION_REQUEST_V2_SCHEMA.to_string(),
+            epoch_from: 0,
+            epoch_to: 1,
+            max_macros_quota: 4,
+            previous_library: LibrarySnapshotV2::empty_epoch_zero(),
+            accepted_archive: vec![
+                reference_utf8_json_validator_ir(),
+                reference_pure_zero_import_router_ir(),
+            ],
+        };
+        let out_bytes = execute_tool_payload(&serde_json::to_vec(&req).unwrap()).unwrap();
+        let res: EpochCompressionResultV2 = serde_json::from_slice(&out_bytes).unwrap();
+        assert!(res.semantic_equivalence_verified);
+        assert!(res.archive_nodes_after < res.archive_nodes_before);
+        assert!(!res.lilo_prompt_summaries.is_empty());
     }
 }

@@ -6,6 +6,7 @@ members = [
     "factory-evolution",
     "factory-control",
     "admitted-tool-probe",
+    "compiler-tool",
     "simplex-sentinel",
     "library-compressor",
     "exchange-service",

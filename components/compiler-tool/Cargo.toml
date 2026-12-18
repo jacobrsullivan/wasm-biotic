@@ -1,0 +1,16 @@
+[package]
+name = "wasm-biotic-compiler-tool"
+description = "First-class #![no_std] Canonical ABI compiler, StateMachineIrV1 specializer, and Component Model graph composer."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+serde = { version = "1", default-features = false, features = ["alloc", "derive"] }
+serde_json = { version = "1", default-features = false, features = ["alloc"] }
+sha2.workspace = true
+wasm-biotic-service-policy-core = { path = "../service-policy-core" }
+wit-bindgen.workspace = true

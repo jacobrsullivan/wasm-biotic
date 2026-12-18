@@ -22,6 +22,10 @@ pub const PROVIDER_PROPOSAL_ENVELOPE_SCHEMA: &str = "wasm-biotic.provider-propos
 pub const PROVIDER_TRANSPORT_OUTBOX_SCHEMA: &str = "wasm-biotic.provider-transport-outbox.v1";
 pub const OPENROUTER_PROVIDER_POLICY: &str = "openrouter-chat-completions-v1";
 pub const OPENROUTER_PROPOSAL_TURN_SCHEMA: &str = "wasm-biotic.openrouter-proposal-turn.v1";
+pub const PROVIDER_SYNTHESIS_REQUEST_V2_SCHEMA: &str = "wasm-biotic.provider-synthesis-request.v2";
+pub const PROVIDER_SYNTHESIS_ENVELOPE_V2_SCHEMA: &str =
+    "wasm-biotic.provider-synthesis-envelope.v2";
+pub const OPENROUTER_SYNTHESIS_TURN_V2_SCHEMA: &str = "wasm-biotic.openrouter-synthesis-turn.v2";
 pub const JSON_MEDIA_TYPE: &str = "application/json";
 pub const TRANSPORT_AUTHORIZATION_HEADER: &str = "authorization";
 pub const TRANSPORT_AUTHORIZATION_PREFIX: &[u8] = b"Bearer ";
@@ -175,6 +179,90 @@ pub struct OpenrouterProposalTurnV1 {
     pub request_digest_hex: String,
     pub tree_digest_hex: String,
     pub artifact_digest_hex: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ProviderSynthesisRequestV2 {
+    pub schema: String,
+    pub proposal_id: String,
+    pub provider: String,
+    pub destination_url: String,
+    pub transport_credential_handle: String,
+    pub signing_key_handle: String,
+    pub model: String,
+    pub epoch: u32,
+    pub cegis_turn: u32,
+    pub species_id: String,
+    pub target_world: String,
+    pub public_spec_summary: String,
+    pub library_lilo_summary: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sanitized_feedback: Option<String>,
+    pub holdout_suite_digest_hex: String,
+    pub expires_at_ms: u64,
+    pub idempotency_key: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OpenrouterSynthesisTurnV2 {
+    pub schema: String,
+    pub species_id: String,
+    pub rationale: String,
+    pub candidate_genome: serde_json::Value,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct UnsignedProviderSynthesisEnvelopeV2 {
+    pub schema: String,
+    pub proposal_id: String,
+    pub provider: String,
+    pub model: String,
+    pub destination_url: String,
+    pub epoch: u32,
+    pub cegis_turn: u32,
+    pub species_id: String,
+    pub target_world: String,
+    pub holdout_suite_digest_hex: String,
+    pub prompt_body_digest_hex: String,
+    pub response_body_digest_hex: String,
+    pub effect_receipt_digest_hex: String,
+    pub proposed_genome_blob: BlobPointer,
+    pub rationale: String,
+    pub external_transport_used: bool,
+    pub created_at_ms: u64,
+    pub expires_at_ms: u64,
+    pub idempotency_key: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ProviderSynthesisEnvelopeV2 {
+    pub schema: String,
+    pub proposal_id: String,
+    pub provider: String,
+    pub model: String,
+    pub destination_url: String,
+    pub epoch: u32,
+    pub cegis_turn: u32,
+    pub species_id: String,
+    pub target_world: String,
+    pub holdout_suite_digest_hex: String,
+    pub prompt_body_digest_hex: String,
+    pub response_body_digest_hex: String,
+    pub effect_receipt_digest_hex: String,
+    pub proposed_genome_blob: BlobPointer,
+    pub rationale: String,
+    pub external_transport_used: bool,
+    pub created_at_ms: u64,
+    pub expires_at_ms: u64,
+    pub idempotency_key: String,
+    pub signed_digest: String,
+    pub key_id: String,
+    pub signature_algorithm: SignatureAlgorithm,
+    pub signature_hex: String,
 }
 
 #[derive(Deserialize)]
@@ -523,6 +611,234 @@ pub fn transport_request_headers(request: &TransferRequest) -> Vec<(String, Vec<
         ));
     }
     headers
+}
+
+/// Returns `true` when `bytes` is a JSON document declaring the R14
+/// `wasm-biotic.provider-synthesis-request.v2` schema.
+#[must_use]
+pub fn is_provider_synthesis_v2_document(bytes: &[u8]) -> bool {
+    serde_json::from_slice::<EnvelopeDispatchPeek>(bytes)
+        .ok()
+        .and_then(|peek| peek.schema)
+        .is_some_and(|schema| schema == PROVIDER_SYNTHESIS_REQUEST_V2_SCHEMA)
+}
+
+fn contains_holdout_leak_marker(text: &str) -> bool {
+    let lower = text.to_ascii_lowercase();
+    lower.contains("holdout-vector")
+        || lower.contains("holdout_cases")
+        || lower.contains("wasm-biotic.holdout-suite")
+        || lower.contains("sk-or-v1-")
+}
+
+/// Decodes and validates an R14 live CEGIS synthesis request, enforcing the
+/// outbound holdout-redaction and secret-hygiene membrane before HTTP framing.
+pub fn decode_provider_synthesis_v2_policy(
+    bytes: &[u8],
+    now_ms: u64,
+) -> Result<ProviderSynthesisRequestV2, ExchangeError> {
+    let req: ProviderSynthesisRequestV2 = serde_json::from_slice(bytes).map_err(|error| {
+        ExchangeError::new(
+            "invalid-provider-synthesis-request",
+            format!("cannot parse provider synthesis v2 request: {error}"),
+        )
+    })?;
+    if req.schema != PROVIDER_SYNTHESIS_REQUEST_V2_SCHEMA {
+        return Err(ExchangeError::new(
+            "unsupported-provider-synthesis-schema",
+            format!("expected {PROVIDER_SYNTHESIS_REQUEST_V2_SCHEMA}"),
+        ));
+    }
+    if req.provider != OPENROUTER_PROVIDER_POLICY {
+        return Err(ExchangeError::new(
+            "unsupported-provider-policy",
+            format!("expected {OPENROUTER_PROVIDER_POLICY}"),
+        ));
+    }
+    for (field, val) in [
+        ("proposal_id", req.proposal_id.as_str()),
+        (
+            "transport_credential_handle",
+            req.transport_credential_handle.as_str(),
+        ),
+        ("signing_key_handle", req.signing_key_handle.as_str()),
+        ("model", req.model.as_str()),
+        ("species_id", req.species_id.as_str()),
+        ("target_world", req.target_world.as_str()),
+        ("public_spec_summary", req.public_spec_summary.as_str()),
+    ] {
+        if val.trim().is_empty() {
+            return Err(ExchangeError::new(
+                "invalid-provider-synthesis-field",
+                format!("{field} must not be blank"),
+            ));
+        }
+    }
+    if req.target_world != "admitted-tool-component"
+        && req.target_world != "pure-zero-import-task-component"
+    {
+        return Err(ExchangeError::new(
+            "unsupported-synthesis-target-world",
+            "target_world must be admitted-tool-component or pure-zero-import-task-component",
+        ));
+    }
+    if !(req.destination_url.starts_with("https://")
+        || req.destination_url.starts_with("http://127.0.0.1:")
+        || req.destination_url.starts_with("http://localhost:"))
+    {
+        return Err(ExchangeError::new(
+            "forbidden-destination",
+            "provider synthesis permits HTTPS or explicit loopback HTTP fixtures only",
+        ));
+    }
+    if contains_holdout_leak_marker(&req.public_spec_summary)
+        || req
+            .sanitized_feedback
+            .as_deref()
+            .is_some_and(contains_holdout_leak_marker)
+        || req
+            .library_lilo_summary
+            .iter()
+            .any(|s| contains_holdout_leak_marker(s))
+    {
+        return Err(ExchangeError::new(
+            "outbound-holdout-or-secret-leak-blocked",
+            "outbound synthesis prompt contains forbidden holdout vector or credential markers",
+        ));
+    }
+    validate_digest("holdout_suite_digest_hex", &req.holdout_suite_digest_hex)?;
+    validate_digest("idempotency_key", &req.idempotency_key)?;
+    if req.expires_at_ms <= now_ms {
+        return Err(ExchangeError::new(
+            "provider-request-expired",
+            "provider synthesis expiry must be in the future",
+        ));
+    }
+    Ok(req)
+}
+
+/// Builds the deterministic OpenRouter Chat Completions JSON body for an R14
+/// `GenomeIrV2` CEGIS synthesis turn inside `#![no_std]` WebAssembly.
+pub fn build_openrouter_synthesis_v2_request_body(
+    req: &ProviderSynthesisRequestV2,
+) -> Result<Vec<u8>, ExchangeError> {
+    let sys = "You are a total-IR compiler synthesis oracle for Wasm-Biotic. Reply ONLY with one valid JSON object matching schema \"wasm-biotic.openrouter-synthesis-turn.v2\": {\"schema\":\"wasm-biotic.openrouter-synthesis-turn.v2\",\"species_id\":\"...\",\"rationale\":\"...\",\"candidate_genome\":{\"schema\":\"wasm-biotic.genome-ir.v2\",\"species_id\":\"...\",\"target_world\":\"...\",\"nodes\":[...],\"guards\":[...],\"output\":{...}}}. Node ops (0-indexed topological SSA, Slice vs I32 sorts, strict deny_unknown_fields): {\"op\":\"input-payload\"}->Slice, {\"op\":\"input-digest-hex\"}->Slice, {\"op\":\"input-media-type\"}->Slice, {\"op\":\"input-size-i32\"}->I32, {\"op\":\"const-i32\",\"value\":N}->I32, {\"op\":\"const-str\",\"value\":\"S\"}->Slice, {\"op\":\"byte-len\",\"src\":idx}->I32, {\"op\":\"is-valid-utf8\",\"src\":idx}->I32, {\"op\":\"trim-ascii\",\"src\":idx}->Slice, {\"op\":\"slice-bounded\",\"src\":idx,\"offset\":idx,\"max_len\":idx}->Slice, {\"op\":\"slice-eq\",\"lhs\":idx,\"rhs\":idx}->I32, {\"op\":\"contains-subslice\",\"haystack\":idx,\"needle\":idx}->I32, {\"op\":\"count-byte-bounded\",\"src\":idx,\"target\":10,\"max_steps\":2048}->I32, {\"op\":\"fold-bytes-bounded\",\"src\":idx,\"init\":0,\"max_steps\":2048,\"mode\":\"json-brace-balance\"|\"fnv1a32\"|\"ascii-digit-sum\"|\"printable-ascii-all\"}->I32, {\"op\":\"json-get-str\",\"src\":idx,\"key\":\"K\"}->Slice, {\"op\":\"json-get-i32\",\"src\":idx,\"key\":\"K\",\"default_value\":D}->I32, {\"op\":\"format-i32\",\"val\":idx}->Slice, {\"op\":\"concat-slices\",\"parts\":[idx,...]}->Slice, {\"op\":\"add-i32\"|\"sub-i32\"|\"mul-i32\"|\"safe-div-i32\"|\"bit-and-i32\"|\"bit-or-i32\"|\"bit-xor-i32\"|\"eq-i32\"|\"lt-i32\"|\"le-i32\"|\"logic-and\"|\"logic-or\",\"lhs\":idx,\"rhs\":idx}->I32, {\"op\":\"logic-not\",\"arg\":idx}->I32, {\"op\":\"clamp-i32\",\"val\":idx,\"lo\":idx,\"hi\":idx}->I32, {\"op\":\"select-i32\"|\"select-slice\",\"cond\":idx,\"when_true\":idx,\"when_false\":idx}, {\"op\":\"macro-call-v2\",\"macro_id\":\"ID\",\"args\":[idx,...]}. Guards (each cond_node MUST evaluate to 1 for valid inputs, or fail with error_code when 0): [{\"cond_node\":idx,\"error_code\":\"kebab-code\",\"error_message\":\"msg\"}]. Output: {\"kind\":\"put-blob\",\"media_type_node\":idx,\"payload_node\":idx} (for admitted-tool-component) or {\"kind\":\"pure-blob-ref\",\"digest_hex_node\":idx,\"size_node\":idx,\"media_type_node\":idx} (for pure-zero-import-task-component, which MUST NOT use input-payload).";
+    let lib_text = if req.library_lilo_summary.is_empty() {
+        "none (epoch 0 primitive ops only)".to_string()
+    } else {
+        req.library_lilo_summary.join("; ")
+    };
+    let fb_text = req
+        .sanitized_feedback
+        .as_deref()
+        .unwrap_or("initial synthesis turn (no prior counterexample)");
+    let user = format!(
+        "Synthesize GenomeIrV2 for species_id=\"{}\", target_world=\"{}\", epoch={}, cegis_turn={}.\nPublic Specification:\n{}\nPromoted LibrarySnapshotV2 Macromolecules:\n{}\nSanitized Prior Turn Diagnostic:\n{}",
+        req.species_id,
+        req.target_world,
+        req.epoch,
+        req.cegis_turn,
+        req.public_spec_summary,
+        lib_text,
+        fb_text
+    );
+
+    let payload = OpenrouterChatRequest {
+        model: req.model.clone(),
+        temperature: 0,
+        max_tokens: 2048,
+        response_format: OpenrouterResponseFormat {
+            kind: "json_object".to_string(),
+        },
+        messages: alloc::vec![
+            OpenrouterChatMessage {
+                role: "system".to_string(),
+                content: sys.to_string(),
+            },
+            OpenrouterChatMessage {
+                role: "user".to_string(),
+                content: user,
+            },
+        ],
+    };
+    canonical_bytes(&payload)
+}
+
+/// Parses and validates an R14 OpenRouter synthesis response inside `#![no_std]` Wasm.
+pub fn parse_openrouter_synthesis_v2_completion_policy(
+    response_bytes: &[u8],
+    req: &ProviderSynthesisRequestV2,
+) -> Result<(OpenrouterSynthesisTurnV2, Vec<u8>), ExchangeError> {
+    let completion: OpenrouterCompletionEnvelope =
+        serde_json::from_slice(response_bytes).map_err(|error| {
+            ExchangeError::new(
+                "invalid-openrouter-response",
+                format!("cannot decode OpenRouter synthesis completion JSON: {error}"),
+            )
+        })?;
+    let content = completion
+        .choices
+        .first()
+        .and_then(|c| c.message.content.as_deref())
+        .ok_or_else(|| {
+            ExchangeError::new(
+                "missing-openrouter-choice-content",
+                "OpenRouter synthesis response omitted choices[0].message.content",
+            )
+        })?;
+    let cleaned = strip_optional_json_fences(content);
+    let turn: OpenrouterSynthesisTurnV2 = serde_json::from_str(cleaned).map_err(|error| {
+        ExchangeError::new(
+            "invalid-openrouter-synthesis-turn",
+            format!("choices[0].message.content is not OpenrouterSynthesisTurnV2 JSON: {error}"),
+        )
+    })?;
+    if turn.schema != OPENROUTER_SYNTHESIS_TURN_V2_SCHEMA {
+        return Err(ExchangeError::new(
+            "unsupported-openrouter-synthesis-turn-schema",
+            format!("expected {OPENROUTER_SYNTHESIS_TURN_V2_SCHEMA}"),
+        ));
+    }
+    if turn.species_id != req.species_id {
+        return Err(ExchangeError::new(
+            "openrouter-synthesis-species-mismatch",
+            format!(
+                "expected species_id {}, got {}",
+                req.species_id, turn.species_id
+            ),
+        ));
+    }
+    if turn.rationale.trim().is_empty() || !turn.candidate_genome.is_object() {
+        return Err(ExchangeError::new(
+            "invalid-openrouter-candidate-genome",
+            "rationale must be non-empty and candidate_genome must be a JSON object",
+        ));
+    }
+    let genome_bytes = canonical_bytes(&turn.candidate_genome)?;
+    Ok((turn, genome_bytes))
+}
+
+/// Constructs durable outgoing intent for an R14 synthesis proposal before `http-transport.start`.
+pub fn prepare_provider_synthesis_v2_outbox(
+    req: &ProviderSynthesisRequestV2,
+    prompt_body: BlobPointer,
+) -> Result<ProviderTransportOutboxV1, ExchangeError> {
+    let provider_request_digest = sha256_hex(&canonical_bytes(req)?);
+    Ok(ProviderTransportOutboxV1 {
+        schema: PROVIDER_TRANSPORT_OUTBOX_SCHEMA.to_string(),
+        proposal_id: req.proposal_id.clone(),
+        provider_request_digest,
+        prompt_body,
+        destination_url: req.destination_url.clone(),
+        credential_handle: req.transport_credential_handle.clone(),
+        http_request_id: format!("provider-synthesis-v2/{}", req.proposal_id),
+        http_operation_id: None,
+        disposition: TransportDisposition::Prepared,
+        response_status: None,
+        response_body: None,
+        response_receipt_digest: None,
+        failure_code: None,
+    })
 }
 
 /// Returns `true` when `bytes` is a JSON document declaring the R5
@@ -952,6 +1268,9 @@ mod component {
             let bytes = wasm_biotic::factory::blob_store::get(&transfer_request)?;
             if is_provider_exchange_document(&bytes) {
                 return create_provider_proposal_envelope(&bytes);
+            }
+            if is_provider_synthesis_v2_document(&bytes) {
+                return create_provider_synthesis_v2_envelope(&bytes);
             }
             let request = decode_transfer_document(&bytes).map_err(policy_failure)?;
             let now = wasm_biotic::factory::clock::now_ms();
@@ -1672,6 +1991,283 @@ mod component {
         Ok(envelope_ref)
     }
 
+    fn ensure_provider_synthesis_v2_identity(
+        request: &ProviderSynthesisRequestV2,
+        allow_create: bool,
+    ) -> Result<(), Failure> {
+        let bytes = canonical_bytes(request).map_err(policy_failure)?;
+        let reference = wasm_biotic::factory::blob_store::put(JSON_MEDIA_TYPE, &bytes)?;
+        let key = format!("request/{}", request.proposal_id);
+        if let Some(existing) = wasm_biotic::factory::transaction_store::read("exchange-v1", &key)?
+        {
+            return validate_transfer_request_identity(&existing.value, &reference);
+        }
+        if !allow_create {
+            return Err(failure(
+                "unverifiable-transfer-replay",
+                "a completed provider synthesis turn has no durable canonical request identity",
+            ));
+        }
+        let marker_idempotency = sha256_hex(
+            format!(
+                "wasm-biotic.provider-synthesis-v2-marker|{}|{}",
+                request.proposal_id, request.idempotency_key
+            )
+            .as_bytes(),
+        );
+        match commit_pointer(
+            &format!("provider-synthesis-request/{}", request.proposal_id),
+            &key,
+            None,
+            reference.clone(),
+            &marker_idempotency,
+        ) {
+            Ok(()) => Ok(()),
+            Err(commit_error) => {
+                let Some(existing) =
+                    wasm_biotic::factory::transaction_store::read("exchange-v1", &key)?
+                else {
+                    return Err(commit_error);
+                };
+                validate_transfer_request_identity(&existing.value, &reference)
+            }
+        }
+    }
+
+    fn deliver_provider_synthesis_v2_outbox(
+        request: &ProviderSynthesisRequestV2,
+        prompt_ref: &BlobRef,
+    ) -> Result<(BlobPointer, String), Failure> {
+        let expected = prepare_provider_synthesis_v2_outbox(request, blob_pointer(prompt_ref))
+            .map_err(policy_failure)?;
+        let key = format!("outbox/{}", request.proposal_id);
+        let existing = wasm_biotic::factory::transaction_store::read("exchange-v1", &key)?;
+        let (mut outbox, mut version) = if let Some(existing) = existing {
+            let bytes = wasm_biotic::factory::blob_store::get(&existing.value)?;
+            let stored: ProviderTransportOutboxV1 =
+                serde_json::from_slice(&bytes).map_err(|_| {
+                    failure(
+                        "invalid-provider-outbox",
+                        "durable provider synthesis outbox is not a closed record",
+                    )
+                })?;
+            validate_provider_outbox_replay(&stored, &expected).map_err(policy_failure)?;
+            (stored, existing.version)
+        } else {
+            let (_, version) = persist_provider_outbox(&key, None, &expected)?;
+            (expected, version)
+        };
+
+        match outbox.disposition {
+            TransportDisposition::Delivered => {
+                let body = outbox.response_body.ok_or_else(|| {
+                    failure(
+                        "missing-provider-response-body",
+                        "delivered provider outbox lacks a response body pointer",
+                    )
+                })?;
+                let rcpt = outbox.response_receipt_digest.ok_or_else(|| {
+                    failure(
+                        "missing-provider-response-receipt",
+                        "delivered provider outbox lacks an effect receipt digest",
+                    )
+                })?;
+                return Ok((body, rcpt));
+            }
+            TransportDisposition::RejectedResponse => {
+                return Err(failure(
+                    "provider-http-rejected",
+                    format!(
+                        "OpenRouter endpoint returned HTTP {}",
+                        outbox.response_status.unwrap_or(0)
+                    ),
+                ));
+            }
+            TransportDisposition::DefiniteFailure => {
+                return Err(failure(
+                    outbox
+                        .failure_code
+                        .clone()
+                        .unwrap_or_else(|| "transport-failed".to_string()),
+                    "bounded provider HTTP attempt failed before a response was available",
+                ));
+            }
+            TransportDisposition::OutcomeUnknown => {
+                return Err(failure(
+                    "transport-outcome-unknown",
+                    "the durable provider transport journal cannot prove the remote outcome",
+                ));
+            }
+            TransportDisposition::Prepared | TransportDisposition::Pending => {}
+        }
+
+        let http = HttpRequest {
+            request_id: outbox.http_request_id.clone(),
+            method: Method::Post,
+            url: outbox.destination_url.clone(),
+            headers: provider_transport_headers()
+                .into_iter()
+                .map(|(name, value)| Header { name, value })
+                .collect(),
+            body: Some(prompt_ref.clone()),
+            timeout_ms: PROVIDER_TRANSPORT_TIMEOUT_MS,
+            idempotency_key: digest(&request.idempotency_key),
+            credential_handle: Some(outbox.credential_handle.clone()),
+        };
+        let operation_id = if let Some(operation_id) = outbox.http_operation_id.clone() {
+            operation_id
+        } else {
+            let operation_id = wasm_biotic::factory::http_transport::start(&http)?;
+            outbox.http_operation_id = Some(operation_id.clone());
+            outbox.disposition = TransportDisposition::Pending;
+            (_, version) = persist_provider_outbox(&key, Some(version), &outbox)?;
+            operation_id
+        };
+
+        for _ in 0..MAX_TRANSPORT_POLLS_PER_CALL {
+            let response = match wasm_biotic::factory::http_transport::poll(&operation_id) {
+                Ok(Some(response)) => response,
+                Ok(None) => continue,
+                Err(error) => {
+                    outbox.failure_code = Some(error.code.clone());
+                    outbox.disposition = if error.code == "transport-outcome-unknown" {
+                        TransportDisposition::OutcomeUnknown
+                    } else {
+                        TransportDisposition::DefiniteFailure
+                    };
+                    let _ = persist_provider_outbox(&key, Some(version), &outbox)?;
+                    return Err(error);
+                }
+            };
+            let receipt_digest = effect_receipt_digest(&response.receipt);
+            outbox.response_status = Some(response.status);
+            outbox.response_body = response.body.as_ref().map(blob_pointer);
+            outbox.response_receipt_digest = Some(receipt_digest.clone());
+            outbox.disposition = classify_transport_status(response.status);
+            let _ = persist_provider_outbox(&key, Some(version), &outbox)?;
+            if outbox.disposition != TransportDisposition::Delivered {
+                return Err(failure(
+                    "provider-http-rejected",
+                    format!("OpenRouter endpoint returned HTTP {}", response.status),
+                ));
+            }
+            let body_ptr = outbox.response_body.ok_or_else(|| {
+                failure(
+                    "missing-provider-response-body",
+                    "OpenRouter HTTP 2xx response omitted a JSON body",
+                )
+            })?;
+            return Ok((body_ptr, receipt_digest));
+        }
+
+        let (evidence, _) = persist_provider_outbox(&key, Some(version), &outbox)?;
+        Err(Failure {
+            code: "exchange-send-pending".to_string(),
+            message: "component polling budget ended before provider transport completion"
+                .to_string(),
+            retryable: true,
+            evidence: Some(evidence),
+        })
+    }
+
+    fn create_provider_synthesis_v2_envelope(bytes: &[u8]) -> Result<BlobRef, Failure> {
+        let now = wasm_biotic::factory::clock::now_ms();
+        let request = decode_provider_synthesis_v2_policy(bytes, now).map_err(policy_failure)?;
+        let transfer_key = format!("transfer/{}", request.proposal_id);
+        if let Some(existing) =
+            wasm_biotic::factory::transaction_store::read("exchange-v1", &transfer_key)?
+        {
+            ensure_provider_synthesis_v2_identity(&request, false)?;
+            return Ok(existing.value);
+        }
+
+        let outbox_key = format!("outbox/{}", request.proposal_id);
+        let has_existing_outbox =
+            wasm_biotic::factory::transaction_store::read("exchange-v1", &outbox_key)?.is_some();
+        ensure_provider_synthesis_v2_identity(&request, !has_existing_outbox)?;
+
+        let prompt_bytes =
+            build_openrouter_synthesis_v2_request_body(&request).map_err(policy_failure)?;
+        let prompt_ref = wasm_biotic::factory::blob_store::put(JSON_MEDIA_TYPE, &prompt_bytes)?;
+        let (response_ptr, effect_receipt_digest_hex) =
+            deliver_provider_synthesis_v2_outbox(&request, &prompt_ref)?;
+        let response_ref = blob_ref(&response_ptr);
+        let response_bytes = wasm_biotic::factory::blob_store::get(&response_ref)?;
+        let (turn, genome_bytes) =
+            parse_openrouter_synthesis_v2_completion_policy(&response_bytes, &request)
+                .map_err(policy_failure)?;
+        let genome_ref = wasm_biotic::factory::blob_store::put(JSON_MEDIA_TYPE, &genome_bytes)?;
+
+        let completed_now = wasm_biotic::factory::clock::now_ms();
+        let unsigned = UnsignedProviderSynthesisEnvelopeV2 {
+            schema: PROVIDER_SYNTHESIS_ENVELOPE_V2_SCHEMA.to_string(),
+            proposal_id: request.proposal_id.clone(),
+            provider: request.provider.clone(),
+            model: request.model.clone(),
+            destination_url: request.destination_url.clone(),
+            epoch: request.epoch,
+            cegis_turn: request.cegis_turn,
+            species_id: request.species_id.clone(),
+            target_world: request.target_world.clone(),
+            holdout_suite_digest_hex: request.holdout_suite_digest_hex.clone(),
+            prompt_body_digest_hex: prompt_ref.content_digest.hex.clone(),
+            response_body_digest_hex: response_ptr.digest,
+            effect_receipt_digest_hex,
+            proposed_genome_blob: blob_pointer(&genome_ref),
+            rationale: turn.rationale,
+            external_transport_used: true,
+            created_at_ms: completed_now,
+            expires_at_ms: request.expires_at_ms,
+            idempotency_key: request.idempotency_key.clone(),
+        };
+        let signed_digest_hex = sha256_hex(&canonical_bytes(&unsigned).map_err(policy_failure)?);
+        let signature = wasm_biotic::factory::key_service::sign_digest(
+            &request.signing_key_handle,
+            &digest(&signed_digest_hex),
+        )?;
+        if signature.algorithm != WitSignatureAlgorithm::Ed25519 {
+            return Err(failure(
+                "unsupported-signature-algorithm",
+                "provider synthesis v2 requires deterministic Ed25519",
+            ));
+        }
+        let envelope = ProviderSynthesisEnvelopeV2 {
+            schema: unsigned.schema,
+            proposal_id: unsigned.proposal_id,
+            provider: unsigned.provider,
+            model: unsigned.model,
+            destination_url: unsigned.destination_url,
+            epoch: unsigned.epoch,
+            cegis_turn: unsigned.cegis_turn,
+            species_id: unsigned.species_id,
+            target_world: unsigned.target_world,
+            holdout_suite_digest_hex: unsigned.holdout_suite_digest_hex,
+            prompt_body_digest_hex: unsigned.prompt_body_digest_hex,
+            response_body_digest_hex: unsigned.response_body_digest_hex,
+            effect_receipt_digest_hex: unsigned.effect_receipt_digest_hex,
+            proposed_genome_blob: unsigned.proposed_genome_blob,
+            rationale: unsigned.rationale,
+            external_transport_used: unsigned.external_transport_used,
+            created_at_ms: unsigned.created_at_ms,
+            expires_at_ms: unsigned.expires_at_ms,
+            idempotency_key: unsigned.idempotency_key,
+            signed_digest: signed_digest_hex,
+            key_id: signature.key_id,
+            signature_algorithm: SignatureAlgorithm::Ed25519,
+            signature_hex: encode_hex(&signature.bytes),
+        };
+        let envelope_bytes = canonical_bytes(&envelope).map_err(policy_failure)?;
+        let envelope_ref = wasm_biotic::factory::blob_store::put(JSON_MEDIA_TYPE, &envelope_bytes)?;
+        commit_pointer(
+            &format!("provider-synthesis-create/{}", request.proposal_id),
+            &transfer_key,
+            None,
+            envelope_ref.clone(),
+            &request.idempotency_key,
+        )?;
+        Ok(envelope_ref)
+    }
+
     fn persist_transport_outbox(
         key: &str,
         expected_version: Option<u64>,
@@ -2056,6 +2652,93 @@ mod tests {
                 .unwrap_err()
                 .code,
             "openrouter-turn-digest-mismatch"
+        );
+    }
+
+    #[test]
+    fn r14_provider_synthesis_v2_blocks_outbound_leaks_and_parses_genome_turn() {
+        let req = ProviderSynthesisRequestV2 {
+            schema: PROVIDER_SYNTHESIS_REQUEST_V2_SCHEMA.to_string(),
+            proposal_id: "r14-cegis-turn-01".to_string(),
+            provider: OPENROUTER_PROVIDER_POLICY.to_string(),
+            destination_url: "https://openrouter.ai/api/v1/chat/completions".to_string(),
+            transport_credential_handle: "openrouter-api".to_string(),
+            signing_key_handle: "factory-exchange-signing".to_string(),
+            model: "openai/gpt-4o-mini".to_string(),
+            epoch: 1,
+            cegis_turn: 0,
+            species_id: "pure-zero-import-envelope-router-v2".to_string(),
+            target_world: "pure-zero-import-task-component".to_string(),
+            public_spec_summary: "Accept application/json envelopes with 1 <= size_bytes <= 65536 and echo BlobRef.".to_string(),
+            library_lilo_summary: alloc::vec![
+                "mol_clamp_pct_ascii(raw_score: i32) -> slice — Clamps an integer score into [0, 100].".to_string()
+            ],
+            sanitized_feedback: Some("holdout-suite-regression".to_string()),
+            holdout_suite_digest_hex: digest('7'),
+            expires_at_ms: 9_000,
+            idempotency_key: digest('8'),
+        };
+        let req_bytes = serde_json::to_vec(&req).unwrap();
+        assert!(is_provider_synthesis_v2_document(&req_bytes));
+        assert_eq!(
+            decode_provider_synthesis_v2_policy(&req_bytes, 1_000).unwrap(),
+            req
+        );
+
+        // Outbound holdout or secret marker MUST fail-closed before HTTP framing!
+        let mut leaky = req.clone();
+        leaky.sanitized_feedback = Some("failed on holdout_cases[0]".to_string());
+        assert_eq!(
+            decode_provider_synthesis_v2_policy(&serde_json::to_vec(&leaky).unwrap(), 1_000)
+                .unwrap_err()
+                .code,
+            "outbound-holdout-or-secret-leak-blocked"
+        );
+
+        let body_a = build_openrouter_synthesis_v2_request_body(&req).unwrap();
+        let body_b = build_openrouter_synthesis_v2_request_body(&req).unwrap();
+        assert_eq!(body_a, body_b);
+
+        let turn_json = serde_json::json!({
+            "schema": OPENROUTER_SYNTHESIS_TURN_V2_SCHEMA,
+            "species_id": "pure-zero-import-envelope-router-v2",
+            "rationale": "Validate media_type == application/json and 1 <= size <= 65536.",
+            "candidate_genome": {
+                "schema": "wasm-biotic.genome-ir.v2",
+                "species_id": "pure-zero-import-envelope-router-v2",
+                "target_world": "pure-zero-import-task-component",
+                "nodes": [
+                    {"op": "input-digest-hex"},
+                    {"op": "input-size-i32"},
+                    {"op": "input-media-type"}
+                ],
+                "guards": [],
+                "output": {
+                    "kind": "pure-blob-ref",
+                    "digest_hex_node": 0,
+                    "size_node": 1,
+                    "media_type_node": 2
+                }
+            }
+        })
+        .to_string();
+        let openrouter_resp = serde_json::to_vec(&serde_json::json!({
+            "choices": [{
+                "index": 0,
+                "message": {
+                    "role": "assistant",
+                    "content": format!("```json\n{turn_json}\n```"),
+                }
+            }]
+        }))
+        .unwrap();
+        let (parsed_turn, genome_bytes) =
+            parse_openrouter_synthesis_v2_completion_policy(&openrouter_resp, &req).unwrap();
+        assert_eq!(parsed_turn.species_id, req.species_id);
+        assert!(
+            core::str::from_utf8(&genome_bytes)
+                .unwrap()
+                .contains("pure-blob-ref")
         );
     }
 }
