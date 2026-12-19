@@ -5317,6 +5317,11 @@ mod tests {
     fn duplicate_owner_changes_no_bytes_and_peer_root_is_never_persisted() {
         let rig = TestRig::new("owner-peer-root");
         let runtime = rig.open();
+        runtime
+            .m5
+            .m2()
+            .stop()
+            .expect("quiesce live M2 background heartbeat before byte-snapshot comparison");
         let before = regular_file_snapshot(&rig.sender_root);
         let clock: Arc<dyn Clock> = rig.clock.clone();
         let nonce: Arc<dyn NonceSource> = rig.nonce.clone();
