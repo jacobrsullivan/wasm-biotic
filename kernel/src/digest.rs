@@ -20,6 +20,12 @@ impl Sha256Digest {
         Self(Sha256::digest(bytes).into())
     }
 
+    /// Wraps an already-computed 32-byte SHA-256 digest value.
+    #[must_use]
+    pub const fn from_raw_bytes(bytes: [u8; BYTE_COUNT]) -> Self {
+        Self(bytes)
+    }
+
     /// Returns the raw 32-byte digest.
     #[must_use]
     pub fn as_bytes(&self) -> &[u8; BYTE_COUNT] {

@@ -175,7 +175,7 @@ pub struct Descriptor {
     pub tool: serde_json::Value,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Constraints {
     pub schema: String,
@@ -265,10 +265,99 @@ pub struct HttpDnsConstraint {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct HttpCtConstraintV2 {
+    pub require_embedded_scts: bool,
+    pub min_distinct_logs: u32,
+    pub trusted_log_ids_sha256: Vec<Digest>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct HttpTlsConstraint {
     pub minimum_version: String,
     pub server_name: String,
     pub peer_spki_sha256: Vec<Digest>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub issuer_spki_sha256: Vec<Digest>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub certificate_transparency: Option<HttpCtConstraintV2>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HttpTlsConstraintV1Strict {
+    pub minimum_version: String,
+    pub server_name: String,
+    pub peer_spki_sha256: Vec<Digest>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HttpOriginConstraintV1Strict {
+    pub id: String,
+    pub scheme: String,
+    pub host: String,
+    pub port: u16,
+    pub path_prefixes: Vec<String>,
+    pub dns: HttpDnsConstraint,
+    pub tls: HttpTlsConstraintV1Strict,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HttpTransportConstraintsV1Strict {
+    pub schema: String,
+    pub origins: Vec<HttpOriginConstraintV1Strict>,
+    pub methods: Vec<String>,
+    pub request_headers: RequestHeaderConstraints,
+    pub response_headers: ResponseHeaderConstraints,
+    pub max_url_bytes: u64,
+    pub max_request_body_bytes: u64,
+    pub max_response_body_bytes: u64,
+    pub max_timeout_ms: u64,
+    pub max_concurrency: u32,
+    pub redirects: String,
+    pub credential_bindings: Vec<HttpCredentialBinding>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HttpTlsConstraintV2 {
+    pub minimum_version: String,
+    pub server_name: String,
+    pub leaf_spki_sha256: Vec<Digest>,
+    pub issuer_spki_sha256: Vec<Digest>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub certificate_transparency: Option<HttpCtConstraintV2>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HttpOriginConstraintV2 {
+    pub id: String,
+    pub scheme: String,
+    pub host: String,
+    pub port: u16,
+    pub path_prefixes: Vec<String>,
+    pub dns: HttpDnsConstraint,
+    pub tls: HttpTlsConstraintV2,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HttpTransportConstraintsV2 {
+    pub schema: String,
+    pub origins: Vec<HttpOriginConstraintV2>,
+    pub methods: Vec<String>,
+    pub request_headers: RequestHeaderConstraints,
+    pub response_headers: ResponseHeaderConstraints,
+    pub max_url_bytes: u64,
+    pub max_request_body_bytes: u64,
+    pub max_response_body_bytes: u64,
+    pub max_timeout_ms: u64,
+    pub max_concurrency: u32,
+    pub redirects: String,
+    pub credential_bindings: Vec<HttpCredentialBinding>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -413,7 +502,7 @@ pub struct CertificationStatement {
     pub validator_version: String,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CertificationSignature {
     pub algorithm: String,
@@ -434,6 +523,67 @@ pub struct SigningPayload<'a> {
     pub certifier_key_id: Digest,
     pub schema: &'static str,
     pub statement: &'a CertificationStatement,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WarrantAllowedGrantV1 {
+    pub capability: String,
+    pub scope: String,
+    pub constraints: Digest,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DelegatedCertifierWarrantV1 {
+    pub schema: String,
+    pub warrant_id: String,
+    pub root_certifier_key_id: Digest,
+    pub delegated_key_id: Digest,
+    pub delegated_public_key_hex: String,
+    pub native_tcb_inventory_digest: Digest,
+    pub wit_package_digest: Digest,
+    pub lineage_anchor_graph_digest: Digest,
+    pub max_delegated_generations: u32,
+    pub pinned_immutable_nodes: BTreeMap<String, Digest>,
+    pub allowed_consumer_grants: BTreeMap<String, Vec<WarrantAllowedGrantV1>>,
+    pub max_ceilings: Constraints,
+    pub root_signature: CertificationSignature,
+}
+
+#[derive(Serialize)]
+pub struct WarrantSigningPayloadV1<'a> {
+    pub allowed_consumer_grants: &'a BTreeMap<String, Vec<WarrantAllowedGrantV1>>,
+    pub delegated_key_id: Digest,
+    pub delegated_public_key_hex: &'a str,
+    pub lineage_anchor_graph_digest: Digest,
+    pub max_ceilings: &'a Constraints,
+    pub max_delegated_generations: u32,
+    pub native_tcb_inventory_digest: Digest,
+    pub pinned_immutable_nodes: &'a BTreeMap<String, Digest>,
+    pub root_certifier_key_id: Digest,
+    pub schema: &'static str,
+    pub warrant_id: &'a str,
+    pub wit_package_digest: Digest,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CertificateV2 {
+    pub schema: String,
+    pub warrant: DelegatedCertifierWarrantV1,
+    pub delegation_generation: u32,
+    pub statement: CertificationStatement,
+    pub delegated_signature: CertificationSignature,
+}
+
+#[derive(Serialize)]
+pub struct DelegatedSigningPayloadV2<'a> {
+    pub delegated_key_id: Digest,
+    pub delegation_generation: u32,
+    pub schema: &'static str,
+    pub statement: &'a CertificationStatement,
+    pub warrant_digest: Digest,
 }
 
 pub fn parse_canonical<T>(bytes: &[u8], label: &str) -> Result<T>

@@ -8,6 +8,7 @@ extern crate alloc;
 pub mod architectural_north_star;
 pub mod ed25519;
 pub mod horizon_c;
+pub mod horizon_d;
 
 use alloc::{
     collections::{BTreeMap, BTreeSet},
@@ -453,6 +454,8 @@ where
         )
     } else if peek.schema == horizon_c::HORIZON_C_DOSSIER_SCHEMA {
         horizon_c::evaluate_horizon_c_with_resolver(bytes, resolve_blob)
+    } else if peek.schema == horizon_d::HORIZON_D_DOSSIER_SCHEMA {
+        horizon_d::evaluate_horizon_d_with_resolver(bytes, resolve_blob)
     } else {
         evaluate_policy(bytes)
     }

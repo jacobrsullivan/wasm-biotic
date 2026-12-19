@@ -1875,6 +1875,35 @@ impl LocalMechanisms {
         Ok(key_id)
     }
 
+    /// Reads the canonical lowercase raw 32-byte Ed25519 public key for a non-exportable handle.
+    pub fn ed25519_public_key_hex(&self, handle: &str) -> Result<String, KernelError> {
+        validate_identifier(handle)
+            .map_err(|error| KernelError::InvalidConfiguration(error.message))?;
+        let state = self.inner.state.lock().map_err(|_| {
+            KernelError::Persistence("persistent state lock is poisoned".to_string())
+        })?;
+        let key = state.keys.get(handle).ok_or_else(|| {
+            KernelError::InvalidConfiguration(format!("key handle '{handle}' is not present"))
+        })?;
+        let mut hex = String::with_capacity(key.public_key.len() * 2);
+        for byte in &key.public_key {
+            use std::fmt::Write as _;
+            let _ = write!(&mut hex, "{byte:02x}");
+        }
+        Ok(hex)
+    }
+
+    pub(crate) fn has_admitted_graph(
+        &self,
+        manifest_digest: Sha256Digest,
+    ) -> Result<bool, KernelError> {
+        let state = self.inner.state.lock().map_err(|_| {
+            KernelError::Persistence("persistent state lock is poisoned".to_string())
+        })?;
+        let key = digest_hex(manifest_digest);
+        Ok(state.admitted_graphs.contains(&key) || state.root_bindings.contains_key(&key))
+    }
+
     pub(crate) fn now_ms(&self) -> u64 {
         self.inner.time.now_ms()
     }
@@ -2677,7 +2706,7 @@ impl LocalMechanisms {
     fn http_constraints_for_authority(
         &self,
         authority: &HttpAuthority,
-    ) -> Result<bounded_http::HttpTransportConstraintsV1, foundation::Failure> {
+    ) -> Result<bounded_http::HttpRuntimeConstraints, foundation::Failure> {
         let bytes = self.read_blob_digest(authority.constraint_digest)?;
         let schema = serde_json::from_slice::<serde_json::Value>(&bytes)
             .ok()
@@ -2687,7 +2716,10 @@ impl LocalMechanisms {
                     .and_then(|value| value.as_str())
                     .map(str::to_string)
             });
-        if schema.as_deref() != Some(bounded_http::HTTP_CONSTRAINT_SCHEMA_V1) {
+        if !matches!(
+            schema.as_deref(),
+            Some(bounded_http::HTTP_CONSTRAINT_SCHEMA_V1 | bounded_http::HTTP_CONSTRAINT_SCHEMA_V2)
+        ) {
             return Err(failure(
                 "transport-disabled",
                 "HTTP transport is disabled for this legacy alias profile",

@@ -7,7 +7,8 @@
 //! separate in-memory vault and is never journaled.
 
 use crate::model::{
-    Digest, HttpOperatorCapacity, HttpOriginConstraint, HttpTransportConstraints, canonical_json,
+    Digest, HttpCtConstraintV2, HttpOperatorCapacity, HttpOriginConstraint,
+    HttpTransportConstraints, canonical_json,
 };
 use ipnet::IpNet;
 use reqwest::blocking::{Client, Response};
@@ -31,6 +32,10 @@ use url::Url;
 const PROFILE_V3: &str = "wasm-biotic.factory-substrate-profile.v3";
 const MIN_CREDENTIAL_BYTES: usize = 16;
 const MAX_CREDENTIAL_BYTES: usize = 4096;
+const X509_SCT_LIST_OID_BYTES: [u8; 10] =
+    [0x2b, 0x06, 0x01, 0x04, 0x01, 0xd6, 0x79, 0x02, 0x04, 0x02];
+const MAX_SCT_CLOCK_SKEW_SECS: u64 = 300;
+const MAX_TLS_INTERMEDIATE_CHAIN_HOPS: usize = 8;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 pub(crate) struct TransportOwner {
@@ -119,6 +124,7 @@ struct TransportInner {
     configuration: Option<TransportConfiguration>,
     journal: Mutex<Journal>,
     credentials: Mutex<BTreeMap<String, Arc<[u8]>>>,
+    operator_tls_roots: Mutex<Vec<Vec<u8>>>,
     #[cfg(test)]
     pause_before_dispatch: AtomicBool,
 }
@@ -180,6 +186,7 @@ impl TransportRuntime {
                 configuration: None,
                 journal: Mutex::new(Journal::default()),
                 credentials: Mutex::new(BTreeMap::new()),
+                operator_tls_roots: Mutex::new(Vec::new()),
                 #[cfg(test)]
                 pause_before_dispatch: AtomicBool::new(false),
             }),
@@ -208,10 +215,27 @@ impl TransportRuntime {
                 }),
                 journal: Mutex::new(Journal::default()),
                 credentials: Mutex::new(BTreeMap::new()),
+                operator_tls_roots: Mutex::new(Vec::new()),
                 #[cfg(test)]
                 pause_before_dispatch: AtomicBool::new(false),
             }),
         })
+    }
+
+    #[allow(dead_code)]
+    pub(crate) fn install_tls_root(&self, der_bytes: Vec<u8>) -> Result<(), TransportFailure> {
+        let mut store = RootCertStore::empty();
+        store
+            .add(CertificateDer::from(der_bytes.clone()))
+            .map_err(|_| {
+                TransportFailure::new("tls-config-failed", "operator TLS root DER is invalid")
+            })?;
+        self.inner
+            .operator_tls_roots
+            .lock()
+            .expect("TLS root lock poisoned")
+            .push(der_bytes);
+        Ok(())
     }
 
     pub(crate) fn install_credential(
@@ -858,7 +882,17 @@ fn dispatch_one(inner: Arc<TransportInner>, operation_id: String, request: Valid
         }
     };
     let credential = request.credential.clone();
-    let client = match build_client(&request.origin, &addresses, request.request.timeout_ms) {
+    let extra_roots = inner
+        .operator_tls_roots
+        .lock()
+        .expect("TLS root lock poisoned")
+        .clone();
+    let client = match build_client(
+        &request.origin,
+        &addresses,
+        request.request.timeout_ms,
+        &extra_roots,
+    ) {
         Ok(client) => client,
         Err(failure) => {
             finish(
@@ -1120,11 +1154,45 @@ fn build_client(
     origin: &HttpOriginConstraint,
     addresses: &[SocketAddr],
     timeout_ms: u64,
+    extra_roots_der: &[Vec<u8>],
 ) -> Result<Client, TransportFailure> {
     let provider = Arc::new(rustls::crypto::ring::default_provider());
-    let roots = Arc::new(RootCertStore::from_iter(
-        webpki_roots::TLS_SERVER_ROOTS.iter().cloned(),
-    ));
+    let mut root_store = RootCertStore::from_iter(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+    for der in extra_roots_der {
+        root_store
+            .add(CertificateDer::from(der.clone()))
+            .map_err(|_| {
+                TransportFailure::new("tls-config-failed", "operator TLS root DER is invalid")
+            })?;
+    }
+    let issuer_pins: BTreeSet<Digest> = origin.tls.issuer_spki_sha256.iter().copied().collect();
+    let pinned_root_delegate = if issuer_pins.is_empty() {
+        None
+    } else {
+        let mut pinned_roots = RootCertStore::empty();
+        pinned_roots.extend(root_store.roots.iter().filter_map(|anchor| {
+            let digest = trust_anchor_spki_digest(anchor.subject_public_key_info.as_ref())?;
+            issuer_pins.contains(&digest).then(|| anchor.clone())
+        }));
+        if pinned_roots.is_empty() {
+            None
+        } else {
+            Some(
+                WebPkiServerVerifier::builder_with_provider(
+                    Arc::new(pinned_roots),
+                    provider.clone(),
+                )
+                .build()
+                .map_err(|_| {
+                    TransportFailure::new(
+                        "tls-config-failed",
+                        "pinned-root TLS verifier could not be configured",
+                    )
+                })?,
+            )
+        }
+    };
+    let roots = Arc::new(root_store);
     let webpki = WebPkiServerVerifier::builder_with_provider(roots, provider.clone())
         .build()
         .map_err(|_| {
@@ -1132,7 +1200,10 @@ fn build_client(
         })?;
     let verifier = Arc::new(PinnedVerifier {
         delegate: webpki,
-        pins: origin.tls.peer_spki_sha256.iter().copied().collect(),
+        pinned_root_delegate,
+        leaf_pins: origin.tls.peer_spki_sha256.iter().copied().collect(),
+        issuer_pins,
+        ct_policy: origin.tls.certificate_transparency.clone(),
     });
     let tls = ClientConfig::builder_with_provider(provider)
         .with_protocol_versions(&[&rustls::version::TLS13])
@@ -1350,7 +1421,10 @@ fn contains_bytes(haystack: &[u8], needle: &[u8]) -> bool {
 #[derive(Debug)]
 struct PinnedVerifier {
     delegate: Arc<WebPkiServerVerifier>,
-    pins: BTreeSet<Digest>,
+    pinned_root_delegate: Option<Arc<WebPkiServerVerifier>>,
+    leaf_pins: BTreeSet<Digest>,
+    issuer_pins: BTreeSet<Digest>,
+    ct_policy: Option<HttpCtConstraintV2>,
 }
 
 impl ServerCertVerifier for PinnedVerifier {
@@ -1362,15 +1436,86 @@ impl ServerCertVerifier for PinnedVerifier {
         ocsp_response: &[u8],
         now: UnixTime,
     ) -> Result<ServerCertVerified, rustls::Error> {
-        let spki = certificate_spki_der(end_entity.as_ref())
-            .ok_or_else(|| rustls::Error::General("peer certificate SPKI is malformed".into()))?;
-        if !self.pins.contains(&Digest::of(spki)) {
+        self.delegate.verify_server_cert(
+            end_entity,
+            intermediates,
+            server_name,
+            ocsp_response,
+            now,
+        )?;
+        if !self.leaf_pins.is_empty() {
+            let spki = certificate_spki_der(end_entity.as_ref()).ok_or_else(|| {
+                rustls::Error::General("peer certificate SPKI is malformed".into())
+            })?;
+            if !self.leaf_pins.contains(&Digest::of(spki)) {
+                return Err(rustls::Error::General(
+                    "peer certificate SPKI is outside signed pins".into(),
+                ));
+            }
+        }
+        if !self.issuer_pins.is_empty() {
+            let pinned_root_ok = self.pinned_root_delegate.as_ref().is_some_and(|root_v| {
+                root_v
+                    .verify_server_cert(end_entity, intermediates, server_name, ocsp_response, now)
+                    .is_ok()
+            });
+            if !pinned_root_ok {
+                let linear_chain = linearize_issuer_chain(end_entity, intermediates)
+                    .ok_or_else(|| rustls::Error::General("issuer chain is malformed".into()))?;
+                let mut minimal_prefix_len = None;
+                for prefix_len in 1..=linear_chain.len() {
+                    if self
+                        .delegate
+                        .verify_server_cert(
+                            end_entity,
+                            &linear_chain[..prefix_len],
+                            server_name,
+                            ocsp_response,
+                            now,
+                        )
+                        .is_ok()
+                    {
+                        minimal_prefix_len = Some(prefix_len);
+                        break;
+                    }
+                }
+                let Some(verified_len) = minimal_prefix_len else {
+                    return Err(rustls::Error::General(
+                        "peer certificate chain did not match any pinned issuer".into(),
+                    ));
+                };
+                let mut matched = false;
+                for cert in &linear_chain[..verified_len] {
+                    let spki = certificate_spki_der(cert.as_ref()).ok_or_else(|| {
+                        rustls::Error::General("intermediate SPKI is malformed".into())
+                    })?;
+                    if self.issuer_pins.contains(&Digest::of(spki)) {
+                        matched = true;
+                        break;
+                    }
+                }
+                if !matched {
+                    return Err(rustls::Error::General(
+                        "peer certificate chain issuer SPKI is outside signed pins".into(),
+                    ));
+                }
+            }
+        }
+        if let Some(ct) = &self.ct_policy
+            && ct.require_embedded_scts
+            && verify_embedded_rfc6962_scts(
+                end_entity.as_ref(),
+                now.as_secs(),
+                ct.min_distinct_logs,
+                &ct.trusted_log_ids_sha256,
+            )
+            .is_none()
+        {
             return Err(rustls::Error::General(
-                "peer certificate SPKI is outside signed pins".into(),
+                "peer certificate embedded RFC 6962 SCTs failed verification".into(),
             ));
         }
-        self.delegate
-            .verify_server_cert(end_entity, intermediates, server_name, ocsp_response, now)
+        Ok(ServerCertVerified::assertion())
     }
 
     fn verify_tls12_signature(
@@ -1424,6 +1569,233 @@ fn certificate_spki_der(certificate: &[u8]) -> Option<&[u8]> {
         cursor = field.end;
     }
     None
+}
+
+fn trust_anchor_spki_digest(spki_inner: &[u8]) -> Option<Digest> {
+    let len = spki_inner.len();
+    let mut wrapped = Vec::with_capacity(len + 4);
+    wrapped.push(0x30);
+    if len < 128 {
+        wrapped.push(len as u8);
+    } else if len <= 0xff {
+        wrapped.push(0x81);
+        wrapped.push(len as u8);
+    } else if len <= 0xffff {
+        wrapped.push(0x82);
+        wrapped.push((len >> 8) as u8);
+        wrapped.push(len as u8);
+    } else {
+        return None;
+    }
+    wrapped.extend_from_slice(spki_inner);
+    Some(Digest::of(&wrapped))
+}
+
+fn certificate_issuer_and_subject_der(certificate: &[u8]) -> Option<(&[u8], &[u8])> {
+    let outer = der_tlv(certificate, 0)?;
+    if outer.tag != 0x30 || outer.end != certificate.len() {
+        return None;
+    }
+    let tbs = der_tlv(certificate, outer.content_start)?;
+    if tbs.tag != 0x30 {
+        return None;
+    }
+    let mut cursor = tbs.content_start;
+    let first = der_tlv(certificate, cursor)?;
+    if first.tag == 0xa0 {
+        cursor = first.end;
+    }
+    cursor = der_tlv(certificate, cursor)?.end;
+    cursor = der_tlv(certificate, cursor)?.end;
+    let issuer = der_tlv(certificate, cursor)?;
+    if issuer.tag != 0x30 || issuer.end > tbs.end {
+        return None;
+    }
+    cursor = der_tlv(certificate, issuer.end)?.end;
+    let subject = der_tlv(certificate, cursor)?;
+    if subject.tag != 0x30 || subject.end > tbs.end {
+        return None;
+    }
+    Some((
+        &certificate[issuer.start..issuer.end],
+        &certificate[subject.start..subject.end],
+    ))
+}
+
+fn linearize_issuer_chain<'a>(
+    end_entity: &CertificateDer<'a>,
+    intermediates: &[CertificateDer<'a>],
+) -> Option<Vec<CertificateDer<'a>>> {
+    let (mut current_issuer, mut current_subject) =
+        certificate_issuer_and_subject_der(end_entity.as_ref())?;
+    if current_issuer == current_subject {
+        return Some(Vec::new());
+    }
+    let mut used = vec![false; intermediates.len()];
+    let mut chain = Vec::new();
+    for _ in 0..MAX_TLS_INTERMEDIATE_CHAIN_HOPS.min(intermediates.len()) {
+        let mut next_match = None;
+        for (index, candidate) in intermediates.iter().enumerate() {
+            if used[index] {
+                continue;
+            }
+            if let Some((cand_issuer, cand_subject)) =
+                certificate_issuer_and_subject_der(candidate.as_ref())
+                && cand_subject == current_issuer
+            {
+                next_match = Some((index, cand_issuer, cand_subject));
+                break;
+            }
+        }
+        let Some((matched_idx, next_issuer, next_subject)) = next_match else {
+            break;
+        };
+        used[matched_idx] = true;
+        chain.push(intermediates[matched_idx].clone());
+        if next_issuer == next_subject {
+            break;
+        }
+        current_issuer = next_issuer;
+        let _ = current_subject;
+        current_subject = next_subject;
+    }
+    Some(chain)
+}
+
+pub(crate) fn verify_embedded_rfc6962_scts(
+    certificate: &[u8],
+    now_unix_secs: u64,
+    min_distinct_logs: u32,
+    trusted_log_ids: &[Digest],
+) -> Option<Vec<Digest>> {
+    let outer = der_tlv(certificate, 0)?;
+    if outer.tag != 0x30 || outer.end != certificate.len() {
+        return None;
+    }
+    let tbs = der_tlv(certificate, outer.content_start)?;
+    if tbs.tag != 0x30 {
+        return None;
+    }
+    let mut cursor = tbs.content_start;
+    let first = der_tlv(certificate, cursor)?;
+    if first.tag == 0xa0 {
+        cursor = first.end;
+    }
+    for _ in 0..6 {
+        let field = der_tlv(certificate, cursor)?;
+        if field.end > tbs.end {
+            return None;
+        }
+        cursor = field.end;
+    }
+    let mut extensions_outer = None;
+    while cursor < tbs.end {
+        let field = der_tlv(certificate, cursor)?;
+        if field.end > tbs.end {
+            return None;
+        }
+        if field.tag == 0xa3 {
+            if extensions_outer.is_some() {
+                return None;
+            }
+            extensions_outer = Some(&certificate[field.content_start..field.end]);
+        }
+        cursor = field.end;
+    }
+    let ext_wrapper = extensions_outer?;
+    let exts_seq = der_tlv(ext_wrapper, 0)?;
+    if exts_seq.tag != 0x30 || exts_seq.end != ext_wrapper.len() {
+        return None;
+    }
+    let mut sct_extn_value: Option<&[u8]> = None;
+    let mut ext_cursor = exts_seq.content_start;
+    while ext_cursor < exts_seq.end {
+        let ext_item = der_tlv(ext_wrapper, ext_cursor)?;
+        if ext_item.tag != 0x30 || ext_item.end > exts_seq.end {
+            return None;
+        }
+        ext_cursor = ext_item.end;
+        let item_bytes = &ext_wrapper[ext_item.content_start..ext_item.end];
+        let oid = der_tlv(item_bytes, 0)?;
+        if oid.tag != 0x06 {
+            return None;
+        }
+        let mut fc = oid.end;
+        if item_bytes.get(fc) == Some(&0x01) {
+            let crit = der_tlv(item_bytes, fc)?;
+            fc = crit.end;
+        }
+        let val = der_tlv(item_bytes, fc)?;
+        if val.tag != 0x04 || val.end != item_bytes.len() {
+            return None;
+        }
+        if &item_bytes[oid.content_start..oid.end] == X509_SCT_LIST_OID_BYTES {
+            if sct_extn_value.is_some() {
+                return None;
+            }
+            sct_extn_value = Some(&item_bytes[val.content_start..val.end]);
+        }
+    }
+    let extn_octets = sct_extn_value?;
+    let inner = der_tlv(extn_octets, 0)?;
+    if inner.tag != 0x04 || inner.end != extn_octets.len() {
+        return None;
+    }
+    let tls_list = &extn_octets[inner.content_start..inner.end];
+    if tls_list.len() < 2 {
+        return None;
+    }
+    let total_list_len = usize::from(u16::from_be_bytes([tls_list[0], tls_list[1]]));
+    if total_list_len == 0 || 2 + total_list_len != tls_list.len() {
+        return None;
+    }
+    let max_allowed_timestamp_ms = now_unix_secs
+        .saturating_add(MAX_SCT_CLOCK_SKEW_SECS)
+        .saturating_mul(1_000);
+    let mut distinct_logs = BTreeSet::new();
+    let mut pos = 2;
+    while pos < tls_list.len() {
+        if pos + 2 > tls_list.len() {
+            return None;
+        }
+        let sct_len = usize::from(u16::from_be_bytes([tls_list[pos], tls_list[pos + 1]]));
+        pos += 2;
+        if sct_len < 47 || pos + sct_len > tls_list.len() {
+            return None;
+        }
+        let sct = &tls_list[pos..pos + sct_len];
+        pos += sct_len;
+        if sct[0] != 0 {
+            continue;
+        }
+        let mut raw_log_id = [0_u8; 32];
+        raw_log_id.copy_from_slice(&sct[1..33]);
+        let log_digest = Digest(raw_log_id);
+        let mut ts_bytes = [0_u8; 8];
+        ts_bytes.copy_from_slice(&sct[33..41]);
+        let timestamp_ms = u64::from_be_bytes(ts_bytes);
+        if timestamp_ms == 0 || timestamp_ms > max_allowed_timestamp_ms {
+            return None;
+        }
+        let ext_len = usize::from(u16::from_be_bytes([sct[41], sct[42]]));
+        let sig_off = 43_usize.checked_add(ext_len)?;
+        if sig_off + 4 > sct.len() {
+            return None;
+        }
+        let hash_alg = sct[sig_off];
+        let sig_alg = sct[sig_off + 1];
+        let sig_len = usize::from(u16::from_be_bytes([sct[sig_off + 2], sct[sig_off + 3]]));
+        if hash_alg == 0 || sig_alg == 0 || sig_len == 0 || sig_off + 4 + sig_len != sct.len() {
+            return None;
+        }
+        if trusted_log_ids.is_empty() || trusted_log_ids.binary_search(&log_digest).is_ok() {
+            distinct_logs.insert(log_digest);
+        }
+    }
+    if distinct_logs.len() < min_distinct_logs as usize {
+        return None;
+    }
+    Some(distinct_logs.into_iter().collect())
 }
 
 struct DerTlv {
@@ -1507,6 +1879,8 @@ mod tests {
                 minimum_version: "tls-1.3".to_string(),
                 server_name: "example.com".to_string(),
                 peer_spki_sha256: vec![Digest::of(b"pin")],
+                issuer_spki_sha256: Vec::new(),
+                certificate_transparency: None,
             },
         }
     }

@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://wasm-biotic.local/contracts/component-complete/delegated-certifier-warrant-v1.schema.json",
+  "title": "Wasm-Biotic capability-attenuated delegated certifier warrant v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "warrant_id",
+    "root_certifier_key_id",
+    "delegated_key_id",
+    "delegated_public_key_hex",
+    "native_tcb_inventory_digest",
+    "wit_package_digest",
+    "lineage_anchor_graph_digest",
+    "max_delegated_generations",
+    "pinned_immutable_nodes",
+    "allowed_consumer_grants",
+    "max_ceilings",
+    "root_signature"
+  ],
+  "properties": {
+    "schema": {
+      "const": "wasm-biotic.delegated-certifier-warrant.v1"
+    },
+    "warrant_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "root_certifier_key_id": {
+      "$ref": "#/$defs/digest"
+    },
+    "delegated_key_id": {
+      "$ref": "#/$defs/digest"
+    },
+    "delegated_public_key_hex": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "native_tcb_inventory_digest": {
+      "$ref": "#/$defs/digest"
+    },
+    "wit_package_digest": {
+      "$ref": "#/$defs/digest"
+    },
+    "lineage_anchor_graph_digest": {
+      "$ref": "#/$defs/digest"
+    },
+    "max_delegated_generations": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1024
+    },
+    "pinned_immutable_nodes": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "$ref": "#/$defs/digest"
+      }
+    },
+    "allowed_consumer_grants": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/allowed_grant"
+        }
+      }
+    },
+    "max_ceilings": {
+      "type": "object"
+    },
+    "root_signature": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["algorithm", "signature_hex"],
+      "properties": {
+        "algorithm": {
+          "const": "ed25519"
+        },
+        "signature_hex": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{128}$"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "allowed_grant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["capability", "scope", "constraints"],
+      "properties": {
+        "capability": {
+          "enum": [
+            "activation",
+            "audit-log",
+            "blob-store",
+            "clock",
+            "component-runner",
+            "http-transport",
+            "key-service",
+            "transaction-store"
+          ]
+        },
+        "scope": {
+          "type": "string",
+          "minLength": 1
+        },
+        "constraints": {
+          "$ref": "#/$defs/digest"
+        }
+      }
+    }
+  }
+}

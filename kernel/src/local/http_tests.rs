@@ -1,10 +1,10 @@
 use super::*;
 
 use crate::http_transport::{
-    HttpCredentialBindingV1, HttpCredentialPlacementV1, HttpDnsConstraintsV1, HttpDnsPolicyV1,
-    HttpOperatorCapacity, HttpOriginV1, HttpRedirectPolicyV1, HttpRequestHeaderConstraintsV1,
-    HttpResponseHeaderConstraintsV1, HttpTlsConstraintsV1, HttpTlsVersionV1,
-    HttpTransportConstraintsV1,
+    HttpCredentialBindingV1, HttpCredentialPlacementV1, HttpCtConstraintsV2, HttpDnsConstraintsV1,
+    HttpDnsPolicyV1, HttpOperatorCapacity, HttpOriginV1, HttpOriginV2, HttpRedirectPolicyV1,
+    HttpRequestHeaderConstraintsV1, HttpResponseHeaderConstraintsV1, HttpTlsConstraintsV1,
+    HttpTlsConstraintsV2, HttpTlsVersionV1, HttpTransportConstraintsV1, HttpTransportConstraintsV2,
 };
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
 use std::io::{Read, Write};
@@ -617,4 +617,407 @@ fn credential_is_injected_only_after_authorization_and_reflection_never_persists
         .unwrap()
         .unwrap();
     assert!(!receipt.windows(secret.len()).any(|window| window == secret));
+}
+
+fn encode_rfc6962_sct_inner_der_octets(scts: &[([u8; 32], u64)]) -> Vec<u8> {
+    let mut list_items = Vec::new();
+    for (log_id, timestamp_ms) in scts {
+        let fake_sig = [0x30_u8, 0x06, 0x02, 0x01, 0x01, 0x02, 0x01, 0x02];
+        let mut sct = Vec::with_capacity(47 + fake_sig.len());
+        sct.push(0x00); // v1
+        sct.extend_from_slice(log_id);
+        sct.extend_from_slice(&timestamp_ms.to_be_bytes());
+        sct.extend_from_slice(&0_u16.to_be_bytes()); // extensions len = 0
+        sct.push(0x04); // sha256
+        sct.push(0x03); // ecdsa
+        sct.extend_from_slice(&(fake_sig.len() as u16).to_be_bytes());
+        sct.extend_from_slice(&fake_sig);
+        list_items.extend_from_slice(&(sct.len() as u16).to_be_bytes());
+        list_items.extend_from_slice(&sct);
+    }
+    let mut tls_list = Vec::with_capacity(2 + list_items.len());
+    tls_list.extend_from_slice(&(list_items.len() as u16).to_be_bytes());
+    tls_list.extend_from_slice(&list_items);
+
+    // Wrap TLS SignedCertificateTimestampList in an inner ASN.1 OCTET STRING per RFC 6962 §3.3.
+    let mut der = Vec::with_capacity(4 + tls_list.len());
+    der.push(0x04);
+    let len = tls_list.len();
+    if len < 128 {
+        der.push(len as u8);
+    } else if len <= 0xff {
+        der.push(0x81);
+        der.push(len as u8);
+    } else {
+        der.push(0x82);
+        der.push((len >> 8) as u8);
+        der.push(len as u8);
+    }
+    der.extend_from_slice(&tls_list);
+    der
+}
+
+fn spawn_chain_tls_server_on_listener(
+    listener: TcpListener,
+    cert_chain_ders: Vec<Vec<u8>>,
+    leaf_key_der: Vec<u8>,
+    response_body: Vec<u8>,
+) -> thread::JoinHandle<Vec<u8>> {
+    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let config = rustls::ServerConfig::builder_with_provider(provider)
+        .with_protocol_versions(&[&rustls::version::TLS13])
+        .unwrap()
+        .with_no_client_auth()
+        .with_single_cert(
+            cert_chain_ders
+                .into_iter()
+                .map(CertificateDer::from)
+                .collect(),
+            PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(leaf_key_der)),
+        )
+        .unwrap();
+    thread::spawn(move || {
+        let captured = Mutex::new(Vec::new());
+        if let Ok((socket, _)) = listener.accept() {
+            let connection = rustls::ServerConnection::new(Arc::new(config)).unwrap();
+            let mut stream = rustls::StreamOwned::new(connection, socket);
+            let mut req_buf = Vec::new();
+            let mut chunk = [0_u8; 1024];
+            loop {
+                match stream.read(&mut chunk) {
+                    Ok(0) | Err(_) => break,
+                    Ok(n) => {
+                        req_buf.extend_from_slice(&chunk[..n]);
+                        if req_buf.windows(4).any(|w| w == b"\r\n\r\n") {
+                            let _ = write!(
+                                stream,
+                                "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                                response_body.len()
+                            );
+                            let _ = stream.write_all(&response_body);
+                            let _ = stream.flush();
+                            break;
+                        }
+                    }
+                }
+            }
+            *captured.lock().unwrap() = req_buf;
+        }
+        captured.into_inner().unwrap()
+    })
+}
+
+#[test]
+fn r17_v2_ca_chain_and_ct_sct_survives_leaf_key_rotation_and_rejects_rogue_ca_or_bad_scts() {
+    let root_key = rcgen::KeyPair::generate().unwrap();
+    let mut root_params = rcgen::CertificateParams::new(Vec::new()).unwrap();
+    root_params.is_ca = rcgen::IsCa::Ca(rcgen::BasicConstraints::Unconstrained);
+    root_params
+        .distinguished_name
+        .push(rcgen::DnType::CommonName, "R17 Test Root CA");
+    root_params.key_usages = vec![
+        rcgen::KeyUsagePurpose::KeyCertSign,
+        rcgen::KeyUsagePurpose::CrlSign,
+    ];
+    let root_cert = root_params.self_signed(&root_key).unwrap();
+    let root_der = root_cert.der().to_vec();
+    let root_issuer = rcgen::Issuer::new(root_params, root_key);
+
+    // Pinned Intermediate CA
+    let int_key = rcgen::KeyPair::generate().unwrap();
+    let mut int_params = rcgen::CertificateParams::new(Vec::new()).unwrap();
+    int_params.is_ca = rcgen::IsCa::Ca(rcgen::BasicConstraints::Constrained(0));
+    int_params
+        .distinguished_name
+        .push(rcgen::DnType::CommonName, "R17 Pinned Intermediate CA");
+    int_params.key_usages = vec![
+        rcgen::KeyUsagePurpose::KeyCertSign,
+        rcgen::KeyUsagePurpose::CrlSign,
+    ];
+    let int_cert = int_params.signed_by(&int_key, &root_issuer).unwrap();
+    let int_der = int_cert.der().to_vec();
+    let int_spki = bounded_http::certificate_spki_sha256(&int_der).unwrap();
+    let int_issuer = rcgen::Issuer::new(int_params, int_key);
+
+    // Rogue Intermediate CA (also signed by Root CA, but NOT in issuer_spki_sha256!)
+    let rogue_int_key = rcgen::KeyPair::generate().unwrap();
+    let mut rogue_int_params = rcgen::CertificateParams::new(Vec::new()).unwrap();
+    rogue_int_params.is_ca = rcgen::IsCa::Ca(rcgen::BasicConstraints::Constrained(0));
+    rogue_int_params
+        .distinguished_name
+        .push(rcgen::DnType::CommonName, "R17 Rogue Intermediate CA");
+    rogue_int_params.key_usages = vec![
+        rcgen::KeyUsagePurpose::KeyCertSign,
+        rcgen::KeyUsagePurpose::CrlSign,
+    ];
+    let rogue_int_cert = rogue_int_params
+        .signed_by(&rogue_int_key, &root_issuer)
+        .unwrap();
+    let rogue_int_der = rogue_int_cert.der().to_vec();
+    let rogue_int_issuer = rcgen::Issuer::new(rogue_int_params, rogue_int_key);
+
+    let log_alpha_raw = [0x11_u8; 32];
+    let log_beta_raw = [0x22_u8; 32];
+    let log_untrusted_a = [0x88_u8; 32];
+    let log_untrusted_b = [0x99_u8; 32];
+    let mut trusted_logs = vec![
+        Sha256Digest::from_raw_bytes(log_alpha_raw),
+        Sha256Digest::from_raw_bytes(log_beta_raw),
+    ];
+    trusted_logs.sort();
+    let now_ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_millis() as u64;
+
+    let issue_leaf = |cn: &str,
+                      issuer: &rcgen::Issuer<'_, rcgen::KeyPair>,
+                      scts: Option<&[([u8; 32], u64)]>|
+     -> (Vec<u8>, Vec<u8>) {
+        let key = rcgen::KeyPair::generate().unwrap();
+        let mut params = rcgen::CertificateParams::new(vec!["127.0.0.1".to_string()]).unwrap();
+        params
+            .distinguished_name
+            .push(rcgen::DnType::CommonName, cn);
+        if let Some(sct_entries) = scts {
+            let ext_bytes = encode_rfc6962_sct_inner_der_octets(sct_entries);
+            params
+                .custom_extensions
+                .push(rcgen::CustomExtension::from_oid_content(
+                    &[1, 3, 6, 1, 4, 1, 11129, 2, 4, 2],
+                    ext_bytes,
+                ));
+        }
+        let cert = params.signed_by(&key, issuer).unwrap();
+        (cert.der().to_vec(), key.serialize_der())
+    };
+
+    let (leaf_a_der, leaf_a_key) = issue_leaf(
+        "leaf-a",
+        &int_issuer,
+        Some(&[
+            (log_alpha_raw, now_ms - 5_000),
+            (log_beta_raw, now_ms - 4_000),
+        ]),
+    );
+    let (leaf_b_der, leaf_b_key) = issue_leaf(
+        "leaf-b-rotated",
+        &int_issuer,
+        Some(&[
+            (log_alpha_raw, now_ms - 2_000),
+            (log_beta_raw, now_ms - 1_000),
+        ]),
+    );
+    assert_ne!(
+        bounded_http::certificate_spki_sha256(&leaf_a_der).unwrap(),
+        bounded_http::certificate_spki_sha256(&leaf_b_der).unwrap(),
+        "rotated leaf certificates must have distinct SPKIs"
+    );
+
+    let probe_listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let port = probe_listener.local_addr().unwrap().port();
+
+    let directory = HttpTestDirectory::new("r17-v2-rotation", &root_der);
+    let secret = b"r17-non-exportable-secret-token-9981";
+    let creds_dir = directory.materials.join("credentials");
+    fs::create_dir_all(&creds_dir).unwrap();
+    #[cfg(unix)]
+    fs::set_permissions(&creds_dir, fs::Permissions::from_mode(0o700)).unwrap();
+    let secret_path = creds_dir.join("rot-token");
+    fs::write(&secret_path, secret).unwrap();
+    #[cfg(unix)]
+    fs::set_permissions(&secret_path, fs::Permissions::from_mode(0o600)).unwrap();
+
+    let mechanisms = LocalMechanisms::open_with_http_materials(
+        &directory.state,
+        config(operator(port, vec!["rot-token".to_string()])),
+        &directory.materials,
+    )
+    .unwrap();
+
+    let v2_constraints = HttpTransportConstraintsV2 {
+        schema: bounded_http::HTTP_CONSTRAINT_SCHEMA_V2.to_string(),
+        origins: vec![HttpOriginV2 {
+            id: "local-v2".to_string(),
+            scheme: "https".to_string(),
+            host: "127.0.0.1".to_string(),
+            port,
+            path_prefixes: vec!["/api".to_string()],
+            dns: HttpDnsConstraintsV1 {
+                policy: HttpDnsPolicyV1::ExactCidrs,
+                cidrs: vec!["127.0.0.0/8".to_string()],
+            },
+            tls: HttpTlsConstraintsV2 {
+                minimum_version: HttpTlsVersionV1::Tls13,
+                server_name: "127.0.0.1".to_string(),
+                leaf_spki_sha256: Vec::new(),
+                issuer_spki_sha256: vec![int_spki],
+                certificate_transparency: Some(HttpCtConstraintsV2 {
+                    require_embedded_scts: true,
+                    min_distinct_logs: 2,
+                    trusted_log_ids_sha256: trusted_logs,
+                }),
+            },
+        }],
+        methods: vec!["get".to_string()],
+        request_headers: HttpRequestHeaderConstraintsV1 {
+            allowed_names: vec!["authorization".to_string()],
+            max_count: 8,
+            max_total_bytes: 4096,
+        },
+        response_headers: HttpResponseHeaderConstraintsV1 {
+            exposed_names: vec!["content-type".to_string()],
+            max_count: 8,
+            max_total_bytes: 4096,
+        },
+        max_url_bytes: 2048,
+        max_request_body_bytes: 1024,
+        max_response_body_bytes: 1024,
+        max_timeout_ms: 2_000,
+        max_concurrency: 2,
+        redirects: HttpRedirectPolicyV1::Deny,
+        credential_bindings: vec![HttpCredentialBindingV1 {
+            handle: "rot-token".to_string(),
+            origin_id: "local-v2".to_string(),
+            header_name: "authorization".to_string(),
+            value_prefix: "Bearer ".to_string(),
+            placement: HttpCredentialPlacementV1::AppendToHeaderValue,
+        }],
+    };
+    let v2_bytes = crate::canonical_json_bytes(&v2_constraints).unwrap();
+    let v2_ref = mechanisms
+        .put_blob("application/json".to_string(), v2_bytes)
+        .unwrap();
+    let auth = authority(validate_digest(&v2_ref.content_digest).unwrap());
+
+    let make_req = |idx: u32| {
+        let mut r = request(port);
+        r.request_id = format!("rot-req-{idx}");
+        r.idempotency_key = digest_value(Sha256Digest::from_bytes(
+            format!("rot-idem-{idx}").as_bytes(),
+        ));
+        r.headers.push(http_transport::Header {
+            name: "authorization".to_string(),
+            value: b"Bearer ".to_vec(),
+        });
+        r.credential_handle = Some("rot-token".to_string());
+        r
+    };
+
+    // 1. Leaf_A succeeds under CA-chain + 2 distinct CT-SCTs with zero leaf pins!
+    let h1 = spawn_chain_tls_server_on_listener(
+        probe_listener,
+        vec![leaf_a_der, int_der.clone()],
+        leaf_a_key,
+        b"epoch-a-ok".to_vec(),
+    );
+    let op1 = mechanisms
+        .start_http_for_authority(make_req(1), auth.clone())
+        .unwrap();
+    let resp1 = await_response(&mechanisms, &op1, &auth);
+    assert_eq!(resp1.status, 200);
+    assert_eq!(
+        mechanisms.get_blob(resp1.body.unwrap()).unwrap(),
+        b"epoch-a-ok"
+    );
+    let _ = h1.join().unwrap();
+
+    // 2. Rotate server to Leaf_B (new keypair, distinct SPKI) on same port WITHOUT changing v2 constraint!
+    let listener2 = TcpListener::bind(("127.0.0.1", port)).unwrap();
+    let h2 = spawn_chain_tls_server_on_listener(
+        listener2,
+        vec![leaf_b_der, int_der.clone()],
+        leaf_b_key,
+        b"epoch-b-rotated-ok".to_vec(),
+    );
+    let op2 = mechanisms
+        .start_http_for_authority(make_req(2), auth.clone())
+        .unwrap();
+    let resp2 = await_response(&mechanisms, &op2, &auth);
+    assert_eq!(resp2.status, 200);
+    assert_eq!(
+        mechanisms.get_blob(resp2.body.unwrap()).unwrap(),
+        b"epoch-b-rotated-ok"
+    );
+    let _ = h2.join().unwrap();
+
+    // 3. Adversarial checks:
+    //  (a) Rogue Intermediate CA WITH certificate-stuffing (appending int_der after rogue_int_der!)
+    //  (b) Missing SCT extension
+    //  (c) Duplicate-log SCTs (2 SCTs from same LogID -> 1 distinct < 2)
+    //  (d) Untrusted LogIDs
+    let (rogue_leaf, rogue_key) = issue_leaf(
+        "rogue-leaf",
+        &rogue_int_issuer,
+        Some(&[
+            (log_alpha_raw, now_ms - 1_000),
+            (log_beta_raw, now_ms - 500),
+        ]),
+    );
+    let (no_sct_leaf, no_sct_key) = issue_leaf("no-sct-leaf", &int_issuer, None);
+    let (dup_sct_leaf, dup_sct_key) = issue_leaf(
+        "dup-sct-leaf",
+        &int_issuer,
+        Some(&[
+            (log_alpha_raw, now_ms - 1_000),
+            (log_alpha_raw, now_ms - 500),
+        ]),
+    );
+    let (untrusted_sct_leaf, untrusted_sct_key) = issue_leaf(
+        "untrusted-sct-leaf",
+        &int_issuer,
+        Some(&[
+            (log_untrusted_a, now_ms - 1_000),
+            (log_untrusted_b, now_ms - 500),
+        ]),
+    );
+
+    let bad_cases = [
+        (
+            "rogue-ca-with-cert-stuffing",
+            vec![rogue_leaf, rogue_int_der, int_der.clone()],
+            rogue_key,
+        ),
+        (
+            "missing-sct-ext",
+            vec![no_sct_leaf, int_der.clone()],
+            no_sct_key,
+        ),
+        (
+            "duplicate-log-sct",
+            vec![dup_sct_leaf, int_der.clone()],
+            dup_sct_key,
+        ),
+        (
+            "untrusted-log-sct",
+            vec![untrusted_sct_leaf, int_der],
+            untrusted_sct_key,
+        ),
+    ];
+
+    for (idx, (label, chain, key)) in bad_cases.into_iter().enumerate() {
+        let listener_bad = TcpListener::bind(("127.0.0.1", port)).unwrap();
+        let h_bad = spawn_chain_tls_server_on_listener(
+            listener_bad,
+            chain,
+            key,
+            b"must-not-deliver".to_vec(),
+        );
+        let op_bad = mechanisms
+            .start_http_for_authority(make_req(10 + idx as u32), auth.clone())
+            .unwrap();
+        let err = loop {
+            match mechanisms.poll_http_for_authority(&op_bad, &auth) {
+                Err(e) => break e,
+                Ok(None) => thread::sleep(Duration::from_millis(5)),
+                Ok(Some(_)) => panic!("adversarial case {label} unexpectedly succeeded"),
+            }
+        };
+        assert_eq!(err.code, "transport-outcome-unknown", "case {label}");
+        let captured = h_bad.join().unwrap();
+        assert!(
+            !captured.windows(secret.len()).any(|w| w == secret),
+            "credential secret leaked during rejected handshake for {label}!"
+        );
+    }
 }

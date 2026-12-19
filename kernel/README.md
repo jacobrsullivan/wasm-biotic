@@ -10,11 +10,15 @@ The local production path:
   eight declared substrate mechanisms, with no WASI linker;
 - verifies canonical graph, metadata, substrate-profile and derivation-
   descriptor bytes through their complete SHA-256 chain;
-- requires every admission to carry a canonical Ed25519 release certification
-  from the independently operator-pinned public key; the signed statement
-  binds the manifest, native inventory, WIT, raw and derived components,
-  metadata, descriptor, profile, configurations, constraints and the opaque
-  offline strict-validation report;
+- requires every admission to carry either a `v1` canonical Ed25519 release
+  certification from the independently operator-pinned root public key or a `v2`
+  capability-attenuated release certification signed under an operator-root
+  `DelegatedCertifierWarrantV1` (enforcing admitted lineage continuity, pinned
+  immutable nodes, per-consumer grant monotonicity `Grants(G') ⊆ WarrantCeiling`,
+  exact native-TCB/WIT digests, and bounded delegation generation quota); the
+  signed statement binds the manifest, native inventory, WIT, raw and derived
+  components, metadata, descriptor, profile, configurations, constraints and the
+  opaque offline strict-validation report;
 - validates every raw component's declared imports and exports, every derived
   executable's closed host surface, and the exact root/invocation-target set;
 - independently recomputes every R2 principal seed and content-derived import
@@ -31,11 +35,14 @@ The local production path:
   operations, handles and idempotency state owned by the graph-qualified caller
   principal; and
 - provides a bounded external HTTP byte mechanism only for an exact v3
-  alias-bound constraint intersected with immutable operator v2 capacity. The
+  alias-bound constraint (`v1` leaf-SPKI pin or `v2` minimal-verified-chain
+  Intermediate/Root CA SPKI pin `issuer_spki_sha256` with optional RFC 6962
+  X.509v3 `OID 1.3.6.1.4.1.11129.2.4.2` embedded `SignedCertificateTimestampList`
+  distinct-log quorum) intersected with immutable operator v2 capacity. The
   adapter pins a fully validated DNS answer, requires TLS 1.3, WebPKI trust and
-  a signed peer-SPKI pin, sends exact HTTP/1.1 request semantics, follows no
-  redirects, retries nothing, bounds every resource and durably records the
-  dispatch uncertainty boundary; and
+  the signed peer/CA-chain SPKI + CT-SCT policy, sends exact HTTP/1.1 request
+  semantics, follows no redirects, retries nothing, bounds every resource and
+  durably records the dispatch uncertainty boundary; and
 - instantiates Component Model artifacts under the intersection of immutable
   operator capacity, the exact alias-bound principal scope and per-run resource
   limits.

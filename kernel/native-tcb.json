@@ -5,7 +5,7 @@
     "version": "0.1.0",
     "source_revision": {
       "status": "content-addressed-source-closure",
-      "value": "sha256:474e316efc9a8a3686300fd0ed0ea274a9780b096e0f3d2dad57473c99cd4322",
+      "value": "sha256:f9533ecf617bbcf17f77c01ea7bcde422c4dbb7f776c33c4a10f1c3bc535f529",
       "algorithm": "SHA-256 of '<file-sha256><two spaces><repository-relative-path><LF>' in bytewise path order",
       "scope": "kernel/Cargo.toml, kernel/Cargo.lock, kernel/src/**/*.rs and wit/wasm-biotic/*.wit; this self-referential inventory is excluded"
     },
@@ -238,11 +238,11 @@
     },
     {
       "path": "src/certification.rs",
-      "sha256": "sha256:316e51042a4958f9b20712d4e78d0d4e52b77e970bdf2ccefc6231d2202aec52"
+      "sha256": "sha256:8623bb8c5402ec6a998b46077f51f2ee6b1c70df430903e86d7afdcdb455d7c2"
     },
     {
       "path": "src/digest.rs",
-      "sha256": "sha256:db55251696697d54a2d66c0823143cd79953b03dd031ec8764d5709ddda11493"
+      "sha256": "sha256:e46310d78ecdc024f20df315a994984a533e38658ac2b64fcb7908c632b57a5d"
     },
     {
       "path": "src/error.rs",
@@ -254,15 +254,15 @@
     },
     {
       "path": "src/http_transport.rs",
-      "sha256": "sha256:b815c81669c012aa62c585daf45bbdc970a5192f93c024b742f28762de8192e2"
+      "sha256": "sha256:b5643f6df2eceee30292f6fa02216e5d658f109acf35794375b4e167c025dbe7"
     },
     {
       "path": "src/lib.rs",
-      "sha256": "sha256:188308549fe23d7c3fc7dc006be7a3f81fc8cf8ab2631ee60230d79adb2403e1"
+      "sha256": "sha256:6cdeeaccbe412959c971462a9c3a3c0fa173f6a68b4cca3dd7701f690053713a"
     },
     {
       "path": "src/local.rs",
-      "sha256": "sha256:e173fb12464fa812e530a92d2b5519c4044ffdf5f74b6d37f7c561878605af75"
+      "sha256": "sha256:0e6ae2752671298ac92e3f1899b6802b2f27a394cc2e48a1d176c7d5d278a1da"
     },
     {
       "path": "src/manifest.rs",
@@ -270,7 +270,7 @@
     },
     {
       "path": "src/root_runtime.rs",
-      "sha256": "sha256:0b5560fb1c2a53ff86b142d00c620f97b3df545c3a80ba46d545f7dce5a27f64"
+      "sha256": "sha256:e0bde512051c15c0a1f0c6eaf4a49893ead10a840d40530632d9d2702ac737d2"
     },
     {
       "path": "src/runtime.rs",

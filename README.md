@@ -126,6 +126,38 @@ closure evaluated inside `closure-evaluator` on booted $G_3$
 `external_qualification_claimed: false`) with `16/16` fail-closed negative
 controls (`sha256:2e6f9bd8f0e46ea50c1a9f7236a7c79ea59a76c600d19ce3e590aedcd6f2f7bf`, `R15`).
 
+Extending Horizon C without altering `wit/wasm-biotic/*.wit` (`0` diff lines) or
+adding any external crate dependency, **Horizon D — Multi-Function Dynamic-Heap
+Synthesis, Rotation-Resilient CA/CT Egress & Capability-Attenuated Delegated
+Self-Certification** (`R16` through `R19`;
+[`contracts/component-complete/R16_R19_HORIZON_D_SYNTHESIS_EGRESS_DELEGATION.md`](contracts/component-complete/R16_R19_HORIZON_D_SYNTHESIS_EGRESS_DELEGATION.md),
+[`artifacts/component-complete/horizon-d-r16-r19/`](artifacts/component-complete/horizon-d-r16-r19/README.md))
+closes the three post-Horizon-C architectural frontiers on the 8-interface
+native TCB (`sha256:17da2604559b1443d00f2ce3cb50aafb12784e99a9f971e43a416955b1c4bf7d`):
+zero-`rustc` `#![no_std]` multi-function imperative control-flow (`IfElse`,
+step-bounded `WhileBounded`) and `memory.grow`-backed dynamic heap synthesis
+(growable `Vec<i32>` + open-addressed FNV-1a `HashMap<Slice, i32>`,
+`ProgramIrV3`, `R16`); `wasm-biotic.http-transport-constraints.v2` supporting
+minimal-verified-chain Intermediate/Root CA SPKI pinning (`issuer_spki_sha256`)
+and RFC 6962 X.509v3 embedded `SignedCertificateTimestampList`
+(`OID 1.3.6.1.4.1.11129.2.4.2`) verification across zero-downtime leaf
+certificate rotation and live `0`-leaf-pin OpenRouter CDN synthesis (`R17`); and
+`wasm-biotic.release-certification.v2` capability-attenuated in-Wasm package
+self-certification via one offline-signed `DelegatedCertifierWarrantV1`
+(`sha256:93b08c82c0d7a3034857d364312334f25c1c9fbd87aace35ee0a9cb78a701d9f`) and
+a non-exportable `key-service` Ed25519 key operated inside `exchange-service.wasm`
+under five kernel- and independent-substrate-enforced non-escalation laws (`R18`).
+After retiring the offline root private key post-$G_0$
+(`sha256:d13743820a503c638f69b26dfa7f676ea41074bb16eb34fbd36b0eb47e1a3f3f`), the
+25-node factory autonomously synthesizes, composes in-Wasm, and self-certifies
+$G_0 \to G_1 \to G_2 \to (G_{\text{fault}} \to G_2) \to G_3$ (attenuating
+`http-transport` out of $G_3$
+`sha256:fc8cc6ef2e71e8e31e0311244e00019b08cfc6184233f592edb1c996703259fa`),
+evaluated inside `closure-evaluator` on booted $G_3$ to `status: "closed"`
+(`sha256:d9fa78a66b1c5303e0ea4ff535a74905acfcf79c9da09de639505cab0f829c15`,
+`external_qualification_claimed: false`) with `18/18` fail-closed negative
+controls (`sha256:339bb25f33e022d0de3301ed9c8aad81a20a2aa91a7008471a1a5a0c88a2f5a2`, `R19`).
+
 The useful workflow remains deliberately narrow. Its language is
 `wasm-biotic:text-program@1`, its workspace is supplied inline, its ordinary
 provider is `local-fixture`, and package/evidence stores and deployment records

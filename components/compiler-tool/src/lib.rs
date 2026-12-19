@@ -30,10 +30,13 @@ use wasm_biotic_service_policy_core::{
         rewrite_component_host_imports_no_std,
     },
     stateful_wit_codegen::{StateMachineIrV1, synthesize_stateful_wit_component_wasm},
+    structured_program_codegen::{ProgramIrV3, compile_program_ir_v3_to_component_wasm},
 };
 
 pub const COMPILE_GENOME_IR_V2_REQUEST_SCHEMA: &str = "wasm-biotic.compile-genome-ir.v2";
 pub const COMPILE_GENOME_IR_V2_RESULT_SCHEMA: &str = "wasm-biotic.compile-genome-ir-result.v2";
+pub const COMPILE_PROGRAM_IR_V3_REQUEST_SCHEMA: &str = "wasm-biotic.compile-program-ir.v3";
+pub const COMPILE_PROGRAM_IR_V3_RESULT_SCHEMA: &str = "wasm-biotic.compile-program-ir-result.v3";
 pub const COMPILE_STATE_MACHINE_REQUEST_SCHEMA: &str = "wasm-biotic.compile-state-machine-ir.v1";
 pub const COMPILE_STATE_MACHINE_RESULT_SCHEMA: &str = "wasm-biotic.compile-state-machine-result.v1";
 
@@ -69,6 +72,27 @@ pub struct CompileGenomeIrResultV2 {
     pub linear_memory_pages: u32,
     pub static_data_bytes: u32,
     pub estimated_instruction_fuel: u64,
+    pub host_capability_imports: Vec<String>,
+    pub component_blob: BlobDescriptorV1,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CompileProgramIrRequestV3 {
+    pub schema: String,
+    pub program: ProgramIrV3,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CompileProgramIrResultV3 {
+    pub schema: String,
+    pub target_world: TargetWorldV2,
+    pub user_function_count: u32,
+    pub initial_memory_pages: u32,
+    pub max_memory_pages: u32,
+    pub static_data_bytes: u32,
+    pub core_module_size_bytes: u32,
     pub host_capability_imports: Vec<String>,
     pub component_blob: BlobDescriptorV1,
 }
@@ -651,6 +675,30 @@ where
             serde_json::to_vec(&result)
                 .map_err(|e| PolicyError::new("compiler-result-encode-failed", format!("{e}")))
         }
+        COMPILE_PROGRAM_IR_V3_REQUEST_SCHEMA => {
+            let req: CompileProgramIrRequestV3 =
+                serde_json::from_slice(request_bytes).map_err(|e| {
+                    PolicyError::new(
+                        "invalid-compile-program-ir-v3-request",
+                        format!("invalid CompileProgramIrRequestV3: {e}"),
+                    )
+                })?;
+            let emitted = compile_program_ir_v3_to_component_wasm(&req.program)?;
+            let stored = put_blob(WASM_COMPONENT_MEDIA_TYPE, &emitted.component_wasm_bytes)?;
+            let result = CompileProgramIrResultV3 {
+                schema: COMPILE_PROGRAM_IR_V3_RESULT_SCHEMA.to_string(),
+                target_world: emitted.target_world,
+                user_function_count: emitted.user_function_count,
+                initial_memory_pages: emitted.initial_memory_pages,
+                max_memory_pages: emitted.max_memory_pages,
+                static_data_bytes: emitted.static_data_bytes,
+                core_module_size_bytes: emitted.core_module_size_bytes,
+                host_capability_imports: emitted.host_capability_imports,
+                component_blob: stored,
+            };
+            serde_json::to_vec(&result)
+                .map_err(|e| PolicyError::new("compiler-result-encode-failed", format!("{e}")))
+        }
         COMPILE_STATE_MACHINE_REQUEST_SCHEMA => {
             let req: CompileStateMachineRequestV1 =
                 serde_json::from_slice(request_bytes).map_err(|e| {
@@ -1037,6 +1085,65 @@ mod tests {
                 out.status.success(),
                 "wasm-tools validate failed for composed authority {}: {}",
                 auth.authority_node,
+                String::from_utf8_lossy(&out.stderr)
+            );
+        }
+    }
+
+    #[test]
+    fn r16_compiler_tool_compiles_all_three_multi_function_heap_programs_and_validates() {
+        use wasm_biotic_service_policy_core::structured_program_codegen::{
+            reference_pure_dag_toposort_validator_ir_v3,
+            reference_sliding_window_iqr_detector_ir_v3, reference_token_frequency_histogram_ir_v3,
+        };
+
+        let store: core::cell::RefCell<BTreeMap<String, Vec<u8>>> =
+            core::cell::RefCell::new(BTreeMap::new());
+        let programs = [
+            reference_token_frequency_histogram_ir_v3(),
+            reference_sliding_window_iqr_detector_ir_v3(),
+            reference_pure_dag_toposort_validator_ir_v3(),
+        ];
+        for prog in programs {
+            let expected_fns = prog.functions.len() as u32;
+            let req = CompileProgramIrRequestV3 {
+                schema: COMPILE_PROGRAM_IR_V3_REQUEST_SCHEMA.to_string(),
+                program: prog.clone(),
+            };
+            let req_bytes = serde_json::to_vec(&req).unwrap();
+            let res_bytes = execute_compiler_tool_request(
+                &req_bytes,
+                |desc| Ok(store.borrow()[&desc.digest_hex].clone()),
+                |media, bytes| {
+                    let hex = hex_sha256(bytes);
+                    store.borrow_mut().insert(hex.clone(), bytes.to_vec());
+                    Ok(BlobDescriptorV1 {
+                        digest_hex: hex,
+                        size_bytes: bytes.len() as u64,
+                        media_type: media.to_string(),
+                    })
+                },
+            )
+            .unwrap();
+            let res: CompileProgramIrResultV3 = serde_json::from_slice(&res_bytes).unwrap();
+            assert_eq!(res.user_function_count, expected_fns);
+            let bytes = store.borrow()[&res.component_blob.digest_hex].clone();
+            let tmp = std::env::temp_dir().join(format!(
+                "wasm-biotic-r16-{}-{}.wasm",
+                prog.species_id,
+                std::process::id()
+            ));
+            std::fs::write(&tmp, &bytes).unwrap();
+            let out = std::process::Command::new("wasm-tools")
+                .args(["validate", "--features", "component-model"])
+                .arg(&tmp)
+                .output()
+                .unwrap();
+            let _ = std::fs::remove_file(&tmp);
+            assert!(
+                out.status.success(),
+                "wasm-tools validate failed for {}: {}",
+                prog.species_id,
                 String::from_utf8_lossy(&out.stderr)
             );
         }

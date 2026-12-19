@@ -23,6 +23,7 @@ pub mod evolution;
 pub mod graph_composer;
 pub mod r1;
 pub mod stateful_wit_codegen;
+pub mod structured_program_codegen;
 pub mod wasm_codegen;
 
 pub const RESULT_MEDIA_TYPE: &str = "application/vnd.wasm-biotic.capability-result.v1+octet-stream";

@@ -8,9 +8,10 @@ use aiaf_v1::component_graph::{
     DERIVATION_DESCRIPTOR_SCHEMA_V2, DerivationSourceV1, DerivedExecutableV2,
     FACTORY_WIT_PACKAGE_V1, FactoryComponentKind, FactoryComponentV1, GRAPH_METADATA_SCHEMA_V1,
     GraphNodePrincipalV2, HostImportAliasMaterialV1, HttpTransportBindingV1,
-    HttpTransportConstraintsV1, PrincipalHostImportV2, PrincipalSeedMaterialV1,
-    SUBSTRATE_PROFILE_SCHEMA_V2, SUBSTRATE_PROFILE_SCHEMA_V3, StaticGrantModelV2,
-    SubstratePrimitive, SubstrateProfileV2, SubstrateProfileV3, project_http_transport_bindings_v1,
+    HttpTransportConstraintsV1, HttpTransportConstraintsV2, PrincipalHostImportV2,
+    PrincipalSeedMaterialV1, SUBSTRATE_PROFILE_SCHEMA_V2, SUBSTRATE_PROFILE_SCHEMA_V3,
+    StaticGrantModelV2, SubstratePrimitive, SubstrateProfileV2, SubstrateProfileV3,
+    project_http_transport_bindings_v1,
 };
 use aiaf_v1::execution::artifact::ContentDigest;
 use ring::signature::{Ed25519KeyPair, KeyPair};
@@ -41,6 +42,7 @@ use wasm_biotic_service_policy_core::{Operation, operation_policy};
 use wasm_encoder::reencode::{Error as ReencodeError, Reencode, ReencodeComponent};
 
 pub mod horizon_c_gates;
+pub mod horizon_d_gates;
 pub mod north_star_gates;
 pub mod r5_gate;
 
@@ -459,6 +461,10 @@ pub fn run_from_env() -> Result<()> {
     if peek_args.peek().map(String::as_str) == Some("horizon-c-qualify") {
         let _ = peek_args.next();
         return horizon_c_gates::run_horizon_c_qualify(peek_args);
+    }
+    if peek_args.peek().map(String::as_str) == Some("horizon-d-qualify") {
+        let _ = peek_args.next();
+        return horizon_d_gates::run_horizon_d_qualify(peek_args);
     }
     let mut args = peek_args;
     let mut output = PathBuf::from("/tmp/wasm-biotic-component-graph");
@@ -1942,6 +1948,624 @@ pub(crate) fn build_and_write_horizon_c_package(
     Ok(pkg)
 }
 
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn assemble_horizon_d_package(
+    repo: &Path,
+    staging: &Path,
+    cargo: &Path,
+    wasm_tools: &Path,
+    previous_graph: Option<ContentDigest>,
+    raw_overrides: &BTreeMap<String, Vec<u8>>,
+    omit_optional_nodes: &BTreeSet<String>,
+    http_constraints_v2: Option<&HttpTransportConstraintsV2>,
+    extra_host_bindings: &[(String, SubstratePrimitive)],
+    use_in_wasm_composer: bool,
+    ensure_built: bool,
+) -> Result<ReleasePackage> {
+    use wasm_biotic_service_policy_core::graph_composer::{
+        ComposerBindingProviderV1, ComposerImportBindingV1, HostCapabilityV1,
+        compose_authority_component_no_std, rewrite_component_host_imports_no_std,
+    };
+
+    let build_cache = std::env::var_os("WASM_BIOTIC_COMPONENT_BUILD_CACHE")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| std::env::temp_dir().join("wasm-biotic-component-graph-cache"));
+    let target_components = build_cache.join("components");
+    let target_workers = build_cache.join("workers");
+    let target_supervisor = build_cache.join("supervisor");
+    if ensure_built {
+        build_components(
+            repo,
+            cargo,
+            &target_components,
+            &target_workers,
+            &target_supervisor,
+        )?;
+    }
+
+    let mut specs = node_specs();
+    specs.push(node(
+        "compiler-tool",
+        FactoryComponentKind::AdmittedTool,
+        BuildGroup::Components,
+        "wasm_biotic_compiler_tool.wasm",
+        vec![COMPONENT_TASK_EXPORT],
+    ));
+    specs.push(node(
+        "library-compressor",
+        FactoryComponentKind::AdmittedTool,
+        BuildGroup::Components,
+        "wasm_biotic_library_compressor.wasm",
+        vec![COMPONENT_TASK_EXPORT],
+    ));
+    specs.push(node(
+        "simplex-sentinel",
+        FactoryComponentKind::SimplexSentinel,
+        BuildGroup::Components,
+        "wasm_biotic_simplex_sentinel.wasm",
+        vec![COMPONENT_TASK_EXPORT, iface("factory-evolution")],
+    ));
+    specs.retain(|n| !omit_optional_nodes.contains(n.id));
+    specs.sort_by_key(|n| n.id);
+    let present_ids: BTreeSet<String> = specs.iter().map(|n| n.id.to_string()).collect();
+
+    let mut built = BTreeMap::new();
+    for spec in specs {
+        let bytes = if let Some(override_bytes) = raw_overrides.get(spec.id) {
+            override_bytes.clone()
+        } else {
+            let target = match spec.group {
+                BuildGroup::Components => &target_components,
+                BuildGroup::Workers => &target_workers,
+                BuildGroup::Supervisor => &target_supervisor,
+            };
+            let path = target.join("wasm32-wasip2/release").join(spec.artifact);
+            fs::read(&path).map_err(|error| {
+                format!("cannot read built component {}: {error}", path.display())
+            })?
+        };
+        let digest = ContentDigest::from_bytes(&bytes);
+        built.insert(
+            spec.id.to_string(),
+            BuiltNode {
+                spec,
+                bytes,
+                digest,
+            },
+        );
+    }
+
+    let mut bindings = manifest_bindings();
+    for extra in [
+        host("compiler-tool", SubstratePrimitive::BlobStore),
+        host("library-compressor", SubstratePrimitive::BlobStore),
+        host("simplex-sentinel", SubstratePrimitive::Activation),
+        host("simplex-sentinel", SubstratePrimitive::BlobStore),
+        host("simplex-sentinel", SubstratePrimitive::ComponentRunner),
+    ] {
+        if present_ids.contains(extra.consumer) {
+            bindings.push(ComponentImportBinding {
+                consumer: extra.consumer.to_string(),
+                import_name: extra.import.to_string(),
+                provider: match extra.provider {
+                    ProviderSpec::Component { node, export } => {
+                        ComponentBindingProvider::Component {
+                            node: node.to_string(),
+                            export: export.to_string(),
+                        }
+                    }
+                    ProviderSpec::Host(capability) => ComponentBindingProvider::Host { capability },
+                },
+            });
+        }
+    }
+    for (consumer, capability) in extra_host_bindings {
+        if present_ids.contains(consumer) {
+            bindings.push(ComponentImportBinding {
+                consumer: consumer.clone(),
+                import_name: capability.interface_name().to_string(),
+                provider: ComponentBindingProvider::Host {
+                    capability: *capability,
+                },
+            });
+        }
+    }
+    bindings.retain(|b| present_ids.contains(&b.consumer));
+    bindings.sort();
+    bindings.dedup();
+
+    let mut invocations = manifest_invocations();
+    for (consumer, target) in [
+        ("factory-evolution", "compiler-tool"),
+        ("factory-evolution", "library-compressor"),
+        ("factory-evolution", "simplex-sentinel"),
+        ("simplex-sentinel", "admitted-tool-probe"),
+        ("simplex-sentinel", "closure-evaluator"),
+        ("simplex-sentinel", "compiler-tool"),
+        ("simplex-sentinel", "library-compressor"),
+    ] {
+        if present_ids.contains(consumer) && present_ids.contains(target) {
+            invocations.push(ComponentInvocationEdge {
+                consumer: consumer.to_string(),
+                target: target.to_string(),
+                export: COMPONENT_TASK_EXPORT.to_string(),
+            });
+        }
+    }
+    invocations.retain(|e| present_ids.contains(&e.consumer) && present_ids.contains(&e.target));
+    invocations.sort();
+    invocations.dedup();
+
+    let constraints = CapabilityConstraintsV1::bounded_local_default();
+    let constraints_bytes = constraints.canonical_bytes()?;
+    let constraints_digest = ContentDigest::from_bytes(&constraints_bytes);
+    let http_v2_constraint = match http_constraints_v2 {
+        None => None,
+        Some(hc) => {
+            hc.validate_against(&constraints).map_err(|reasons| {
+                format!(
+                    "Horizon D HTTP v2 constraints invalid: {}",
+                    reasons.join("; ")
+                )
+            })?;
+            let bytes = hc.canonical_bytes()?;
+            Some((ContentDigest::from_bytes(&bytes), bytes))
+        }
+    };
+    let nodes = manifest_nodes(
+        &built,
+        &bindings,
+        &constraints_digest,
+        http_v2_constraint.as_ref().map(|(d, _)| d),
+    )?;
+
+    let (scoped, principals) = if use_in_wasm_composer {
+        let mut scoped_map = BTreeMap::new();
+        let mut princ_vec = Vec::new();
+        for node_entry in &nodes {
+            let raw = built
+                .get(&node_entry.id)
+                .ok_or_else(|| format!("missing raw bytes for {}", node_entry.id))?;
+            let mut aliases = BTreeMap::new();
+            let mut host_imports = Vec::new();
+            for b in bindings.iter().filter(|b| b.consumer == node_entry.id) {
+                let ComponentBindingProvider::Host { capability } = b.provider else {
+                    continue;
+                };
+                let grant = node_entry
+                    .grants
+                    .iter()
+                    .find(|g| g.capability == capability)
+                    .ok_or_else(|| format!("missing grant for {}", node_entry.id))?;
+                let alias =
+                    HostImportAliasMaterialV1::for_binding(node_entry, capability).alias()?;
+                aliases.insert(b.import_name.clone(), alias.clone());
+                host_imports.push(PrincipalHostImportV2 {
+                    alias,
+                    source_import: b.import_name.clone(),
+                    capability,
+                    scope: grant.scope.clone(),
+                    constraints: grant.constraints.clone(),
+                });
+            }
+            host_imports.sort();
+            let scoped_bytes = rewrite_component_host_imports_no_std(&raw.bytes, &aliases)
+                .map_err(|e| {
+                    format!(
+                        "no_std import rewrite failed for {}: {}",
+                        node_entry.id, e.message
+                    )
+                })?;
+            let scoped_digest = ContentDigest::from_bytes(&scoped_bytes);
+            let principal_seed = PrincipalSeedMaterialV1::for_node(node_entry).principal_seed()?;
+            princ_vec.push(GraphNodePrincipalV2 {
+                consumer: node_entry.id.clone(),
+                authority_component_digest: node_entry.component_digest.clone(),
+                principal_seed: principal_seed.clone(),
+                scoped_component_digest: scoped_digest.clone(),
+                host_imports,
+            });
+            scoped_map.insert(
+                node_entry.id.clone(),
+                ScopedNode {
+                    bytes: scoped_bytes,
+                    digest: scoped_digest,
+                    principal_seed,
+                },
+            );
+        }
+        princ_vec.sort_by(|a, b| a.consumer.cmp(&b.consumer));
+        (scoped_map, princ_vec)
+    } else {
+        scope_nodes(&built, &nodes, &bindings)?
+    };
+
+    let profile = match http_constraints_v2 {
+        None => ReleaseSubstrateProfile::R2(SubstrateProfileV2::component_complete(
+            "factory-control",
+            principals,
+            constraints,
+        )),
+        Some(_) => {
+            let http_bindings = bounded_r3_http_bindings(&principals)?;
+            ReleaseSubstrateProfile::R3(SubstrateProfileV3::component_complete(
+                "factory-control",
+                principals,
+                constraints,
+                http_bindings,
+            ))
+        }
+    };
+
+    let (wit_package_bytes, wit_world_bytes, world_digests) = wit_artifacts(repo)?;
+    let wit_package_digest = ContentDigest::from_bytes(&wit_package_bytes);
+    if staging.exists() {
+        fs::remove_dir_all(staging)?;
+    }
+    let raw_dir = staging.join("raw");
+    let scoped_dir = staging.join("scoped");
+    fs::create_dir_all(&raw_dir)?;
+    fs::create_dir_all(&scoped_dir)?;
+    for (id, node_entry) in &built {
+        fs::write(raw_dir.join(format!("{id}.wasm")), &node_entry.bytes)?;
+    }
+    for (id, node_entry) in &scoped {
+        fs::write(scoped_dir.join(format!("{id}.wasm")), &node_entry.bytes)?;
+    }
+
+    let wasm_tools_version = if use_in_wasm_composer {
+        "wasm-biotic-compiler-tool 0.1.0".to_string()
+    } else {
+        command_output(wasm_tools, &["--version"], repo)?
+    };
+
+    let (executables, derived, configurations, composed_root) = if use_in_wasm_composer {
+        let mut authorities = invocations
+            .iter()
+            .map(|e| e.target.clone())
+            .chain(std::iter::once("factory-control".to_string()))
+            .collect::<Vec<_>>();
+        authorities.sort();
+        authorities.dedup();
+
+        let scoped_bytes_map: BTreeMap<String, Vec<u8>> = scoped
+            .iter()
+            .map(|(k, v)| (k.clone(), v.bytes.clone()))
+            .collect();
+        let to_host_cap = |capability: SubstratePrimitive| match capability {
+            SubstratePrimitive::BlobStore => HostCapabilityV1::BlobStore,
+            SubstratePrimitive::TransactionStore => HostCapabilityV1::TransactionStore,
+            SubstratePrimitive::Clock => HostCapabilityV1::Clock,
+            SubstratePrimitive::ComponentRunner => HostCapabilityV1::ComponentRunner,
+            SubstratePrimitive::HttpTransport => HostCapabilityV1::HttpTransport,
+            SubstratePrimitive::KeyService => HostCapabilityV1::KeyService,
+            SubstratePrimitive::Activation => HostCapabilityV1::Activation,
+            SubstratePrimitive::AuditLog => HostCapabilityV1::AuditLog,
+        };
+        let composer_bindings: Vec<ComposerImportBindingV1> = bindings
+            .iter()
+            .map(|b| ComposerImportBindingV1 {
+                consumer: b.consumer.clone(),
+                import_interface: b.import_name.clone(),
+                provider: match &b.provider {
+                    ComponentBindingProvider::Component { node, export } => {
+                        ComposerBindingProviderV1::Component {
+                            provider_node: node.clone(),
+                            export_interface: export.clone(),
+                        }
+                    }
+                    ComponentBindingProvider::Host { capability } => {
+                        ComposerBindingProviderV1::Host {
+                            capability: to_host_cap(*capability),
+                        }
+                    }
+                },
+            })
+            .collect();
+        let mut host_alias_caps = BTreeMap::new();
+        for p in profile.principals() {
+            for hi in &p.host_imports {
+                host_alias_caps.insert(hi.alias.clone(), to_host_cap(hi.capability));
+            }
+        }
+
+        let mut descriptors = Vec::new();
+        let mut derived_map = BTreeMap::new();
+        let mut config_map = BTreeMap::new();
+        let mut root_bytes_opt = None;
+
+        for authority_id in authorities {
+            let authority = nodes
+                .iter()
+                .find(|n| n.id == authority_id)
+                .ok_or_else(|| format!("unknown authority {authority_id}"))?;
+            let closure = static_nodes(&authority_id, &bindings);
+            let has_comp_deps = bindings.iter().any(|b| {
+                closure.contains(&b.consumer)
+                    && matches!(b.provider, ComponentBindingProvider::Component { .. })
+            });
+            let (cfg_bytes, exec_bytes) = if !has_comp_deps {
+                let cfg = format!(
+                    "{{\"authority\":\"{authority_id}\",\"mode\":\"identity\",\"schema\":\"{COMPOSE_CONFIG_SCHEMA}\"}}"
+                )
+                .into_bytes();
+                (cfg, scoped[&authority_id].bytes.clone())
+            } else {
+                let cfg = format!(
+                    "{{\"authority\":\"{authority_id}\",\"mode\":\"in-wasm-no-std-composer-v1\",\"schema\":\"{COMPOSE_CONFIG_SCHEMA}\"}}"
+                )
+                .into_bytes();
+                let composed = compose_authority_component_no_std(
+                    &authority_id,
+                    &scoped_bytes_map,
+                    &composer_bindings,
+                    &host_alias_caps,
+                )
+                .map_err(|e| {
+                    format!(
+                        "in-Wasm composition failed for {authority_id} ({}): {}",
+                        e.code, e.message
+                    )
+                })?;
+                (cfg, composed)
+            };
+            let cfg_digest = ContentDigest::from_bytes(&cfg_bytes);
+            let exec_digest = ContentDigest::from_bytes(&exec_bytes);
+            config_map.insert(cfg_digest.clone(), cfg_bytes);
+            derived_map.insert(exec_digest.clone(), exec_bytes.clone());
+            if authority_id == "factory-control" {
+                root_bytes_opt = Some(exec_bytes);
+            }
+            let mut source_digests: Vec<ContentDigest> =
+                closure.iter().map(|id| built[id].digest.clone()).collect();
+            source_digests.sort();
+            source_digests.dedup();
+            let mut scoped_source_digests: Vec<ContentDigest> =
+                closure.iter().map(|id| scoped[id].digest.clone()).collect();
+            scoped_source_digests.sort();
+            scoped_source_digests.dedup();
+            let mut principal_seeds: Vec<ContentDigest> = closure
+                .iter()
+                .map(|id| scoped[id].principal_seed.clone())
+                .collect();
+            principal_seeds.sort();
+            principal_seeds.dedup();
+            descriptors.push(DerivedExecutableV2 {
+                authority_node: authority_id,
+                authority_digest: authority.component_digest.clone(),
+                executable_digest: exec_digest,
+                source_digests,
+                scoped_source_digests,
+                principal_seeds,
+                world: authority.world.clone(),
+                configuration_digest: cfg_digest,
+            });
+        }
+        descriptors.sort_by(|a, b| a.authority_node.cmp(&b.authority_node));
+        (
+            descriptors,
+            derived_map,
+            config_map,
+            root_bytes_opt.ok_or("missing in-Wasm composed root")?,
+        )
+    } else {
+        compose_authorities(
+            staging,
+            wasm_tools,
+            &built,
+            &scoped,
+            profile.principals(),
+            CompositionGraph {
+                nodes: &nodes,
+                bindings: &bindings,
+                invocations: &invocations,
+            },
+        )?
+    };
+
+    let descriptor = ComponentDerivationDescriptorV2 {
+        schema: DERIVATION_DESCRIPTOR_SCHEMA_V2.to_string(),
+        wit_package_digest: wit_package_digest.clone(),
+        sources: nodes
+            .iter()
+            .map(|n| DerivationSourceV1 {
+                node_id: n.id.clone(),
+                component_digest: n.component_digest.clone(),
+                world: n.world.clone(),
+            })
+            .collect(),
+        executables,
+        tool: if use_in_wasm_composer {
+            CompositionToolV1 {
+                name: "wasm-biotic-compiler-tool".to_string(),
+                version: "0.1.0".to_string(),
+                options: vec!["--mode=in-wasm-no-std-composer-v1".to_string()],
+            }
+        } else {
+            CompositionToolV1 {
+                name: "wasm-tools compose".to_string(),
+                version: wasm_tools_version.clone(),
+                options: vec![
+                    "--config=<content-addressed-config>".to_string(),
+                    "--output=<content-addressed-component>".to_string(),
+                ],
+            }
+        },
+    };
+    let descriptor_digest = ContentDigest::from_bytes(&descriptor.canonical_bytes()?);
+    let profile_digest = ContentDigest::from_bytes(&profile.canonical_bytes()?);
+    let metadata = ComponentGraphMetadataV1 {
+        schema: GRAPH_METADATA_SCHEMA_V1.to_string(),
+        wit_package_digest: wit_package_digest.clone(),
+        wit_world_digests: world_digests,
+        substrate_profile_digest: profile_digest,
+        derivation_descriptor_digest: descriptor_digest,
+    };
+    let metadata_digest = ContentDigest::from_bytes(&metadata.canonical_bytes()?);
+    let graph = AddressedComponentGraphV1::seal(ComponentGraphManifestV1 {
+        schema: COMPONENT_GRAPH_SCHEMA_V1.to_string(),
+        wit_package: FACTORY_WIT_PACKAGE_V1.to_string(),
+        root_node: "factory-control".to_string(),
+        previous_graph,
+        state_schema: "wasm-biotic.supervisor-state.v1".to_string(),
+        nodes,
+        bindings,
+        invocations,
+        metadata: Some(metadata_digest),
+    })?;
+
+    let mut artifacts = ComponentGraphArtifacts::default();
+    for (id, node_entry) in &built {
+        artifacts.insert_component(id, node_entry.bytes.clone());
+    }
+    artifacts.insert_constraints(constraints_bytes);
+    if let Some((_, bytes)) = http_v2_constraint {
+        artifacts.insert_constraints(bytes);
+    }
+    artifacts.insert_wit_package(wit_package_bytes);
+    artifacts.insert_wit_world(wit_world_bytes);
+    profile.insert_artifact(&mut artifacts)?;
+    artifacts.insert_derivation_descriptor_v2(&descriptor)?;
+    artifacts.insert_metadata(&metadata)?;
+    for node_entry in scoped.values() {
+        artifacts.insert_scoped_component(node_entry.bytes.clone());
+    }
+    for bytes in derived.values() {
+        artifacts.insert_derived_component(bytes.clone());
+    }
+    for bytes in configurations.values() {
+        artifacts.insert_composition_config(bytes.clone());
+    }
+    aiaf_v1::component_graph::validate_component_graph(&graph, &artifacts)
+        .map_err(|error| format!("horizon-d graph rejected: {:?}", error.violations))?;
+    let native_tcb_inventory = fs::read(repo.join("kernel/native-tcb.json"))?;
+    let native_tcb_inventory_digest = ContentDigest::from_bytes(&native_tcb_inventory);
+
+    Ok(ReleasePackage {
+        graph,
+        artifacts,
+        descriptor,
+        metadata,
+        profile,
+        raw: built.into_iter().map(|(id, n)| (id, n.bytes)).collect(),
+        scoped: scoped.into_iter().map(|(id, n)| (id, n.bytes)).collect(),
+        composed_root,
+        native_tcb_inventory,
+        native_tcb_inventory_digest,
+        wasm_tools_version,
+    })
+}
+
+pub(crate) fn prepare_unsigned_release_statement(
+    package: &ReleasePackage,
+    validator_identity: &str,
+    validator_version: &str,
+) -> Result<(Vec<u8>, ReleaseCertificationStatement)> {
+    let validation_report =
+        strict_validation_report_with_identity(package, validator_identity, validator_version)?;
+    let raw_artifacts = package
+        .graph
+        .manifest
+        .nodes
+        .iter()
+        .map(|node| Ok((node.id.clone(), kernel_digest(&node.component_digest)?)))
+        .collect::<Result<BTreeMap<_, _>>>()?;
+    let mut derived_artifacts = package
+        .descriptor
+        .executables
+        .iter()
+        .map(|item| {
+            Ok((
+                item.authority_node.clone(),
+                kernel_digest(&item.executable_digest)?,
+            ))
+        })
+        .collect::<Result<BTreeMap<_, _>>>()?;
+    for principal in package.profile.principals() {
+        let previous = derived_artifacts.insert(
+            format!("scoped:{}", principal.consumer),
+            kernel_digest(&principal.scoped_component_digest)?,
+        );
+        if previous.is_some() {
+            return Err(format!(
+                "scoped artifact certification key collided for {}",
+                principal.consumer
+            )
+            .into());
+        }
+    }
+    let wit_world_digests = package
+        .metadata
+        .wit_world_digests
+        .iter()
+        .map(|(world, digest)| Ok((world.clone(), kernel_digest(digest)?)))
+        .collect::<Result<BTreeMap<_, _>>>()?;
+    let mut composition_configuration_digests = package
+        .descriptor
+        .executables
+        .iter()
+        .map(|item| kernel_digest(&item.configuration_digest))
+        .collect::<Result<Vec<_>>>()?;
+    composition_configuration_digests.sort_unstable();
+    composition_configuration_digests.dedup();
+    let mut constraint_digests = package
+        .graph
+        .manifest
+        .nodes
+        .iter()
+        .flat_map(|node| node.grants.iter())
+        .map(|grant| kernel_digest(&grant.constraints))
+        .collect::<Result<Vec<_>>>()?;
+    constraint_digests.sort_unstable();
+    constraint_digests.dedup();
+    let statement = ReleaseCertificationStatement {
+        schema: RELEASE_CERTIFICATION_STATEMENT_SCHEMA.to_string(),
+        graph_manifest_digest: kernel_digest(&package.graph.manifest_digest)?,
+        native_tcb_inventory_digest: kernel_digest(&package.native_tcb_inventory_digest)?,
+        wit_package_digest: kernel_digest(&package.metadata.wit_package_digest)?,
+        metadata_digest: kernel_digest(
+            package
+                .graph
+                .manifest
+                .metadata
+                .as_ref()
+                .ok_or("release manifest has no metadata digest")?,
+        )?,
+        raw_artifacts,
+        derived_artifacts,
+        derivation_descriptor_digest: kernel_digest(
+            &package.metadata.derivation_descriptor_digest,
+        )?,
+        substrate_profile_digest: kernel_digest(&package.metadata.substrate_profile_digest)?,
+        wit_world_digests,
+        composition_configuration_digests,
+        constraint_digests,
+        validation_report_digest: Sha256Digest::from_bytes(&validation_report),
+        validator_identity: validator_identity.to_string(),
+        validator_version: validator_version.to_string(),
+    };
+    Ok((validation_report, statement))
+}
+
+pub(crate) fn certify_and_write_v1_package(
+    directory: &Path,
+    package: &ReleasePackage,
+    certifier: &OfflineCertifier,
+) -> Result<()> {
+    let validation = strict_validation_report(package, certifier)?;
+    let certification = certify_release(package, &validation, certifier)?;
+    write_package(directory, package, &validation, &certification)
+}
+
+pub(crate) fn write_certified_package_bytes(
+    directory: &Path,
+    package: &ReleasePackage,
+    validation_report: &[u8],
+    certification_bytes: &[u8],
+) -> Result<()> {
+    write_package(directory, package, validation_report, certification_bytes)
+}
+
 fn validate_release_inventory() -> Result<()> {
     let inventory: ReleaseInventory = serde_json::from_str(include_str!("../release-v1.json"))?;
     let nodes = node_specs()
@@ -2988,6 +3612,14 @@ fn strict_validation_report(
     package: &ReleasePackage,
     certifier: &OfflineCertifier,
 ) -> Result<Vec<u8>> {
+    strict_validation_report_with_identity(package, &certifier.identity, &certifier.version)
+}
+
+fn strict_validation_report_with_identity(
+    package: &ReleasePackage,
+    validator_identity: &str,
+    validator_version: &str,
+) -> Result<Vec<u8>> {
     // Re-run the strict validator immediately before evidence emission. Its
     // semantic conclusions remain offline report bytes; the kernel hashes but
     // never interprets them.
@@ -3126,8 +3758,8 @@ fn strict_validation_report(
         required_semantic_owners,
         schema: "wasm-biotic.component-strict-validation-report.v2".to_string(),
         strict_validator: "aiaf_v1::component_graph::validate_component_graph".to_string(),
-        validator_identity: certifier.identity.clone(),
-        validator_version: certifier.version.clone(),
+        validator_identity: validator_identity.to_string(),
+        validator_version: validator_version.to_string(),
     })
     .map_err(Into::into)
 }

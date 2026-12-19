@@ -1,15 +1,16 @@
 # Wasm-Biotic Roadmap
 
 - **Status authority:** this file
-- **Last reviewed:** 2026-12-18
-- **Current completed phase:** R4 — reproducible multi-platform release and key governance; **R6–R10** — Horizon A Architectural Self-Hosting North Star (*"Wasm-Biotic creating Wasm-Biotic"*, $G_0 \to G_1 \to G_2$) closed; **R11–R15** — Horizon C Wider In-Wasm Synthesis & Closed-Loop Live Evolution ($G_0 \to G_1 \to G_2 \to (G_{\text{fault}} \to G_2) \to G_3$) closed (`R5` technical & cryptographic qualification stack complete; awaiting external human `R5-C4`/`R5-C5` ceremony signatures)
+- **Last reviewed:** 2026-12-19
+- **Current completed phase:** R4 — reproducible multi-platform release and key governance; **R6–R10** — Horizon A Architectural Self-Hosting North Star (*"Wasm-Biotic creating Wasm-Biotic"*, $G_0 \to G_1 \to G_2$) closed; **R11–R15** — Horizon C Wider In-Wasm Synthesis & Closed-Loop Live Evolution ($G_0 \to G_1 \to G_2 \to (G_{\text{fault}} \to G_2) \to G_3$) closed; **R16–R19** — Horizon D Multi-Function Dynamic-Heap Synthesis, Rotation-Resilient CA/CT Egress & Capability-Attenuated Delegated Self-Certification ($G_0 \to G_1 \to G_2 \to (G_{\text{fault}} \to G_2) \to G_3$ with offline root retired post-$G_0$) closed (`R5` technical & cryptographic qualification stack complete; awaiting external human `R5-C4`/`R5-C5` ceremony signatures)
 - **Next phase:** R5 external human counter-signature ceremony (`R5-C4` 2-of-3 external custodians + `R5-C5` independent human reviewer)
-- **Architecture invariant:** **Satisfied for the exact R4 release, R5 qualification cohort, R6–R10 self-hosting $G_0 \to G_1 \to G_2$ lineage, and R11–R15 Horizon C 25-node $G_0 \to G_3$ lineage**
+- **Architecture invariant:** **Satisfied for the exact R4 release, R5 qualification cohort, R6–R10 self-hosting $G_0 \to G_1 \to G_2$ lineage, R11–R15 Horizon C 25-node $G_0 \to G_3$ lineage, and R16–R19 Horizon D autonomous self-certified 25-node $G_0 \to G_3$ lineage**
 - **Formal aggregate `component_complete_claim`:** `true` for the exact signed
   R4 closure; the signed publication and final aggregate are the identity
   authorities
 - **Architectural self-hosting North Star (`R6`–`R10`, Horizon A):** **Closed** for the verified 24-component $G_0 \to G_1 \to G_2$ generational lineage (`wasm-biotic.architectural-north-star-decision.v1` `sha256:e463546e2166400eff823518fd41f8039d89f7c21eeb0bc3da8c4b85dcbdaa3a`, `status: "closed"`, `external_qualification_claimed: false`)
 - **Wider in-Wasm synthesis & closed-loop live evolution (`R11`–`R15`, Horizon C):** **Closed** for the verified 25-component, 39-alias $G_0 \to G_1 \to G_2 \to (G_{\text{fault}} \to G_2) \to G_3$ generational lineage (`wasm-biotic.horizon-c-live-synthesis-decision.v1` `sha256:2c3d8ddb1717a1b15184f1ff4829fadb92707d647b036bf0d79db84220a81fce`, `status: "closed"`, `external_qualification_claimed: false`)
+- **Multi-function dynamic-heap synthesis, CA/CT egress & delegated self-certification (`R16`–`R19`, Horizon D):** **Closed** for the verified autonomous self-certified 25-component $G_0 \to G_1 \to G_2 \to (G_{\text{fault}} \to G_2) \to G_3$ lineage (`wasm-biotic.horizon-d-decision.v1` `sha256:d9fa78a66b1c5303e0ea4ff535a74905acfcf79c9da09de639505cab0f829c15`, `status: "closed"`, `external_qualification_claimed: false`)
 - **External operational North Star (`R5`, Horizon B):** **Not yet** (`R5-C0` through `R5-C3`, `#![no_std]` Wasm `closure-evaluator` Ed25519 evaluation, and 16-case Wasm tamper matrix verified; pending external human `R5-C4`/`R5-C5` counter-signatures)
 - **Production workload model:** WebAssembly Component Model only
 - **Native `aiaf-v1` implementation:** transitional behavioural oracle only
@@ -78,6 +79,7 @@ publication is an operator publication artifact, not a remote registry.
 | Is the formal aggregate `component_complete_claim` released? | **Yes, for the exact R4 cohort** | The signed publication and post-publication aggregate close R4-C0 through R4-C7 for one exact source, graph, target and evidence cohort. |
 | Is the architectural self-hosting North Star (`R6`–`R10`, Horizon A) closed? | **Yes, for the $G_0 \to G_1 \to G_2$ self-hosting cohort** | In-Wasm Typed-DAG → `.wasm` synthesis, epoch macromolecule learning, pure-cell boundary fusion, R5-bound zero-import distillation, epoch-pinned Simplex Sentinel rollback, and $G_0 \to G_1 \to G_2$ self-hosting closure are verified on the unmodified 8-interface native TCB (`external_qualification_claimed: false`). |
 | Is Horizon C wider in-Wasm synthesis & closed-loop live evolution (`R11`–`R15`) closed? | **Yes, for the 25-node $G_0 \to G_3$ live synthesis cohort** | Zero-`rustc` `#![no_std]` Canonical ABI linear-memory synthesis (`GenomeIrV2`), zero-`rustc` stateful WIT control-plane synthesis (`StateMachineIrV1`), `#![no_std]` 25-node / 39-alias in-Wasm graph composition (`compiler-tool`), multi-turn live OpenRouter TLS 1.3 CEGIS with capability-walled holdout redaction, and 4-epoch V2 macromolecule progressive zero-import assimilation ($G_0 \to G_1 \to G_2 \to (G_{\text{fault}} \to G_2) \to G_3$) are verified on the unmodified 8-interface native TCB (`external_qualification_claimed: false`). |
+| Is Horizon D multi-function dynamic-heap synthesis, CA/CT egress & delegated self-certification (`R16`–`R19`) closed? | **Yes, for the autonomous self-certified 25-node $G_0 \to G_3$ cohort** | Zero-`rustc` `#![no_std]` multi-function imperative & `memory.grow` dynamic-heap synthesis (`ProgramIrV3`: `Vec<i32>` + FNV-1a `HashMap<Slice, i32>`), CA-chain SPKI + RFC 6962 embedded CT-SCT `http-transport` v2 egress across leaf certificate rotation and `0`-leaf-pin live OpenRouter CDN synthesis, and capability-attenuated in-Wasm `SignedReleaseCertificationV2` under one offline-signed `DelegatedCertifierWarrantV1` (offline root private key retired post-$G_0$, `18/18` negative controls) are verified on the 8-interface native TCB `sha256:17da2604559b1443d00f2ce3cb50aafb12784e99a9f971e43a416955b1c4bf7d` (`external_qualification_claimed: false`). |
 | Is the broader external North Star (`R5`, Horizon B) operationally closed? | **No — Not yet** | Custody controlled by genuinely separate outside humans (2-of-3, `R5-C4`) and an independent human reviewer counter-signature (`R5-C5`) remain pending external human actions. |
 
 The formal claim attaches only to the exact graphs, WIT package, principal
@@ -1034,7 +1036,78 @@ Retained evidence under
    `#![no_std]` `closure-evaluator.wasm` on booted $G_3$ to `status: "closed"`
    (`external_qualification_claimed: false`).
 
-#### Non-negotiable guardrails across R6–R15
+#### Horizon D (`R16`–`R19`): Multi-function dynamic-heap synthesis, rotation-resilient CA/CT egress & capability-attenuated delegated self-certification
+
+Normative contract:
+[`contracts/component-complete/R16_R19_HORIZON_D_SYNTHESIS_EGRESS_DELEGATION.md`](../contracts/component-complete/R16_R19_HORIZON_D_SYNTHESIS_EGRESS_DELEGATION.md),
+ADR [`CD-0006-r16-r19-horizon-d-v1.md`](../contracts/component-complete/decisions/CD-0006-r16-r19-horizon-d-v1.md),
+and retained canonical JSON artifacts under
+[`artifacts/component-complete/horizon-d-r16-r19/`](../artifacts/component-complete/horizon-d-r16-r19/README.md)
+on the frozen WIT package (`sha256:b7e64a6a131af7a89ab27a0488b1f020f5e26620a1c10abbaeb06f27d6ed2633`,
+`0` diff lines) and 8-interface native TCB
+(`sha256:17da2604559b1443d00f2ce3cb50aafb12784e99a9f971e43a416955b1c4bf7d`):
+
+1. **`R16` — Multi-Function Imperative & Dynamic-Heap Synthesis (`ProgramIrV3`):**
+   ([`r16-program-ir-v3-synthesis.json`](../artifacts/component-complete/horizon-d-r16-r19/r16-program-ir-v3-synthesis.json),
+   `sha256:ae88e71de9ec22cfc98517db8fd667451483839627ef1eee34eac7252bcabf12`)
+   `structured_program_codegen` inside `compiler-tool.wasm`
+   (`sha256:206ec975744b8c210ac133a92019e34dd7ca82f216b4cb98cc938387497b3b0b`,
+   `0` `rustc` calls) compiles modular user functions (`FunctionDefV3`,
+   `CallFn`), structured imperative control flow (`Let`, `SetLocal`, `IfElse`,
+   `Break`, `Return`, and step-bounded `WhileBounded`), and `memory.grow`-backed
+   dynamic heap containers (growable `Vec<i32>` with `2x` doubling +
+   `VecSortAsc`, and open-addressed FNV-1a `HashMap<Slice, i32>` with `2x`
+   bucket-table rehashing and `cabi_post_*` arena reset) across
+   `r16-token-frequency-histogram` (`sha256:27b5a267...`, `5,507` B, `2` user
+   fns, `52,004` fuel), `r16-sliding-window-iqr-detector` (`sha256:9eece878...`,
+   `5,854` B, `2` user fns, `32,522` fuel), and zero-import
+   `r16-pure-dag-toposort-validator` (`sha256:9af5902d...`, `5,031` B, `0`
+   imports, `20,307` fuel).
+2. **`R17` — Rotation-Resilient CA-Chain & RFC 6962 CT-SCT Egress (`http-transport` v2):**
+   ([`r17-ca-chain-ct-sct-egress.json`](../artifacts/component-complete/horizon-d-r16-r19/r17-ca-chain-ct-sct-egress.json),
+   `sha256:dd1d3c8eca8c31627beef4b2e21cd79e1153006f2b1e9436aeec64251c02776f`)
+   Verifies `wasm-biotic.http-transport-constraints.v2` across both
+   `wasm-biotic-kernel` and `wasm-biotic-independent-substrate`: zero-downtime
+   TLS 1.3 leaf certificate rotation (`Leaf_A -> Leaf_B`) under one unchanged
+   signed constraint (`leaf_spki_sha256: []`, Intermediate CA SPKI pin +
+   `>= 2` distinct RFC 6962 X.509v3 embedded CT logs under
+   `OID 1.3.6.1.4.1.11129.2.4.2`), fail-closed pre-credential rejection of
+   rogue CAs and missing/duplicate/untrusted SCTs, and live TLS 1.3 OpenRouter
+   (`openai/gpt-4o-mini`) 2-turn `ProgramIrV3` CEGIS synthesis under constraint
+   `sha256:c4fe6af181941d06516c1ee5d8f232707918938096c8cd13fdd0cc05d822ee11`
+   (`0` leaf pins, Intermediate CA SPKI `sha256:908769e8...`, `2` embedded CT
+   logs, `0` replay HTTP dispatches).
+3. **`R18` — Capability-Attenuated Delegated Self-Certification (`SignedReleaseCertificationV2`):**
+   ([`r18-delegated-certification.json`](../artifacts/component-complete/horizon-d-r16-r19/r18-delegated-certification.json),
+   `sha256:f3a7250efacc61c60799d15b7fa118fe45dcd04e4b729a2273c91c9b134adba0`)
+   Offline root key `e26d94b8...` signs $G_0$ (`v1`) and one
+   `DelegatedCertifierWarrantV1`
+   (`sha256:93b08c82c0d7a3034857d364312334f25c1c9fbd87aace35ee0a9cb78a701d9f`)
+   delegating bounded `v2` signing to non-exportable `key-service` key
+   `b828137e...` inside `exchange-service.wasm` (`0` network calls, monotonic
+   `"warrant-gen/{warrant_id}/{generation}"` lock), while both substrates reject
+   5 adversarial escalation cases (mutating `simplex-sentinel`, widening
+   `compiler-tool` with `http-transport`, swapping an unauthorized HTTP
+   constraint, exceeding `max_delegated_generations`, and forging a warrant).
+4. **`R19` — Autonomous Self-Certified $G_0 \to G_3$ Closure & 18-Case Negative Matrix:**
+   ([`r19-horizon-d-closure.json`](../artifacts/component-complete/horizon-d-r16-r19/r19-horizon-d-closure.json),
+   `sha256:90e30f3674e4e788cda6a84a2fef16315280080d1ac9fe1f5eb6be144738abee`;
+   dossier `sha256:0e139a4ed28bcbf0a05f5b3dd58ad716fc451e871d52fa07711a7752fd3f0c65`;
+   decision `sha256:d9fa78a66b1c5303e0ea4ff535a74905acfcf79c9da09de639505cab0f829c15`;
+   18/18 negative controls
+   `sha256:339bb25f33e022d0de3301ed9c8aad81a20a2aa91a7008471a1a5a0c88a2f5a2`)
+   With the offline root private key retired after $G_0$ (`d1374382...`), the
+   25-node factory autonomously synthesizes, composes in-Wasm, and self-certifies
+   $G_1$ (`4da9b177...`, gen `1`) → $G_2$ (`406c3a4f...`, gen `2`) →
+   ($G_{\text{fault}}$ `1636baee...`, gen `3`, rolled back to $G_2$ by
+   warrant-pinned `simplex-sentinel` `90c98f04...`) → $G_3$ (`fc8cc6ef...`,
+   gen `4`, dropping `http-transport` under monotonic warrant attenuation),
+   verified across both `wasm-biotic-kernel` and
+   `wasm-biotic-independent-substrate` and evaluated inside
+   `closure-evaluator.wasm` (`0f7fd202...`) on booted $G_3$ to
+   `status: "closed"` (`external_qualification_claimed: false`).
+
+#### Non-negotiable guardrails across R6–R19
 
 Every downstream phase toward the North Star remains bound by four hard
 invariants:
@@ -1202,6 +1275,23 @@ cargo run --locked --release --manifest-path tools/component-graph-package/Cargo
   horizon-c-qualify \
   --out-dir artifacts/component-complete/horizon-c-r11-r15 \
   --openrouter-secret-file PATH_TO_OPENROUTER_API_KEY \
+  --openssl /opt/homebrew/opt/openssl@3/bin/openssl
+```
+
+Verify the retained Horizon D `R16`–`R19` multi-function dynamic-heap synthesis,
+CA/CT v2 egress & autonomous delegated self-certification cohort
+($G_0 \to G_1 \to G_2 \to (G_{\text{fault}} \to G_2) \to G_3$) and 18-case
+negative control suite offline, or re-execute the live OpenRouter qualification
+driver:
+
+```bash
+python3 -m unittest tools/test_r16_r19_horizon_d.py -v
+
+# Live regeneration (requires OPENROUTER_API_KEY set in the environment):
+WASM_BIOTIC_OPENSSL=/opt/homebrew/opt/openssl@3/bin/openssl \
+cargo run --locked --release --manifest-path tools/component-graph-package/Cargo.toml -- \
+  horizon-d-qualify \
+  --out artifacts/component-complete/horizon-d-r16-r19 \
   --openssl /opt/homebrew/opt/openssl@3/bin/openssl
 ```
 

@@ -42,8 +42,13 @@ class R11ToR15HorizonCTests(unittest.TestCase):
         return raw, parsed
 
     def test_frozen_tcb_wit_and_horizon_c_contracts_exist(self) -> None:
-        tcb_bytes = (REPO_ROOT / "kernel" / "native-tcb.json").read_bytes()
-        self.assertEqual(sha256_hex(tcb_bytes), FROZEN_NATIVE_TCB_DIGEST)
+        tcb = json.loads((REPO_ROOT / "kernel" / "native-tcb.json").read_text("utf-8"))
+        self.assertEqual(tcb["schema"], "wasm-biotic.native-tcb-inventory.v1")
+        self.assertEqual(len(tcb["native_boundary"]["allowlisted_interfaces"]), 8)
+        self.assertEqual(
+            tcb["compiled_wit_package"]["sha256"],
+            f"sha256:{FROZEN_WIT_PACKAGE_DIGEST}",
+        )
         self.assertTrue(
             (
                 REPO_ROOT

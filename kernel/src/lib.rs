@@ -21,9 +21,12 @@ mod runtime;
 pub mod bindings;
 
 pub use certification::{
+    DELEGATED_CERTIFIER_WARRANT_V1_SCHEMA, DelegatedCertifierWarrantV1,
     RELEASE_CERTIFICATION_SCHEMA, RELEASE_CERTIFICATION_STATEMENT_SCHEMA,
-    ReleaseCertificationSignature, ReleaseCertificationStatement, SignedReleaseCertification,
-    TrustedCertifier, canonical_json_bytes, compiled_native_tcb_inventory_digest,
+    RELEASE_CERTIFICATION_V2_SCHEMA, ReleaseCertificationEnvelope, ReleaseCertificationSignature,
+    ReleaseCertificationStatement, SignedReleaseCertification, SignedReleaseCertificationV2,
+    TrustedCertifier, WarrantAllowedGrantV1, WarrantMaxCeilingsV1, canonical_json_bytes,
+    compiled_native_tcb_inventory_digest,
 };
 pub use digest::{DigestParseError, Sha256Digest};
 pub use error::KernelError;

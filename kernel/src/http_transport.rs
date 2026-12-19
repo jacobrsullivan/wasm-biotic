@@ -24,6 +24,12 @@ use std::time::{Duration, Instant};
 use url::Url;
 
 pub(crate) const HTTP_CONSTRAINT_SCHEMA_V1: &str = "wasm-biotic.http-transport-constraints.v1";
+pub(crate) const HTTP_CONSTRAINT_SCHEMA_V2: &str = "wasm-biotic.http-transport-constraints.v2";
+
+const X509_SCT_LIST_OID_BYTES: [u8; 10] =
+    [0x2b, 0x06, 0x01, 0x04, 0x01, 0xd6, 0x79, 0x02, 0x04, 0x02];
+const MAX_SCT_CLOCK_SKEW_SECS: u64 = 300;
+const MAX_TLS_INTERMEDIATE_CHAIN_HOPS: usize = 8;
 
 const MAX_CREDENTIAL_BYTES: u64 = 16 * 1024;
 const MAX_OPERATOR_TLS_ROOTS: usize = 64;
@@ -154,7 +160,7 @@ impl HttpOperatorCapacity {
         Ok(())
     }
 
-    pub(crate) fn origin_allowed(&self, origin: &HttpOriginV1) -> bool {
+    pub(crate) fn origin_allowed(&self, origin: &HttpRuntimeOrigin) -> bool {
         self.allowed_origins
             .binary_search(&origin_key(&origin.scheme, &origin.host, origin.port))
             .is_ok()
@@ -257,10 +263,91 @@ pub(crate) enum HttpCredentialPlacementV1 {
     AppendToHeaderValue,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct HttpCtConstraintsV2 {
+    pub(crate) require_embedded_scts: bool,
+    pub(crate) min_distinct_logs: u32,
+    pub(crate) trusted_log_ids_sha256: Vec<Sha256Digest>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct HttpTlsConstraintsV2 {
+    pub(crate) minimum_version: HttpTlsVersionV1,
+    pub(crate) server_name: String,
+    pub(crate) leaf_spki_sha256: Vec<Sha256Digest>,
+    pub(crate) issuer_spki_sha256: Vec<Sha256Digest>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) certificate_transparency: Option<HttpCtConstraintsV2>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct HttpOriginV2 {
+    pub(crate) id: String,
+    pub(crate) scheme: String,
+    pub(crate) host: String,
+    pub(crate) port: u16,
+    pub(crate) path_prefixes: Vec<String>,
+    pub(crate) dns: HttpDnsConstraintsV1,
+    pub(crate) tls: HttpTlsConstraintsV2,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct HttpTransportConstraintsV2 {
+    pub(crate) schema: String,
+    pub(crate) origins: Vec<HttpOriginV2>,
+    pub(crate) methods: Vec<String>,
+    pub(crate) request_headers: HttpRequestHeaderConstraintsV1,
+    pub(crate) response_headers: HttpResponseHeaderConstraintsV1,
+    pub(crate) max_url_bytes: u64,
+    pub(crate) max_request_body_bytes: u64,
+    pub(crate) max_response_body_bytes: u64,
+    pub(crate) max_timeout_ms: u64,
+    pub(crate) max_concurrency: u32,
+    pub(crate) redirects: HttpRedirectPolicyV1,
+    pub(crate) credential_bindings: Vec<HttpCredentialBindingV1>,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct HttpRuntimeTls {
+    pub(crate) server_name: String,
+    pub(crate) leaf_spki_sha256: Vec<Sha256Digest>,
+    pub(crate) issuer_spki_sha256: Vec<Sha256Digest>,
+    pub(crate) certificate_transparency: Option<HttpCtConstraintsV2>,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct HttpRuntimeOrigin {
+    pub(crate) id: String,
+    pub(crate) scheme: String,
+    pub(crate) host: String,
+    pub(crate) port: u16,
+    pub(crate) path_prefixes: Vec<String>,
+    pub(crate) dns: HttpDnsConstraintsV1,
+    pub(crate) tls: HttpRuntimeTls,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct HttpRuntimeConstraints {
+    pub(crate) origins: Vec<HttpRuntimeOrigin>,
+    pub(crate) methods: Vec<String>,
+    pub(crate) request_headers: HttpRequestHeaderConstraintsV1,
+    pub(crate) response_headers: HttpResponseHeaderConstraintsV1,
+    pub(crate) max_url_bytes: u64,
+    pub(crate) max_request_body_bytes: u64,
+    pub(crate) max_response_body_bytes: u64,
+    pub(crate) max_timeout_ms: u64,
+    pub(crate) max_concurrency: u32,
+    pub(crate) credential_bindings: Vec<HttpCredentialBindingV1>,
+}
+
 #[derive(Clone)]
 pub(crate) struct ValidatedRequest {
     pub(crate) url: Url,
-    pub(crate) origin: HttpOriginV1,
+    pub(crate) origin: HttpRuntimeOrigin,
     pub(crate) method: String,
     pub(crate) headers: Vec<(String, Vec<u8>)>,
     pub(crate) credential: Option<ValidatedCredential>,
@@ -325,26 +412,280 @@ impl TransportFailure {
     }
 }
 
-pub(crate) fn parse_constraints(bytes: &[u8]) -> Result<HttpTransportConstraintsV1, KernelError> {
+pub(crate) fn parse_constraints(bytes: &[u8]) -> Result<HttpRuntimeConstraints, KernelError> {
     let value: serde_json::Value = serde_json::from_slice(bytes)
         .map_err(|error| invalid_config(format!("HTTP constraint is not valid JSON: {error}")))?;
     let canonical = canonical_json_bytes(&value)?;
     if canonical != bytes {
         return Err(invalid_config("HTTP constraint is not canonical JSON"));
     }
-    let constraints: HttpTransportConstraintsV1 =
-        serde_json::from_value(value).map_err(|error| {
-            invalid_config(format!(
-                "HTTP constraint does not match its closed schema: {error}"
-            ))
-        })?;
-    if canonical_json_bytes(&constraints)? != bytes {
+    let schema = value
+        .get("schema")
+        .and_then(|entry| entry.as_str())
+        .unwrap_or("");
+    match schema {
+        HTTP_CONSTRAINT_SCHEMA_V1 => {
+            let constraints: HttpTransportConstraintsV1 =
+                serde_json::from_value(value).map_err(|error| {
+                    invalid_config(format!(
+                        "HTTP v1 constraint does not match its closed schema: {error}"
+                    ))
+                })?;
+            if canonical_json_bytes(&constraints)? != bytes {
+                return Err(invalid_config(
+                    "HTTP v1 constraint is not its canonical closed-schema representation",
+                ));
+            }
+            validate_constraints(&constraints)?;
+            Ok(runtime_from_v1(constraints))
+        }
+        HTTP_CONSTRAINT_SCHEMA_V2 => {
+            let constraints: HttpTransportConstraintsV2 =
+                serde_json::from_value(value).map_err(|error| {
+                    invalid_config(format!(
+                        "HTTP v2 constraint does not match its closed schema: {error}"
+                    ))
+                })?;
+            if canonical_json_bytes(&constraints)? != bytes {
+                return Err(invalid_config(
+                    "HTTP v2 constraint is not its canonical closed-schema representation",
+                ));
+            }
+            validate_constraints_v2(&constraints)?;
+            Ok(runtime_from_v2(constraints))
+        }
+        _ => Err(invalid_config("HTTP constraint schema is unsupported")),
+    }
+}
+
+fn runtime_from_v1(constraints: HttpTransportConstraintsV1) -> HttpRuntimeConstraints {
+    HttpRuntimeConstraints {
+        origins: constraints
+            .origins
+            .into_iter()
+            .map(|origin| HttpRuntimeOrigin {
+                id: origin.id,
+                scheme: origin.scheme,
+                host: origin.host,
+                port: origin.port,
+                path_prefixes: origin.path_prefixes,
+                dns: origin.dns,
+                tls: HttpRuntimeTls {
+                    server_name: origin.tls.server_name,
+                    leaf_spki_sha256: origin.tls.peer_spki_sha256,
+                    issuer_spki_sha256: Vec::new(),
+                    certificate_transparency: None,
+                },
+            })
+            .collect(),
+        methods: constraints.methods,
+        request_headers: constraints.request_headers,
+        response_headers: constraints.response_headers,
+        max_url_bytes: constraints.max_url_bytes,
+        max_request_body_bytes: constraints.max_request_body_bytes,
+        max_response_body_bytes: constraints.max_response_body_bytes,
+        max_timeout_ms: constraints.max_timeout_ms,
+        max_concurrency: constraints.max_concurrency,
+        credential_bindings: constraints.credential_bindings,
+    }
+}
+
+fn runtime_from_v2(constraints: HttpTransportConstraintsV2) -> HttpRuntimeConstraints {
+    HttpRuntimeConstraints {
+        origins: constraints
+            .origins
+            .into_iter()
+            .map(|origin| HttpRuntimeOrigin {
+                id: origin.id,
+                scheme: origin.scheme,
+                host: origin.host,
+                port: origin.port,
+                path_prefixes: origin.path_prefixes,
+                dns: origin.dns,
+                tls: HttpRuntimeTls {
+                    server_name: origin.tls.server_name,
+                    leaf_spki_sha256: origin.tls.leaf_spki_sha256,
+                    issuer_spki_sha256: origin.tls.issuer_spki_sha256,
+                    certificate_transparency: origin.tls.certificate_transparency,
+                },
+            })
+            .collect(),
+        methods: constraints.methods,
+        request_headers: constraints.request_headers,
+        response_headers: constraints.response_headers,
+        max_url_bytes: constraints.max_url_bytes,
+        max_request_body_bytes: constraints.max_request_body_bytes,
+        max_response_body_bytes: constraints.max_response_body_bytes,
+        max_timeout_ms: constraints.max_timeout_ms,
+        max_concurrency: constraints.max_concurrency,
+        credential_bindings: constraints.credential_bindings,
+    }
+}
+
+pub(crate) fn validate_constraints_v2(
+    constraints: &HttpTransportConstraintsV2,
+) -> Result<(), KernelError> {
+    if constraints.schema != HTTP_CONSTRAINT_SCHEMA_V2
+        || constraints.origins.is_empty()
+        || constraints.methods.is_empty()
+        || constraints.max_url_bytes == 0
+        || constraints.max_request_body_bytes == 0
+        || constraints.max_response_body_bytes == 0
+        || constraints.max_timeout_ms == 0
+        || constraints.max_concurrency == 0
+        || constraints.request_headers.max_count == 0
+        || constraints.request_headers.max_total_bytes == 0
+        || constraints.response_headers.max_count == 0
+        || constraints.response_headers.max_total_bytes == 0
+    {
         return Err(invalid_config(
-            "HTTP constraint is not its canonical closed-schema representation",
+            "HTTP v2 constraint schema, collections, or numeric bounds are invalid",
         ));
     }
-    validate_constraints(&constraints)?;
-    Ok(constraints)
+    if constraints
+        .origins
+        .windows(2)
+        .any(|pair| pair[0].id >= pair[1].id)
+    {
+        return Err(invalid_config("HTTP origins are not strictly sorted by id"));
+    }
+    require_sorted_unique(&constraints.methods, "HTTP methods")?;
+    require_sorted_unique(
+        &constraints.request_headers.allowed_names,
+        "HTTP request header names",
+    )?;
+    require_sorted_unique(
+        &constraints.response_headers.exposed_names,
+        "HTTP response header names",
+    )?;
+    for method in &constraints.methods {
+        validate_method(method)?;
+    }
+    for header in constraints
+        .request_headers
+        .allowed_names
+        .iter()
+        .chain(constraints.response_headers.exposed_names.iter())
+    {
+        validate_header_name(header)?;
+    }
+    if constraints
+        .request_headers
+        .allowed_names
+        .iter()
+        .any(|name| {
+            FORBIDDEN_REQUEST_HEADERS
+                .binary_search(&name.as_str())
+                .is_ok()
+        })
+    {
+        return Err(invalid_config(
+            "HTTP request-header grant contains a substrate-owned or hop-by-hop header",
+        ));
+    }
+    let mut origin_ids = BTreeSet::new();
+    for origin in &constraints.origins {
+        validate_material_name(&origin.id, "HTTP origin id")?;
+        if !origin_ids.insert(origin.id.as_str())
+            || origin.scheme != "https"
+            || origin.port == 0
+            || origin.host != origin.host.to_ascii_lowercase()
+            || origin.host.ends_with('.')
+            || origin.tls.server_name != origin.host
+            || (origin.tls.leaf_spki_sha256.is_empty() && origin.tls.issuer_spki_sha256.is_empty())
+        {
+            return Err(invalid_config(
+                "HTTP v2 origin must be an exact HTTPS/TLS1.3 origin with leaf or issuer SPKI pins",
+            ));
+        }
+        validate_origin_host(&origin.host, origin.port)?;
+        require_sorted_unique(&origin.path_prefixes, "HTTP path prefixes")?;
+        if origin.path_prefixes.is_empty()
+            || origin
+                .path_prefixes
+                .iter()
+                .any(|prefix| !canonical_path_prefix(prefix))
+        {
+            return Err(invalid_config(
+                "HTTP origin path prefixes must be nonempty absolute paths",
+            ));
+        }
+        require_sorted_unique(&origin.dns.cidrs, "HTTP DNS CIDRs")?;
+        match origin.dns.policy {
+            HttpDnsPolicyV1::PublicOnly if !origin.dns.cidrs.is_empty() => {
+                return Err(invalid_config(
+                    "public-only HTTP DNS policy cannot contain CIDRs",
+                ));
+            }
+            HttpDnsPolicyV1::ExactCidrs if origin.dns.cidrs.is_empty() => {
+                return Err(invalid_config(
+                    "exact-cidrs HTTP DNS policy requires at least one CIDR",
+                ));
+            }
+            _ => {}
+        }
+        for cidr in &origin.dns.cidrs {
+            if parse_canonical_cidr(cidr)?.prefix_len() == 0 {
+                return Err(invalid_config("HTTP exact CIDR cannot be a zero prefix"));
+            }
+        }
+        if !strictly_sorted_digests(&origin.tls.leaf_spki_sha256)
+            || !strictly_sorted_digests(&origin.tls.issuer_spki_sha256)
+        {
+            return Err(invalid_config(
+                "HTTP v2 TLS SPKI pin lists must be strictly sorted and unique",
+            ));
+        }
+        if let Some(ct) = &origin.tls.certificate_transparency {
+            if ct.min_distinct_logs == 0
+                || ct.min_distinct_logs > 16
+                || !strictly_sorted_digests(&ct.trusted_log_ids_sha256)
+                || (ct.require_embedded_scts
+                    && !ct.trusted_log_ids_sha256.is_empty()
+                    && ct.trusted_log_ids_sha256.len() < ct.min_distinct_logs as usize)
+            {
+                return Err(invalid_config(
+                    "HTTP v2 Certificate Transparency policy bounds or log IDs are invalid",
+                ));
+            }
+        }
+    }
+    if constraints
+        .credential_bindings
+        .windows(2)
+        .any(|pair| credential_sort_key(&pair[0]) >= credential_sort_key(&pair[1]))
+    {
+        return Err(invalid_config(
+            "HTTP credential bindings are not in strict canonical order",
+        ));
+    }
+    let mut handles = BTreeSet::new();
+    for binding in &constraints.credential_bindings {
+        validate_material_name(&binding.handle, "credential handle")?;
+        validate_header_name(&binding.header_name)?;
+        if !handles.insert(binding.handle.as_str())
+            || !origin_ids.contains(binding.origin_id.as_str())
+            || constraints
+                .request_headers
+                .allowed_names
+                .binary_search(&binding.header_name)
+                .is_err()
+            || binding.value_prefix.is_empty()
+            || !binding
+                .value_prefix
+                .bytes()
+                .all(|byte| (0x20..=0x7e).contains(&byte))
+        {
+            return Err(invalid_config(
+                "HTTP credential binding is duplicate, unresolved, disallowed, or unsafe",
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn strictly_sorted_digests(values: &[Sha256Digest]) -> bool {
+    values.windows(2).all(|pair| pair[0] < pair[1])
 }
 
 pub(crate) fn validate_constraints(
@@ -498,7 +839,7 @@ pub(crate) fn validate_constraints(
 }
 
 pub(crate) fn validate_operator_intersection(
-    _constraints: &HttpTransportConstraintsV1,
+    _constraints: &HttpRuntimeConstraints,
     operator: &HttpOperatorCapacity,
 ) -> Result<(), TransportFailure> {
     if !operator.enabled {
@@ -516,7 +857,7 @@ pub(crate) fn validate_operator_intersection(
 pub(crate) fn validate_persistable_request(
     request: &http_transport::Request,
     body_size: u64,
-    constraints: &HttpTransportConstraintsV1,
+    constraints: &HttpRuntimeConstraints,
     operator: &HttpOperatorCapacity,
 ) -> Result<(), TransportFailure> {
     validate_operator_intersection(constraints, operator)?;
@@ -580,7 +921,7 @@ pub(crate) fn validate_persistable_request(
 pub(crate) fn validate_request(
     request: &http_transport::Request,
     body_size: u64,
-    constraints: &HttpTransportConstraintsV1,
+    constraints: &HttpRuntimeConstraints,
     operator: &HttpOperatorCapacity,
     material_root: Option<&Path>,
 ) -> Result<ValidatedRequest, TransportFailure> {
@@ -804,7 +1145,7 @@ pub(crate) fn validate_request(
 pub(crate) fn execute_validated(
     _request: &http_transport::Request,
     body: Option<Vec<u8>>,
-    constraints: &HttpTransportConstraintsV1,
+    constraints: &HttpRuntimeConstraints,
     operator: &HttpOperatorCapacity,
     material_root: Option<&Path>,
     validated: ValidatedRequest,
@@ -857,18 +1198,51 @@ fn build_tls_config(
         }
     }
     let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let allowed_issuer_spki: BTreeSet<Sha256Digest> = request
+        .origin
+        .tls
+        .issuer_spki_sha256
+        .iter()
+        .copied()
+        .collect();
+    let pinned_root_delegate = if allowed_issuer_spki.is_empty() {
+        None
+    } else {
+        let mut pinned_roots = RootCertStore::empty();
+        pinned_roots.extend(roots.roots.iter().filter_map(|anchor| {
+            let digest = trust_anchor_spki_sha256(anchor.subject_public_key_info.as_ref())?;
+            allowed_issuer_spki
+                .contains(&digest)
+                .then(|| anchor.clone())
+        }));
+        if pinned_roots.is_empty() {
+            None
+        } else {
+            Some(
+                WebPkiServerVerifier::builder_with_provider(
+                    Arc::new(pinned_roots),
+                    provider.clone(),
+                )
+                .build()
+                .map_err(|_| invalid("pinned-root TLS verifier could not be constructed"))?,
+            )
+        }
+    };
     let delegate = WebPkiServerVerifier::builder_with_provider(Arc::new(roots), provider.clone())
         .build()
         .map_err(|_| invalid("TLS verifier could not be constructed"))?;
     let verifier = Arc::new(PinnedServerVerifier {
         delegate,
-        allowed_spki: request
+        pinned_root_delegate,
+        allowed_leaf_spki: request
             .origin
             .tls
-            .peer_spki_sha256
+            .leaf_spki_sha256
             .iter()
             .copied()
             .collect(),
+        allowed_issuer_spki,
+        ct_policy: request.origin.tls.certificate_transparency.clone(),
     });
     let tls = rustls::ClientConfig::builder_with_provider(provider)
         .with_protocol_versions(&[&rustls::version::TLS13])
@@ -922,19 +1296,20 @@ fn encode_http1_request(
 fn collect_response<R: Read>(
     stream: &mut R,
     request: &ValidatedRequest,
-    constraints: &HttpTransportConstraintsV1,
+    constraints: &HttpRuntimeConstraints,
     operator: &HttpOperatorCapacity,
     certificate: &[u8],
 ) -> Result<TransportSuccess, TransportFailure> {
     let peer_certificate_sha256 = Sha256Digest::from_bytes(certificate);
     let peer_spki_sha256 = certificate_spki_sha256(certificate)
         .map_err(|_| after_dispatch("HTTPS peer certificate SPKI is invalid"))?;
-    if request
-        .origin
-        .tls
-        .peer_spki_sha256
-        .binary_search(&peer_spki_sha256)
-        .is_err()
+    if !request.origin.tls.leaf_spki_sha256.is_empty()
+        && request
+            .origin
+            .tls
+            .leaf_spki_sha256
+            .binary_search(&peer_spki_sha256)
+            .is_err()
     {
         return Err(TransportFailure::after_dispatch(
             "tls-peer-rejected",
@@ -1334,7 +1709,10 @@ fn remaining(deadline: Instant) -> Result<Duration, TransportFailure> {
 #[derive(Debug)]
 struct PinnedServerVerifier {
     delegate: Arc<WebPkiServerVerifier>,
-    allowed_spki: BTreeSet<Sha256Digest>,
+    pinned_root_delegate: Option<Arc<WebPkiServerVerifier>>,
+    allowed_leaf_spki: BTreeSet<Sha256Digest>,
+    allowed_issuer_spki: BTreeSet<Sha256Digest>,
+    ct_policy: Option<HttpCtConstraintsV2>,
 }
 
 impl ServerCertVerifier for PinnedServerVerifier {
@@ -1353,10 +1731,76 @@ impl ServerCertVerifier for PinnedServerVerifier {
             ocsp_response,
             now,
         )?;
-        let digest = certificate_spki_sha256(end_entity.as_ref()).map_err(|_| {
-            rustls::Error::InvalidCertificate(rustls::CertificateError::BadEncoding)
-        })?;
-        if !self.allowed_spki.contains(&digest) {
+        if !self.allowed_leaf_spki.is_empty() {
+            let digest = certificate_spki_sha256(end_entity.as_ref()).map_err(|_| {
+                rustls::Error::InvalidCertificate(rustls::CertificateError::BadEncoding)
+            })?;
+            if !self.allowed_leaf_spki.contains(&digest) {
+                return Err(rustls::Error::InvalidCertificate(
+                    rustls::CertificateError::ApplicationVerificationFailure,
+                ));
+            }
+        }
+        if !self.allowed_issuer_spki.is_empty() {
+            let pinned_root_ok = self.pinned_root_delegate.as_ref().is_some_and(|root_v| {
+                root_v
+                    .verify_server_cert(end_entity, intermediates, server_name, ocsp_response, now)
+                    .is_ok()
+            });
+            if !pinned_root_ok {
+                let linear_chain =
+                    linearize_issuer_chain(end_entity, intermediates).map_err(|_| {
+                        rustls::Error::InvalidCertificate(rustls::CertificateError::BadEncoding)
+                    })?;
+                let mut minimal_prefix_len = None;
+                for prefix_len in 1..=linear_chain.len() {
+                    if self
+                        .delegate
+                        .verify_server_cert(
+                            end_entity,
+                            &linear_chain[..prefix_len],
+                            server_name,
+                            ocsp_response,
+                            now,
+                        )
+                        .is_ok()
+                    {
+                        minimal_prefix_len = Some(prefix_len);
+                        break;
+                    }
+                }
+                let Some(verified_len) = minimal_prefix_len else {
+                    return Err(rustls::Error::InvalidCertificate(
+                        rustls::CertificateError::ApplicationVerificationFailure,
+                    ));
+                };
+                let mut matched_intermediate = false;
+                for cert in &linear_chain[..verified_len] {
+                    let spki = certificate_spki_sha256(cert.as_ref()).map_err(|_| {
+                        rustls::Error::InvalidCertificate(rustls::CertificateError::BadEncoding)
+                    })?;
+                    if self.allowed_issuer_spki.contains(&spki) {
+                        matched_intermediate = true;
+                        break;
+                    }
+                }
+                if !matched_intermediate {
+                    return Err(rustls::Error::InvalidCertificate(
+                        rustls::CertificateError::ApplicationVerificationFailure,
+                    ));
+                }
+            }
+        }
+        if let Some(ct) = &self.ct_policy
+            && ct.require_embedded_scts
+            && verify_embedded_rfc6962_scts(
+                end_entity.as_ref(),
+                now.as_secs(),
+                ct.min_distinct_logs,
+                &ct.trusted_log_ids_sha256,
+            )
+            .is_err()
+        {
             return Err(rustls::Error::InvalidCertificate(
                 rustls::CertificateError::ApplicationVerificationFailure,
             ));
@@ -1390,7 +1834,7 @@ impl ServerCertVerifier for PinnedServerVerifier {
 }
 
 fn resolve_destination(
-    origin: &HttpOriginV1,
+    origin: &HttpRuntimeOrigin,
     operator: &HttpOperatorCapacity,
     timeout: Duration,
 ) -> Result<SocketAddr, TransportFailure> {
@@ -1637,6 +2081,213 @@ pub(crate) fn certificate_spki_sha256(certificate: &[u8]) -> Result<Sha256Digest
     }
     let (end, _) = der_tlv(tbs_value, offset, 0x30)?;
     Ok(Sha256Digest::from_bytes(&tbs_value[offset..end]))
+}
+
+fn trust_anchor_spki_sha256(spki_inner: &[u8]) -> Option<Sha256Digest> {
+    let len = spki_inner.len();
+    let mut wrapped = Vec::with_capacity(len + 4);
+    wrapped.push(0x30);
+    if len < 128 {
+        wrapped.push(len as u8);
+    } else if len <= 0xff {
+        wrapped.push(0x81);
+        wrapped.push(len as u8);
+    } else if len <= 0xffff {
+        wrapped.push(0x82);
+        wrapped.push((len >> 8) as u8);
+        wrapped.push(len as u8);
+    } else {
+        return None;
+    }
+    wrapped.extend_from_slice(spki_inner);
+    Some(Sha256Digest::from_bytes(&wrapped))
+}
+
+fn certificate_issuer_and_subject_der(certificate: &[u8]) -> Result<(&[u8], &[u8]), ()> {
+    let (_, certificate_value) = der_tlv(certificate, 0, 0x30)?;
+    let (tbs_end, tbs_value) = der_tlv(certificate_value, 0, 0x30)?;
+    if tbs_end > certificate_value.len() {
+        return Err(());
+    }
+    let mut offset = 0;
+    if tbs_value.first() == Some(&0xa0) {
+        offset = der_any(tbs_value, offset)?.0;
+    }
+    // serialNumber (0), signature (1)
+    offset = der_any(tbs_value, offset)?.0;
+    offset = der_any(tbs_value, offset)?.0;
+    // issuer (2)
+    let (issuer_end, _) = der_tlv(tbs_value, offset, 0x30)?;
+    let issuer = &tbs_value[offset..issuer_end];
+    offset = issuer_end;
+    // validity (3)
+    offset = der_any(tbs_value, offset)?.0;
+    // subject (4)
+    let (subject_end, _) = der_tlv(tbs_value, offset, 0x30)?;
+    let subject = &tbs_value[offset..subject_end];
+    Ok((issuer, subject))
+}
+
+fn linearize_issuer_chain<'a>(
+    end_entity: &CertificateDer<'a>,
+    intermediates: &[CertificateDer<'a>],
+) -> Result<Vec<CertificateDer<'a>>, ()> {
+    let (mut current_issuer, mut current_subject) =
+        certificate_issuer_and_subject_der(end_entity.as_ref())?;
+    if current_issuer == current_subject {
+        return Ok(Vec::new());
+    }
+    let mut used = vec![false; intermediates.len()];
+    let mut chain = Vec::new();
+    for _ in 0..MAX_TLS_INTERMEDIATE_CHAIN_HOPS.min(intermediates.len()) {
+        let mut next_match = None;
+        for (index, candidate) in intermediates.iter().enumerate() {
+            if used[index] {
+                continue;
+            }
+            if let Ok((cand_issuer, cand_subject)) =
+                certificate_issuer_and_subject_der(candidate.as_ref())
+                && cand_subject == current_issuer
+            {
+                next_match = Some((index, cand_issuer, cand_subject));
+                break;
+            }
+        }
+        let Some((matched_idx, next_issuer, next_subject)) = next_match else {
+            break;
+        };
+        used[matched_idx] = true;
+        chain.push(intermediates[matched_idx].clone());
+        if next_issuer == next_subject {
+            break;
+        }
+        current_issuer = next_issuer;
+        let _ = current_subject;
+        current_subject = next_subject;
+    }
+    Ok(chain)
+}
+
+pub(crate) fn verify_embedded_rfc6962_scts(
+    certificate: &[u8],
+    now_unix_secs: u64,
+    min_distinct_logs: u32,
+    trusted_log_ids: &[Sha256Digest],
+) -> Result<Vec<Sha256Digest>, ()> {
+    let (cert_end, certificate_value) = der_tlv(certificate, 0, 0x30)?;
+    if cert_end != certificate.len() {
+        return Err(());
+    }
+    let (tbs_end, tbs_value) = der_tlv(certificate_value, 0, 0x30)?;
+    if tbs_end > certificate_value.len() {
+        return Err(());
+    }
+    let mut offset = 0;
+    if tbs_value.first() == Some(&0xa0) {
+        offset = der_any(tbs_value, offset)?.0;
+    }
+    // serialNumber, signature, issuer, validity, subject, subjectPublicKeyInfo
+    for _ in 0..6 {
+        offset = der_any(tbs_value, offset)?.0;
+    }
+    let mut extensions_outer = None;
+    while offset < tbs_value.len() {
+        let tag = *tbs_value.get(offset).ok_or(())?;
+        let (next_end, val) = der_tlv(tbs_value, offset, tag)?;
+        if tag == 0xa3 {
+            if extensions_outer.is_some() {
+                return Err(());
+            }
+            extensions_outer = Some(val);
+        }
+        offset = next_end;
+    }
+    let ext_wrapper = extensions_outer.ok_or(())?;
+    let (exts_end, exts_seq) = der_tlv(ext_wrapper, 0, 0x30)?;
+    if exts_end != ext_wrapper.len() {
+        return Err(());
+    }
+
+    let mut sct_extn_value: Option<&[u8]> = None;
+    let mut ext_cursor = 0;
+    while ext_cursor < exts_seq.len() {
+        let (next_ext, ext_item) = der_tlv(exts_seq, ext_cursor, 0x30)?;
+        ext_cursor = next_ext;
+        let (oid_end, oid_bytes) = der_tlv(ext_item, 0, 0x06)?;
+        let mut field_cursor = oid_end;
+        if ext_item.get(field_cursor) == Some(&0x01) {
+            field_cursor = der_tlv(ext_item, field_cursor, 0x01)?.0;
+        }
+        let (val_end, extn_val) = der_tlv(ext_item, field_cursor, 0x04)?;
+        if val_end != ext_item.len() {
+            return Err(());
+        }
+        if oid_bytes == X509_SCT_LIST_OID_BYTES {
+            if sct_extn_value.is_some() {
+                return Err(());
+            }
+            sct_extn_value = Some(extn_val);
+        }
+    }
+    let extn_octets = sct_extn_value.ok_or(())?;
+    // RFC 6962 Section 3.3 wraps the TLS SignedCertificateTimestampList in an inner ASN.1 OCTET STRING.
+    let (inner_end, tls_list) = der_tlv(extn_octets, 0, 0x04)?;
+    if inner_end != extn_octets.len() || tls_list.len() < 2 {
+        return Err(());
+    }
+    let total_list_len = usize::from(u16::from_be_bytes([tls_list[0], tls_list[1]]));
+    if total_list_len == 0 || 2 + total_list_len != tls_list.len() {
+        return Err(());
+    }
+
+    let max_allowed_timestamp_ms = now_unix_secs
+        .saturating_add(MAX_SCT_CLOCK_SKEW_SECS)
+        .saturating_mul(1_000);
+    let mut distinct_logs = BTreeSet::new();
+    let mut pos = 2;
+    while pos < tls_list.len() {
+        if pos + 2 > tls_list.len() {
+            return Err(());
+        }
+        let sct_len = usize::from(u16::from_be_bytes([tls_list[pos], tls_list[pos + 1]]));
+        pos += 2;
+        if sct_len < 47 || pos + sct_len > tls_list.len() {
+            return Err(());
+        }
+        let sct = &tls_list[pos..pos + sct_len];
+        pos += sct_len;
+        let version = sct[0];
+        if version != 0 {
+            continue;
+        }
+        let mut raw_log_id = [0_u8; 32];
+        raw_log_id.copy_from_slice(&sct[1..33]);
+        let log_digest = Sha256Digest::from_raw_bytes(raw_log_id);
+        let mut ts_bytes = [0_u8; 8];
+        ts_bytes.copy_from_slice(&sct[33..41]);
+        let timestamp_ms = u64::from_be_bytes(ts_bytes);
+        if timestamp_ms == 0 || timestamp_ms > max_allowed_timestamp_ms {
+            return Err(());
+        }
+        let ext_len = usize::from(u16::from_be_bytes([sct[41], sct[42]]));
+        let sig_off = 43_usize.checked_add(ext_len).ok_or(())?;
+        if sig_off + 4 > sct.len() {
+            return Err(());
+        }
+        let hash_alg = sct[sig_off];
+        let sig_alg = sct[sig_off + 1];
+        let sig_len = usize::from(u16::from_be_bytes([sct[sig_off + 2], sct[sig_off + 3]]));
+        if hash_alg == 0 || sig_alg == 0 || sig_len == 0 || sig_off + 4 + sig_len != sct.len() {
+            return Err(());
+        }
+        if trusted_log_ids.is_empty() || trusted_log_ids.binary_search(&log_digest).is_ok() {
+            distinct_logs.insert(log_digest);
+        }
+    }
+    if distinct_logs.len() < min_distinct_logs as usize {
+        return Err(());
+    }
+    Ok(distinct_logs.into_iter().collect())
 }
 
 fn der_any(bytes: &[u8], offset: usize) -> Result<(usize, &[u8]), ()> {

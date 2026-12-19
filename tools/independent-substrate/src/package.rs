@@ -15,8 +15,13 @@ use wasmtime::{Config, Engine};
 const PACKAGE_SCHEMA: &str = "wasm-biotic.component-graph-package.v1";
 const MANIFEST_SCHEMA: &str = "wasm-biotic.factory-graph.v1";
 const CERTIFICATE_SCHEMA: &str = "wasm-biotic.release-certification.v1";
+const CERTIFICATE_V2_SCHEMA: &str = "wasm-biotic.release-certification.v2";
+const WARRANT_V1_SCHEMA: &str = "wasm-biotic.delegated-certifier-warrant.v1";
 const STATEMENT_SCHEMA: &str = "wasm-biotic.release-certification-statement.v1";
 const SIGNING_PAYLOAD_SCHEMA: &str = "wasm-biotic.release-certification-signing-payload.v1";
+const SIGNING_PAYLOAD_V2_SCHEMA: &str = "wasm-biotic.release-certification-signing-payload.v2";
+const WARRANT_SIGNING_PAYLOAD_SCHEMA: &str =
+    "wasm-biotic.delegated-certifier-warrant-signing-payload.v1";
 const WIT_PACKAGE: &str = "wasm-biotic:factory@0.1.0";
 const TASK_EXPORT: &str = "wasm-biotic:factory/component-task@0.1.0";
 const PROFILE_V1: &str = "wasm-biotic.factory-substrate-profile.v1";
@@ -47,6 +52,7 @@ pub struct LoadedRelease {
     pub descriptor: Descriptor,
     pub profile: Profile,
     pub certificate: Certificate,
+    pub delegated_certificate_v2: Option<CertificateV2>,
     pub certificate_bytes: Vec<u8>,
     pub validation_report_bytes: Vec<u8>,
     pub certified_kernel_tcb_inventory_bytes: Vec<u8>,
@@ -66,6 +72,14 @@ pub struct ExecutableArtifact {
 
 impl LoadedRelease {
     pub fn load(directory: impl AsRef<Path>, certifier_public_key_hex: &str) -> Result<Self> {
+        Self::load_with_admitted_lineage(directory, certifier_public_key_hex, None)
+    }
+
+    pub fn load_with_admitted_lineage(
+        directory: impl AsRef<Path>,
+        certifier_public_key_hex: &str,
+        admitted_lineage: Option<&BTreeSet<Digest>>,
+    ) -> Result<Self> {
         let directory = directory.as_ref().to_path_buf();
         let index: PackageIndex = serde_json::from_slice(&read(&directory, "package.json")?)?;
         require(
@@ -113,9 +127,40 @@ impl LoadedRelease {
             "certification/release-certification.json",
             index.certification_digest,
         )?;
-        let certificate: Certificate =
-            parse_canonical(&certificate_bytes, "release certification")?;
-        verify_signature(&certificate, certifier_public_key_hex)?;
+        let cert_peek: serde_json::Value = serde_json::from_slice(&certificate_bytes)?;
+        let cert_schema = cert_peek
+            .get("schema")
+            .and_then(|v| v.as_str())
+            .unwrap_or("");
+        let (certificate, delegated_certificate_v2) = match cert_schema {
+            CERTIFICATE_SCHEMA => {
+                let cert_v1: Certificate =
+                    parse_canonical(&certificate_bytes, "release certification")?;
+                verify_signature(&cert_v1, certifier_public_key_hex)?;
+                (cert_v1, None)
+            }
+            CERTIFICATE_V2_SCHEMA => {
+                let cert_v2: CertificateV2 =
+                    parse_canonical(&certificate_bytes, "release certification v2")?;
+                verify_delegated_certificate_v2(
+                    &cert_v2,
+                    certifier_public_key_hex,
+                    &manifest,
+                    &profile,
+                    &metadata,
+                    &index,
+                    admitted_lineage,
+                )?;
+                let synth_cert = Certificate {
+                    schema: cert_v2.schema.clone(),
+                    certifier_key_id: cert_v2.warrant.root_certifier_key_id,
+                    statement: cert_v2.statement.clone(),
+                    signature: cert_v2.delegated_signature.clone(),
+                };
+                (synth_cert, Some(cert_v2))
+            }
+            _ => return Err("unsupported certificate schema".into()),
+        };
 
         let certified_kernel_tcb_inventory_bytes = checked_read(
             &directory,
@@ -400,6 +445,7 @@ impl LoadedRelease {
             descriptor,
             profile,
             certificate,
+            delegated_certificate_v2,
             certificate_bytes,
             validation_report_bytes,
             certified_kernel_tcb_inventory_bytes,
@@ -764,9 +810,7 @@ fn validate_http_transport_constraints(
         let bytes = bytes_by_digest
             .get(&binding.constraints)
             .ok_or("v3 HTTP transport constraint bytes are absent")?;
-        let constraints: HttpTransportConstraints =
-            parse_canonical(bytes, "HTTP transport constraints")?;
-        validate_http_constraint_object(&constraints, &profile.ceilings)?;
+        let constraints = parse_and_validate_http_constraint_bytes(bytes, &profile.ceilings)?;
         parsed.insert(binding.constraints, constraints);
     }
     require(
@@ -776,14 +820,103 @@ fn validate_http_transport_constraints(
     Ok(parsed)
 }
 
+fn parse_and_validate_http_constraint_bytes(
+    bytes: &[u8],
+    ceilings: &Constraints,
+) -> Result<HttpTransportConstraints> {
+    let peek: serde_json::Value = serde_json::from_slice(bytes)?;
+    let schema = peek
+        .get("schema")
+        .and_then(|value| value.as_str())
+        .unwrap_or("");
+    let normalized = match schema {
+        "wasm-biotic.http-transport-constraints.v1" => {
+            let strict: HttpTransportConstraintsV1Strict =
+                parse_canonical(bytes, "HTTP v1 transport constraints")?;
+            HttpTransportConstraints {
+                schema: strict.schema,
+                origins: strict
+                    .origins
+                    .into_iter()
+                    .map(|origin| HttpOriginConstraint {
+                        id: origin.id,
+                        scheme: origin.scheme,
+                        host: origin.host,
+                        port: origin.port,
+                        path_prefixes: origin.path_prefixes,
+                        dns: origin.dns,
+                        tls: HttpTlsConstraint {
+                            minimum_version: origin.tls.minimum_version,
+                            server_name: origin.tls.server_name,
+                            peer_spki_sha256: origin.tls.peer_spki_sha256,
+                            issuer_spki_sha256: Vec::new(),
+                            certificate_transparency: None,
+                        },
+                    })
+                    .collect(),
+                methods: strict.methods,
+                request_headers: strict.request_headers,
+                response_headers: strict.response_headers,
+                max_url_bytes: strict.max_url_bytes,
+                max_request_body_bytes: strict.max_request_body_bytes,
+                max_response_body_bytes: strict.max_response_body_bytes,
+                max_timeout_ms: strict.max_timeout_ms,
+                max_concurrency: strict.max_concurrency,
+                redirects: strict.redirects,
+                credential_bindings: strict.credential_bindings,
+            }
+        }
+        "wasm-biotic.http-transport-constraints.v2" => {
+            let v2: HttpTransportConstraintsV2 =
+                parse_canonical(bytes, "HTTP v2 transport constraints")?;
+            HttpTransportConstraints {
+                schema: v2.schema,
+                origins: v2
+                    .origins
+                    .into_iter()
+                    .map(|origin| HttpOriginConstraint {
+                        id: origin.id,
+                        scheme: origin.scheme,
+                        host: origin.host,
+                        port: origin.port,
+                        path_prefixes: origin.path_prefixes,
+                        dns: origin.dns,
+                        tls: HttpTlsConstraint {
+                            minimum_version: origin.tls.minimum_version,
+                            server_name: origin.tls.server_name,
+                            peer_spki_sha256: origin.tls.leaf_spki_sha256,
+                            issuer_spki_sha256: origin.tls.issuer_spki_sha256,
+                            certificate_transparency: origin.tls.certificate_transparency,
+                        },
+                    })
+                    .collect(),
+                methods: v2.methods,
+                request_headers: v2.request_headers,
+                response_headers: v2.response_headers,
+                max_url_bytes: v2.max_url_bytes,
+                max_request_body_bytes: v2.max_request_body_bytes,
+                max_response_body_bytes: v2.max_response_body_bytes,
+                max_timeout_ms: v2.max_timeout_ms,
+                max_concurrency: v2.max_concurrency,
+                redirects: v2.redirects,
+                credential_bindings: v2.credential_bindings,
+            }
+        }
+        _ => return Err("unsupported HTTP constraint schema".into()),
+    };
+    validate_http_constraint_object(&normalized, ceilings)?;
+    Ok(normalized)
+}
+
 fn validate_http_constraint_object(
     constraints: &HttpTransportConstraints,
     ceilings: &Constraints,
 ) -> Result<()> {
-    const SCHEMA: &str = "wasm-biotic.http-transport-constraints.v1";
+    const SCHEMA_V1: &str = "wasm-biotic.http-transport-constraints.v1";
+    const SCHEMA_V2: &str = "wasm-biotic.http-transport-constraints.v2";
     const METHODS: [&str; 6] = ["delete", "get", "head", "patch", "post", "put"];
     require(
-        constraints.schema == SCHEMA,
+        matches!(constraints.schema.as_str(), SCHEMA_V1 | SCHEMA_V2),
         "unsupported HTTP constraint schema",
     )?;
     require(
@@ -851,8 +984,9 @@ fn validate_http_constraint_object(
         .map(|origin| origin.id.as_str())
         .collect::<BTreeSet<_>>();
     let mut origin_authorities = BTreeSet::new();
+    let is_v2 = constraints.schema == "wasm-biotic.http-transport-constraints.v2";
     for origin in &constraints.origins {
-        validate_origin(origin)?;
+        validate_origin(origin, is_v2)?;
         require(
             origin_authorities.insert((&origin.scheme, &origin.host, origin.port)),
             "HTTP origins contain a duplicate authority",
@@ -909,7 +1043,7 @@ fn validate_http_constraint_object(
     Ok(())
 }
 
-fn validate_origin(origin: &HttpOriginConstraint) -> Result<()> {
+fn validate_origin(origin: &HttpOriginConstraint, is_v2: bool) -> Result<()> {
     require(
         is_canonical_contract_id(&origin.id),
         "HTTP origin id is not canonical",
@@ -969,15 +1103,49 @@ fn validate_origin(origin: &HttpOriginConstraint) -> Result<()> {
         is_canonical_http_host(&origin.tls.server_name) && origin.tls.server_name == origin.host,
         "HTTP TLS server name is not canonical lowercase ASCII",
     )?;
-    require(
-        !origin.tls.peer_spki_sha256.is_empty()
-            && origin
-                .tls
-                .peer_spki_sha256
-                .windows(2)
-                .all(|pair| pair[0] < pair[1]),
-        "HTTP TLS SPKI pins are not a nonempty unique lexical list",
-    )
+    if is_v2 {
+        require(
+            (!origin.tls.peer_spki_sha256.is_empty() || !origin.tls.issuer_spki_sha256.is_empty())
+                && origin
+                    .tls
+                    .peer_spki_sha256
+                    .windows(2)
+                    .all(|pair| pair[0] < pair[1])
+                && origin
+                    .tls
+                    .issuer_spki_sha256
+                    .windows(2)
+                    .all(|pair| pair[0] < pair[1]),
+            "HTTP v2 TLS leaf/issuer SPKI pins are not canonical",
+        )?;
+        if let Some(ct) = &origin.tls.certificate_transparency {
+            require(
+                ct.min_distinct_logs >= 1
+                    && ct.min_distinct_logs <= 16
+                    && ct
+                        .trusted_log_ids_sha256
+                        .windows(2)
+                        .all(|pair| pair[0] < pair[1])
+                    && (!ct.require_embedded_scts
+                        || ct.trusted_log_ids_sha256.is_empty()
+                        || ct.trusted_log_ids_sha256.len() >= ct.min_distinct_logs as usize),
+                "HTTP v2 Certificate Transparency policy is invalid",
+            )?;
+        }
+        Ok(())
+    } else {
+        require(
+            origin.tls.issuer_spki_sha256.is_empty()
+                && origin.tls.certificate_transparency.is_none()
+                && !origin.tls.peer_spki_sha256.is_empty()
+                && origin
+                    .tls
+                    .peer_spki_sha256
+                    .windows(2)
+                    .all(|pair| pair[0] < pair[1]),
+            "HTTP TLS SPKI pins are not a nonempty unique lexical list",
+        )
+    }
 }
 
 fn is_canonical_path_prefix(path: &str) -> bool {
@@ -1337,6 +1505,210 @@ fn verify_signature(certificate: &Certificate, public_key_hex: &str) -> Result<(
         .map_err(|_| "release certification signature verification failed".into())
 }
 
+fn scope_is_subset_independent(capability: &str, requested: &str, admitted: &str) -> bool {
+    match capability {
+        "blob-store" => {
+            requested == admitted
+                || (admitted == "read-write" && matches!(requested, "read" | "write"))
+        }
+        "audit-log" => {
+            requested == admitted
+                || (admitted == "append-read" && matches!(requested, "append" | "read"))
+        }
+        _ => requested == admitted,
+    }
+}
+
+fn verify_delegated_certificate_v2(
+    cert_v2: &CertificateV2,
+    root_public_key_hex: &str,
+    manifest: &Manifest,
+    profile: &Profile,
+    metadata: &Metadata,
+    index: &PackageIndex,
+    admitted_lineage: Option<&BTreeSet<Digest>>,
+) -> Result<()> {
+    let warrant = &cert_v2.warrant;
+    require(
+        cert_v2.schema == CERTIFICATE_V2_SCHEMA && warrant.schema == WARRANT_V1_SCHEMA,
+        "unsupported v2 certificate or warrant schema",
+    )?;
+    require(
+        warrant.root_signature.algorithm == "ed25519"
+            && cert_v2.delegated_signature.algorithm == "ed25519",
+        "unsupported signature algorithm in v2 certification",
+    )?;
+    require(
+        !warrant.warrant_id.trim().is_empty()
+            && warrant.warrant_id.len() <= 128
+            && warrant.max_delegated_generations >= 1
+            && warrant.max_delegated_generations <= 1024
+            && cert_v2.delegation_generation >= 1
+            && cert_v2.delegation_generation <= warrant.max_delegated_generations
+            && !warrant.pinned_immutable_nodes.is_empty(),
+        "delegated warrant bounds or generation index out of range",
+    )?;
+
+    let root_pub = decode_hex(root_public_key_hex, 32, "root certifier public key")?;
+    require(
+        Digest::of(&root_pub) == warrant.root_certifier_key_id,
+        "warrant root certifier key identity mismatch",
+    )?;
+    let delegated_pub = decode_hex(
+        &warrant.delegated_public_key_hex,
+        32,
+        "delegated certifier public key",
+    )?;
+    require(
+        Digest::of(&delegated_pub) == warrant.delegated_key_id,
+        "warrant delegated key identity mismatch",
+    )?;
+
+    let warrant_root_sig = decode_hex(
+        &warrant.root_signature.signature_hex,
+        64,
+        "warrant root signature",
+    )?;
+    let warrant_payload = canonical_json(&WarrantSigningPayloadV1 {
+        allowed_consumer_grants: &warrant.allowed_consumer_grants,
+        delegated_key_id: warrant.delegated_key_id,
+        delegated_public_key_hex: &warrant.delegated_public_key_hex,
+        lineage_anchor_graph_digest: warrant.lineage_anchor_graph_digest,
+        max_ceilings: &warrant.max_ceilings,
+        max_delegated_generations: warrant.max_delegated_generations,
+        native_tcb_inventory_digest: warrant.native_tcb_inventory_digest,
+        pinned_immutable_nodes: &warrant.pinned_immutable_nodes,
+        root_certifier_key_id: warrant.root_certifier_key_id,
+        schema: WARRANT_SIGNING_PAYLOAD_SCHEMA,
+        warrant_id: &warrant.warrant_id,
+        wit_package_digest: warrant.wit_package_digest,
+    })?;
+    UnparsedPublicKey::new(&ED25519, root_pub)
+        .verify(&warrant_payload, &warrant_root_sig)
+        .map_err(|_| "delegated warrant root signature verification failed")?;
+
+    let warrant_digest = Digest::of(&canonical_json(warrant)?);
+    let delegated_sig = decode_hex(
+        &cert_v2.delegated_signature.signature_hex,
+        64,
+        "delegated release signature",
+    )?;
+    let v2_payload_bytes = canonical_json(&DelegatedSigningPayloadV2 {
+        delegated_key_id: warrant.delegated_key_id,
+        delegation_generation: cert_v2.delegation_generation,
+        schema: SIGNING_PAYLOAD_V2_SCHEMA,
+        statement: &cert_v2.statement,
+        warrant_digest,
+    })?;
+    let v2_payload_digest = Digest::of(&v2_payload_bytes);
+    UnparsedPublicKey::new(&ED25519, delegated_pub)
+        .verify(&v2_payload_digest.0, &delegated_sig)
+        .map_err(|_| "delegated release certification signature verification failed")?;
+
+    require(
+        warrant.native_tcb_inventory_digest == index.certified_kernel_tcb_inventory_digest
+            && warrant.wit_package_digest == metadata.wit_package_digest,
+        "warrant TCB or WIT package digest mismatch",
+    )?;
+
+    let previous = manifest
+        .previous_graph
+        .ok_or("delegated v2 release must declare a non-null previous_graph")?;
+    if let Some(admitted_set) = admitted_lineage {
+        require(
+            previous == warrant.lineage_anchor_graph_digest || admitted_set.contains(&previous),
+            "delegated v2 release previous_graph is not in admitted lineage",
+        )?;
+    }
+
+    let node_by_id: BTreeMap<&str, &Node> =
+        manifest.nodes.iter().map(|n| (n.id.as_str(), n)).collect();
+    for (pinned_id, pinned_digest) in &warrant.pinned_immutable_nodes {
+        let node = node_by_id
+            .get(pinned_id.as_str())
+            .ok_or_else(|| format!("warrant-pinned node {pinned_id} missing from manifest"))?;
+        require(
+            node.component_digest == *pinned_digest
+                && cert_v2.statement.raw_artifacts.get(pinned_id) == Some(pinned_digest),
+            &format!("warrant-pinned immutable node {pinned_id} was modified"),
+        )?;
+    }
+
+    let c = &profile.ceilings;
+    let mc = &warrant.max_ceilings;
+    let allowed_ns: BTreeSet<&str> = mc
+        .transaction_namespaces
+        .iter()
+        .map(String::as_str)
+        .collect();
+    require(
+        c.max_blob_bytes <= mc.max_blob_bytes
+            && c.max_total_blob_bytes <= mc.max_total_blob_bytes
+            && c.max_random_bytes <= mc.max_random_bytes
+            && c.max_wake_delay_ms <= mc.max_wake_delay_ms
+            && c.max_http_timeout_ms <= mc.max_http_timeout_ms
+            && c.max_component_fuel <= mc.max_component_fuel
+            && c.max_component_memory_bytes <= mc.max_component_memory_bytes
+            && c.max_component_output_bytes <= mc.max_component_output_bytes
+            && c.max_component_wall_time_ms <= mc.max_component_wall_time_ms
+            && c.transaction_namespaces
+                .iter()
+                .all(|ns| allowed_ns.contains(ns.as_str())),
+        "delegated release profile ceilings exceed warrant max_ceilings",
+    )?;
+
+    for node in &manifest.nodes {
+        if node.grants.is_empty() {
+            continue;
+        }
+        let allowed = warrant
+            .allowed_consumer_grants
+            .get(&node.id)
+            .ok_or_else(|| format!("unauthorized capability grant on consumer {}", node.id))?;
+        for g in &node.grants {
+            require(
+                allowed.iter().any(|a| {
+                    a.capability == g.capability
+                        && scope_is_subset_independent(&g.capability, &g.scope, &a.scope)
+                        && a.constraints == g.constraints
+                }),
+                &format!(
+                    "delegated release escalates capability {} on consumer {}",
+                    g.capability, node.id
+                ),
+            )?;
+        }
+    }
+    for principal in &profile.principals {
+        if principal.host_imports.is_empty() {
+            continue;
+        }
+        let allowed = warrant
+            .allowed_consumer_grants
+            .get(&principal.consumer)
+            .ok_or_else(|| {
+                format!(
+                    "unauthorized host import on principal {}",
+                    principal.consumer
+                )
+            })?;
+        for hi in &principal.host_imports {
+            require(
+                allowed.iter().any(|a| {
+                    a.capability == hi.capability
+                        && scope_is_subset_independent(&hi.capability, &hi.scope, &a.scope)
+                        && a.constraints == hi.constraints
+                }),
+                &format!(
+                    "delegated release escalates host import {} on principal {}",
+                    hi.capability, principal.consumer
+                ),
+            )?;
+        }
+    }
+    Ok(())
+}
+
 fn read(directory: &Path, relative: &str) -> Result<Vec<u8>> {
     let path = directory.join(relative);
     fs::read(&path).map_err(|error| {
@@ -1486,6 +1858,8 @@ mod tests {
                     minimum_version: "tls-1.3".to_string(),
                     server_name: "api.example.com".to_string(),
                     peer_spki_sha256: vec![Digest::of(b"SPKI")],
+                    issuer_spki_sha256: Vec::new(),
+                    certificate_transparency: None,
                 },
             }],
             methods: vec!["post".to_string()],
@@ -1749,5 +2123,62 @@ mod tests {
         validate_profile(&profile, &manifest).unwrap();
         assert_eq!(canonical_json(&profile).unwrap(), profile_bytes);
         assert_eq!(canonical_json(&manifest).unwrap(), manifest_bytes);
+    }
+
+    #[test]
+    fn r17_v2_http_constraints_admit_ca_pins_and_ct_scts_and_reject_empty_pins() {
+        let ceilings = ceilings();
+        let v2 = HttpTransportConstraintsV2 {
+            schema: "wasm-biotic.http-transport-constraints.v2".to_string(),
+            origins: vec![HttpOriginConstraintV2 {
+                id: "openrouter-origin".to_string(),
+                scheme: "https".to_string(),
+                host: "openrouter.ai".to_string(),
+                port: 443,
+                path_prefixes: vec!["/api/v1/chat/completions".to_string()],
+                dns: HttpDnsConstraint {
+                    policy: "public-only".to_string(),
+                    cidrs: Vec::new(),
+                },
+                tls: HttpTlsConstraintV2 {
+                    minimum_version: "tls-1.3".to_string(),
+                    server_name: "openrouter.ai".to_string(),
+                    leaf_spki_sha256: Vec::new(),
+                    issuer_spki_sha256: vec![Digest::of(b"intermediate-ca-spki")],
+                    certificate_transparency: Some(HttpCtConstraintV2 {
+                        require_embedded_scts: true,
+                        min_distinct_logs: 2,
+                        trusted_log_ids_sha256: Vec::new(),
+                    }),
+                },
+            }],
+            methods: vec!["post".to_string()],
+            request_headers: RequestHeaderConstraints {
+                allowed_names: vec!["authorization".to_string(), "content-type".to_string()],
+                max_count: 4,
+                max_total_bytes: 512,
+            },
+            response_headers: ResponseHeaderConstraints {
+                exposed_names: vec!["content-type".to_string()],
+                max_count: 16,
+                max_total_bytes: 1024,
+            },
+            max_url_bytes: 512,
+            max_request_body_bytes: 1024,
+            max_response_body_bytes: 1024,
+            max_timeout_ms: 1000,
+            max_concurrency: 2,
+            redirects: "deny".to_string(),
+            credential_bindings: Vec::new(),
+        };
+        let v2_bytes = canonical_json(&v2).unwrap();
+        let parsed = parse_and_validate_http_constraint_bytes(&v2_bytes, &ceilings).unwrap();
+        assert_eq!(parsed.origins[0].tls.peer_spki_sha256.len(), 0);
+        assert_eq!(parsed.origins[0].tls.issuer_spki_sha256.len(), 1);
+
+        let mut bad_empty = v2;
+        bad_empty.origins[0].tls.issuer_spki_sha256.clear();
+        let bad_bytes = canonical_json(&bad_empty).unwrap();
+        assert!(parse_and_validate_http_constraint_bytes(&bad_bytes, &ceilings).is_err());
     }
 }

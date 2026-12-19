@@ -35,6 +35,7 @@ pub const DERIVATION_DESCRIPTOR_SCHEMA_V1: &str = "wasm-biotic.component-derivat
 pub const DERIVATION_DESCRIPTOR_SCHEMA_V2: &str = "wasm-biotic.component-derivation-descriptor.v2";
 pub const CAPABILITY_CONSTRAINTS_SCHEMA_V1: &str = "wasm-biotic.capability-constraints.v1";
 pub const HTTP_TRANSPORT_CONSTRAINTS_SCHEMA_V1: &str = "wasm-biotic.http-transport-constraints.v1";
+pub const HTTP_TRANSPORT_CONSTRAINTS_SCHEMA_V2: &str = "wasm-biotic.http-transport-constraints.v2";
 pub const HOST_IMPORT_ALIAS_SCHEME_V1: &str = "wasm-biotic.per-consumer-host-import.v1";
 pub const GRAPH_NODE_PRINCIPAL_SCHEME_V1: &str = "wasm-biotic.graph-node-principal.v1";
 pub const PRINCIPAL_SEED_SCHEMA_V1: &str = "wasm-biotic.principal-seed.v1";
@@ -756,6 +757,252 @@ impl HttpTransportConstraintsV1 {
                     "origin {} TLS server name must equal its host and SPKI pins must be canonical",
                     origin.id
                 ));
+            }
+        }
+
+        if !self.credential_bindings.windows(2).all(|pair| {
+            (&pair[0].handle, &pair[0].origin_id, &pair[0].header_name)
+                < (&pair[1].handle, &pair[1].origin_id, &pair[1].header_name)
+        }) {
+            errors.push(
+                "credential bindings must be unique and sorted by handle, origin and header"
+                    .to_string(),
+            );
+        }
+        let mut credential_handles = BTreeSet::new();
+        for binding in &self.credential_bindings {
+            if !is_visible_ascii_token(&binding.handle, 256)
+                || !origin_ids.contains(binding.origin_id.as_str())
+                || !is_canonical_header_name(&binding.header_name)
+                || forbidden_headers.contains(binding.header_name.as_str())
+                || self
+                    .request_headers
+                    .allowed_names
+                    .binary_search(&binding.header_name)
+                    .is_err()
+                || binding.value_prefix.is_empty()
+                || binding.value_prefix.len() > 1_024
+                || !binding
+                    .value_prefix
+                    .as_bytes()
+                    .iter()
+                    .all(|byte| (0x20..=0x7e).contains(byte))
+            {
+                errors.push(format!(
+                    "credential binding for handle {:?} is not a valid exact header placement",
+                    binding.handle
+                ));
+            }
+            if !credential_handles.insert(binding.handle.as_str()) {
+                errors.push(format!(
+                    "credential handle {:?} has more than one signed placement",
+                    binding.handle
+                ));
+            }
+        }
+
+        if errors.is_empty() {
+            Ok(())
+        } else {
+            Err(errors)
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HttpCtConstraintsV2 {
+    pub require_embedded_scts: bool,
+    pub min_distinct_logs: u32,
+    pub trusted_log_ids_sha256: Vec<ContentDigest>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HttpTlsConstraintsV2 {
+    pub minimum_version: HttpTlsMinimumVersionV1,
+    pub server_name: String,
+    pub leaf_spki_sha256: Vec<ContentDigest>,
+    pub issuer_spki_sha256: Vec<ContentDigest>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub certificate_transparency: Option<HttpCtConstraintsV2>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HttpTransportOriginV2 {
+    pub id: String,
+    pub scheme: HttpTransportSchemeV1,
+    pub host: String,
+    pub port: u16,
+    pub path_prefixes: Vec<String>,
+    pub dns: HttpDnsConstraintsV1,
+    pub tls: HttpTlsConstraintsV2,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HttpTransportConstraintsV2 {
+    pub schema: String,
+    pub origins: Vec<HttpTransportOriginV2>,
+    pub methods: Vec<HttpMethodV1>,
+    pub request_headers: HttpRequestHeaderConstraintsV1,
+    pub response_headers: HttpResponseHeaderConstraintsV1,
+    pub max_url_bytes: u64,
+    pub max_request_body_bytes: u64,
+    pub max_response_body_bytes: u64,
+    pub max_timeout_ms: u64,
+    pub max_concurrency: u32,
+    pub redirects: HttpRedirectPolicyV1,
+    pub credential_bindings: Vec<HttpCredentialBindingV1>,
+}
+
+impl HttpTransportConstraintsV2 {
+    pub fn canonical_bytes(&self) -> Result<Vec<u8>, ComponentGraphDigestError> {
+        canonical_json_bytes(self)
+    }
+
+    pub fn content_digest(&self) -> Result<ContentDigest, ComponentGraphDigestError> {
+        Ok(ContentDigest::from_bytes(&self.canonical_bytes()?))
+    }
+
+    pub fn validate_against(&self, ceilings: &CapabilityConstraintsV1) -> Result<(), Vec<String>> {
+        let mut errors = Vec::new();
+        if self.schema != HTTP_TRANSPORT_CONSTRAINTS_SCHEMA_V2 {
+            errors.push(format!(
+                "schema must be {HTTP_TRANSPORT_CONSTRAINTS_SCHEMA_V2}"
+            ));
+        }
+        if self.origins.is_empty()
+            || !strictly_sorted_by(&self.origins, |origin| origin.id.as_str())
+        {
+            errors.push("origins must be non-empty and strictly sorted by id".to_string());
+        }
+        if self.methods.is_empty() || !strictly_sorted_values(&self.methods) {
+            errors.push("methods must be non-empty, unique and in wire-name order".to_string());
+        }
+        if !strictly_sorted_strings(&self.request_headers.allowed_names)
+            || !strictly_sorted_strings(&self.response_headers.exposed_names)
+        {
+            errors.push("header-name arrays must be unique and strictly sorted".to_string());
+        }
+        if self.request_headers.max_count == 0
+            || self.request_headers.max_total_bytes == 0
+            || self.response_headers.max_count == 0
+            || self.response_headers.max_total_bytes == 0
+            || self.max_url_bytes == 0
+            || self.max_request_body_bytes == 0
+            || self.max_response_body_bytes == 0
+            || self.max_timeout_ms == 0
+            || self.max_concurrency == 0
+        {
+            errors.push(
+                "transport size, time, header and concurrency bounds must be positive".to_string(),
+            );
+        }
+        if self.max_timeout_ms > ceilings.max_http_timeout_ms
+            || self.max_request_body_bytes > ceilings.max_blob_bytes
+            || self.max_response_body_bytes > ceilings.max_blob_bytes
+            || self.max_url_bytes > ceilings.max_blob_bytes
+            || self.request_headers.max_total_bytes > ceilings.max_blob_bytes
+            || self.response_headers.max_total_bytes > ceilings.max_blob_bytes
+        {
+            errors.push(
+                "transport bounds must not exceed the shared capability ceilings".to_string(),
+            );
+        }
+
+        let forbidden_headers = permanently_forbidden_request_headers();
+        for name in &self.request_headers.allowed_names {
+            if !is_canonical_header_name(name) || forbidden_headers.contains(name.as_str()) {
+                errors.push(format!(
+                    "request header name {name:?} is invalid or permanently forbidden"
+                ));
+            }
+        }
+        for name in &self.response_headers.exposed_names {
+            if !is_canonical_header_name(name) {
+                errors.push(format!("response header name {name:?} is not canonical"));
+            }
+        }
+
+        let mut origin_ids = BTreeSet::new();
+        let mut origin_authorities = BTreeSet::new();
+        for origin in &self.origins {
+            if !is_canonical_contract_id(&origin.id) {
+                errors.push(format!("origin id {:?} is not canonical", origin.id));
+            }
+            origin_ids.insert(origin.id.as_str());
+            if !is_canonical_http_host(&origin.host) || origin.port == 0 {
+                errors.push(format!(
+                    "origin {} has a non-canonical host or zero port",
+                    origin.id
+                ));
+            }
+            if !origin_authorities.insert((origin.scheme, origin.host.as_str(), origin.port)) {
+                errors.push(format!(
+                    "origin {} duplicates an HTTPS authority",
+                    origin.id
+                ));
+            }
+            if origin.path_prefixes.is_empty()
+                || !strictly_sorted_strings(&origin.path_prefixes)
+                || origin
+                    .path_prefixes
+                    .iter()
+                    .any(|path| !is_canonical_http_path_prefix(path))
+            {
+                errors.push(format!(
+                    "origin {} path prefixes are not canonical",
+                    origin.id
+                ));
+            }
+            match origin.dns.policy {
+                HttpDnsPolicyV1::PublicOnly if !origin.dns.cidrs.is_empty() => {
+                    errors.push(format!(
+                        "origin {} public-only DNS policy must have no CIDRs",
+                        origin.id
+                    ))
+                }
+                HttpDnsPolicyV1::ExactCidrs if origin.dns.cidrs.is_empty() => errors.push(format!(
+                    "origin {} exact-cidrs DNS policy requires at least one CIDR",
+                    origin.id
+                )),
+                _ => {}
+            }
+            if !strictly_sorted_strings(&origin.dns.cidrs)
+                || origin.dns.cidrs.iter().any(|cidr| !is_canonical_cidr(cidr))
+            {
+                errors.push(format!(
+                    "origin {} CIDRs are not canonical networks",
+                    origin.id
+                ));
+            }
+            if !is_canonical_http_host(&origin.tls.server_name)
+                || origin.tls.server_name != origin.host
+                || (origin.tls.leaf_spki_sha256.is_empty()
+                    && origin.tls.issuer_spki_sha256.is_empty())
+                || !strictly_sorted_values(&origin.tls.leaf_spki_sha256)
+                || !strictly_sorted_values(&origin.tls.issuer_spki_sha256)
+            {
+                errors.push(format!(
+                    "origin {} TLS server name must equal its host and leaf/issuer SPKI pins must be canonical",
+                    origin.id
+                ));
+            }
+            if let Some(ct) = &origin.tls.certificate_transparency {
+                if ct.min_distinct_logs == 0
+                    || ct.min_distinct_logs > 16
+                    || !strictly_sorted_values(&ct.trusted_log_ids_sha256)
+                    || (ct.require_embedded_scts
+                        && !ct.trusted_log_ids_sha256.is_empty()
+                        && ct.trusted_log_ids_sha256.len() < ct.min_distinct_logs as usize)
+                {
+                    errors.push(format!(
+                        "origin {} Certificate Transparency policy bounds or log IDs are invalid",
+                        origin.id
+                    ));
+                }
             }
         }
 
@@ -1744,6 +1991,40 @@ impl<'a> GraphValidator<'a> {
                                     ),
                                 }
                             }
+                            Some(HTTP_TRANSPORT_CONSTRAINTS_SCHEMA_V2) => {
+                                match serde_json::from_slice::<HttpTransportConstraintsV2>(bytes) {
+                                    Ok(constraints) => {
+                                        if constraints
+                                            .canonical_bytes()
+                                            .is_ok_and(|canonical| canonical != *bytes)
+                                        {
+                                            self.violations.push(
+                                                ComponentGraphViolation::InvalidArtifact {
+                                                    subject: subject.clone(),
+                                                    reason:
+                                                        "constraint bytes are not canonical JSON"
+                                                            .to_string(),
+                                                },
+                                            );
+                                        }
+                                        if grant.capability != SubstratePrimitive::HttpTransport {
+                                            self.violations.push(
+                                                ComponentGraphViolation::InvalidArtifact {
+                                                    subject: subject.clone(),
+                                                    reason: "HTTP transport constraints may bind only an http-transport grant"
+                                                        .to_string(),
+                                                },
+                                            );
+                                        }
+                                    }
+                                    Err(error) => self.violations.push(
+                                        ComponentGraphViolation::InvalidArtifact {
+                                            subject: subject.clone(),
+                                            reason: error.to_string(),
+                                        },
+                                    ),
+                                }
+                            }
                             _ => self
                                 .violations
                                 .push(ComponentGraphViolation::InvalidArtifact {
@@ -2684,44 +2965,100 @@ impl<'a> GraphValidator<'a> {
                         .get(&host_import.constraints)
                     {
                         Some(bytes) => {
-                            match serde_json::from_slice::<HttpTransportConstraintsV1>(bytes) {
-                                Ok(constraints) => {
-                                    if constraints
-                                        .canonical_bytes()
-                                        .is_ok_and(|canonical| canonical != *bytes)
-                                    {
-                                        self.violations.push(
+                            let schema =
+                                serde_json::from_slice::<Value>(bytes).ok().and_then(|v| {
+                                    v.get("schema").and_then(Value::as_str).map(str::to_string)
+                                });
+                            match schema.as_deref() {
+                                Some(HTTP_TRANSPORT_CONSTRAINTS_SCHEMA_V2) => {
+                                    match serde_json::from_slice::<HttpTransportConstraintsV2>(
+                                        bytes,
+                                    ) {
+                                        Ok(constraints) => {
+                                            if constraints
+                                                .canonical_bytes()
+                                                .is_ok_and(|canonical| canonical != *bytes)
+                                            {
+                                                self.violations.push(
+                                                    ComponentGraphViolation::InvalidArtifact {
+                                                        subject: format!(
+                                                            "principal {} HTTP transport constraints",
+                                                            node.id
+                                                        ),
+                                                        reason: "HTTP transport constraint bytes are not canonical JSON"
+                                                            .to_string(),
+                                                    },
+                                                );
+                                            }
+                                            if let Err(reasons) =
+                                                constraints.validate_against(ceilings)
+                                            {
+                                                self.violations.push(
+                                                    ComponentGraphViolation::InvalidArtifact {
+                                                        subject: format!(
+                                                            "principal {} HTTP transport constraints",
+                                                            node.id
+                                                        ),
+                                                        reason: reasons.join("; "),
+                                                    },
+                                                );
+                                            }
+                                        }
+                                        Err(error) => self.violations.push(
                                             ComponentGraphViolation::InvalidArtifact {
                                                 subject: format!(
                                                     "principal {} HTTP transport constraints",
                                                     node.id
                                                 ),
-                                                reason: "HTTP transport constraint bytes are not canonical JSON"
-                                                    .to_string(),
+                                                reason: error.to_string(),
                                             },
-                                        );
-                                    }
-                                    if let Err(reasons) = constraints.validate_against(ceilings) {
-                                        self.violations.push(
-                                            ComponentGraphViolation::InvalidArtifact {
-                                                subject: format!(
-                                                    "principal {} HTTP transport constraints",
-                                                    node.id
-                                                ),
-                                                reason: reasons.join("; "),
-                                            },
-                                        );
+                                        ),
                                     }
                                 }
-                                Err(error) => {
-                                    self.violations
-                                        .push(ComponentGraphViolation::InvalidArtifact {
-                                            subject: format!(
-                                                "principal {} HTTP transport constraints",
-                                                node.id
-                                            ),
-                                            reason: error.to_string(),
-                                        })
+                                _ => {
+                                    match serde_json::from_slice::<HttpTransportConstraintsV1>(
+                                        bytes,
+                                    ) {
+                                        Ok(constraints) => {
+                                            if constraints
+                                                .canonical_bytes()
+                                                .is_ok_and(|canonical| canonical != *bytes)
+                                            {
+                                                self.violations.push(
+                                                    ComponentGraphViolation::InvalidArtifact {
+                                                        subject: format!(
+                                                            "principal {} HTTP transport constraints",
+                                                            node.id
+                                                        ),
+                                                        reason: "HTTP transport constraint bytes are not canonical JSON"
+                                                            .to_string(),
+                                                    },
+                                                );
+                                            }
+                                            if let Err(reasons) =
+                                                constraints.validate_against(ceilings)
+                                            {
+                                                self.violations.push(
+                                                    ComponentGraphViolation::InvalidArtifact {
+                                                        subject: format!(
+                                                            "principal {} HTTP transport constraints",
+                                                            node.id
+                                                        ),
+                                                        reason: reasons.join("; "),
+                                                    },
+                                                );
+                                            }
+                                        }
+                                        Err(error) => self.violations.push(
+                                            ComponentGraphViolation::InvalidArtifact {
+                                                subject: format!(
+                                                    "principal {} HTTP transport constraints",
+                                                    node.id
+                                                ),
+                                                reason: error.to_string(),
+                                            },
+                                        ),
+                                    }
                                 }
                             }
                         }

@@ -6,6 +6,7 @@
 extern crate alloc;
 
 use alloc::{
+    collections::{BTreeMap, BTreeSet},
     format,
     string::{String, ToString},
     vec::Vec,
@@ -26,6 +27,14 @@ pub const PROVIDER_SYNTHESIS_REQUEST_V2_SCHEMA: &str = "wasm-biotic.provider-syn
 pub const PROVIDER_SYNTHESIS_ENVELOPE_V2_SCHEMA: &str =
     "wasm-biotic.provider-synthesis-envelope.v2";
 pub const OPENROUTER_SYNTHESIS_TURN_V2_SCHEMA: &str = "wasm-biotic.openrouter-synthesis-turn.v2";
+pub const DELEGATED_RELEASE_CERTIFICATION_REQUEST_V2_SCHEMA: &str =
+    "wasm-biotic.delegated-release-certification-request.v2";
+pub const DELEGATED_CERTIFIER_WARRANT_V1_SCHEMA: &str =
+    "wasm-biotic.delegated-certifier-warrant.v1";
+pub const RELEASE_CERTIFICATION_V2_SCHEMA: &str = "wasm-biotic.release-certification.v2";
+pub const RELEASE_CERTIFICATION_V2_PAYLOAD_SCHEMA: &str =
+    "wasm-biotic.release-certification-signing-payload.v2";
+pub const PROGRAM_IR_V3_SCHEMA: &str = "wasm-biotic.program-ir.v3";
 pub const JSON_MEDIA_TYPE: &str = "application/json";
 pub const TRANSPORT_AUTHORIZATION_HEADER: &str = "authorization";
 pub const TRANSPORT_AUTHORIZATION_PREFIX: &[u8] = b"Bearer ";
@@ -195,6 +204,8 @@ pub struct ProviderSynthesisRequestV2 {
     pub cegis_turn: u32,
     pub species_id: String,
     pub target_world: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_ir_schema: Option<String>,
     pub public_spec_summary: String,
     pub library_lilo_summary: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -263,6 +274,90 @@ pub struct ProviderSynthesisEnvelopeV2 {
     pub key_id: String,
     pub signature_algorithm: SignatureAlgorithm,
     pub signature_hex: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DelegatedReleaseCertificationRequestV2 {
+    pub schema: String,
+    pub certification_request_id: String,
+    pub delegated_key_handle: String,
+    pub delegation_generation: u32,
+    pub warrant_blob: BlobPointer,
+    pub candidate_manifest_blob: BlobPointer,
+    pub candidate_profile_blob: BlobPointer,
+    pub statement_blob: BlobPointer,
+    pub admitted_lineage_digests: Vec<String>,
+    pub idempotency_key: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ExchangeWarrantAllowedGrantV1 {
+    pub capability: String,
+    pub scope: String,
+    pub constraints: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ExchangeWarrantCeilingsV1 {
+    pub schema: String,
+    pub max_blob_bytes: u64,
+    pub max_total_blob_bytes: u64,
+    pub max_random_bytes: u32,
+    pub max_wake_delay_ms: u64,
+    pub max_http_timeout_ms: u64,
+    pub max_component_fuel: u64,
+    pub max_component_memory_bytes: u64,
+    pub max_component_output_bytes: u64,
+    pub max_component_wall_time_ms: u64,
+    pub transaction_namespaces: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ExchangeWarrantSignatureV1 {
+    pub algorithm: String,
+    pub signature_hex: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ExchangeDelegatedWarrantV1 {
+    pub schema: String,
+    pub warrant_id: String,
+    pub root_certifier_key_id: String,
+    pub delegated_key_id: String,
+    pub delegated_public_key_hex: String,
+    pub native_tcb_inventory_digest: String,
+    pub wit_package_digest: String,
+    pub lineage_anchor_graph_digest: String,
+    pub max_delegated_generations: u32,
+    pub pinned_immutable_nodes: BTreeMap<String, String>,
+    pub allowed_consumer_grants: BTreeMap<String, Vec<ExchangeWarrantAllowedGrantV1>>,
+    pub max_ceilings: ExchangeWarrantCeilingsV1,
+    pub root_signature: ExchangeWarrantSignatureV1,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ExchangeReleaseStatementV1 {
+    pub schema: String,
+    pub graph_manifest_digest: String,
+    pub native_tcb_inventory_digest: String,
+    pub wit_package_digest: String,
+    pub metadata_digest: String,
+    pub raw_artifacts: BTreeMap<String, String>,
+    pub derived_artifacts: BTreeMap<String, String>,
+    pub derivation_descriptor_digest: String,
+    pub substrate_profile_digest: String,
+    pub wit_world_digests: BTreeMap<String, String>,
+    pub composition_configuration_digests: Vec<String>,
+    pub constraint_digests: Vec<String>,
+    pub validation_report_digest: String,
+    pub validator_identity: String,
+    pub validator_version: String,
 }
 
 #[derive(Deserialize)]
@@ -682,6 +777,15 @@ pub fn decode_provider_synthesis_v2_policy(
             "target_world must be admitted-tool-component or pure-zero-import-task-component",
         ));
     }
+    if let Some(ir_schema) = &req.target_ir_schema
+        && ir_schema != "wasm-biotic.genome-ir.v2"
+        && ir_schema != PROGRAM_IR_V3_SCHEMA
+    {
+        return Err(ExchangeError::new(
+            "unsupported-synthesis-ir-schema",
+            "target_ir_schema must be wasm-biotic.genome-ir.v2 or wasm-biotic.program-ir.v3",
+        ));
+    }
     if !(req.destination_url.starts_with("https://")
         || req.destination_url.starts_with("http://127.0.0.1:")
         || req.destination_url.starts_with("http://localhost:"))
@@ -722,7 +826,12 @@ pub fn decode_provider_synthesis_v2_policy(
 pub fn build_openrouter_synthesis_v2_request_body(
     req: &ProviderSynthesisRequestV2,
 ) -> Result<Vec<u8>, ExchangeError> {
-    let sys = "You are a total-IR compiler synthesis oracle for Wasm-Biotic. Reply ONLY with one valid JSON object matching schema \"wasm-biotic.openrouter-synthesis-turn.v2\": {\"schema\":\"wasm-biotic.openrouter-synthesis-turn.v2\",\"species_id\":\"...\",\"rationale\":\"...\",\"candidate_genome\":{\"schema\":\"wasm-biotic.genome-ir.v2\",\"species_id\":\"...\",\"target_world\":\"...\",\"nodes\":[...],\"guards\":[...],\"output\":{...}}}. Node ops (0-indexed topological SSA, Slice vs I32 sorts, strict deny_unknown_fields): {\"op\":\"input-payload\"}->Slice, {\"op\":\"input-digest-hex\"}->Slice, {\"op\":\"input-media-type\"}->Slice, {\"op\":\"input-size-i32\"}->I32, {\"op\":\"const-i32\",\"value\":N}->I32, {\"op\":\"const-str\",\"value\":\"S\"}->Slice, {\"op\":\"byte-len\",\"src\":idx}->I32, {\"op\":\"is-valid-utf8\",\"src\":idx}->I32, {\"op\":\"trim-ascii\",\"src\":idx}->Slice, {\"op\":\"slice-bounded\",\"src\":idx,\"offset\":idx,\"max_len\":idx}->Slice, {\"op\":\"slice-eq\",\"lhs\":idx,\"rhs\":idx}->I32, {\"op\":\"contains-subslice\",\"haystack\":idx,\"needle\":idx}->I32, {\"op\":\"count-byte-bounded\",\"src\":idx,\"target\":10,\"max_steps\":2048}->I32, {\"op\":\"fold-bytes-bounded\",\"src\":idx,\"init\":0,\"max_steps\":2048,\"mode\":\"json-brace-balance\"|\"fnv1a32\"|\"ascii-digit-sum\"|\"printable-ascii-all\"}->I32, {\"op\":\"json-get-str\",\"src\":idx,\"key\":\"K\"}->Slice, {\"op\":\"json-get-i32\",\"src\":idx,\"key\":\"K\",\"default_value\":D}->I32, {\"op\":\"format-i32\",\"val\":idx}->Slice, {\"op\":\"concat-slices\",\"parts\":[idx,...]}->Slice, {\"op\":\"add-i32\"|\"sub-i32\"|\"mul-i32\"|\"safe-div-i32\"|\"bit-and-i32\"|\"bit-or-i32\"|\"bit-xor-i32\"|\"eq-i32\"|\"lt-i32\"|\"le-i32\"|\"logic-and\"|\"logic-or\",\"lhs\":idx,\"rhs\":idx}->I32, {\"op\":\"logic-not\",\"arg\":idx}->I32, {\"op\":\"clamp-i32\",\"val\":idx,\"lo\":idx,\"hi\":idx}->I32, {\"op\":\"select-i32\"|\"select-slice\",\"cond\":idx,\"when_true\":idx,\"when_false\":idx}, {\"op\":\"macro-call-v2\",\"macro_id\":\"ID\",\"args\":[idx,...]}. Guards (each cond_node MUST evaluate to 1 for valid inputs, or fail with error_code when 0): [{\"cond_node\":idx,\"error_code\":\"kebab-code\",\"error_message\":\"msg\"}]. Output: {\"kind\":\"put-blob\",\"media_type_node\":idx,\"payload_node\":idx} (for admitted-tool-component) or {\"kind\":\"pure-blob-ref\",\"digest_hex_node\":idx,\"size_node\":idx,\"media_type_node\":idx} (for pure-zero-import-task-component, which MUST NOT use input-payload).";
+    let wants_program_v3 = req.target_ir_schema.as_deref() == Some(PROGRAM_IR_V3_SCHEMA);
+    let sys = if wants_program_v3 {
+        "You are a total-IR multi-function compiler synthesis oracle for Wasm-Biotic. Reply ONLY with one valid JSON object matching schema \"wasm-biotic.openrouter-synthesis-turn.v2\": {\"schema\":\"wasm-biotic.openrouter-synthesis-turn.v2\",\"species_id\":\"...\",\"rationale\":\"...\",\"candidate_genome\":{\"schema\":\"wasm-biotic.program-ir.v3\",\"species_id\":\"...\",\"target_world\":\"admitted-tool-component\"|\"pure-zero-import-task-component\",\"initial_memory_pages\":1,\"max_memory_pages\":8,\"functions\":[{\"name\":\"fn_name\",\"params\":[{\"name\":\"p\",\"ty\":\"i32\"|\"slice\"|\"vec-i32\"|\"map-str-i32\"}],\"return_type\":\"i32\"|\"slice\",\"body\":[...]}],\"main_body\":[...],\"output\":{...}}}. Statements (\"stmt\" tag, strict deny_unknown_fields): {\"stmt\":\"let\",\"name\":\"x\",\"ty\":\"i32\"|\"slice\"|\"vec-i32\"|\"map-str-i32\",\"init\":EXPR}, {\"stmt\":\"set-local\",\"name\":\"x\",\"value\":EXPR}, {\"stmt\":\"expr\",\"expr\":EXPR}, {\"stmt\":\"if-else\",\"cond\":EXPR,\"then_body\":[...],\"else_body\":[...]}, {\"stmt\":\"while-bounded\",\"max_iters\":4096,\"cond\":EXPR,\"body\":[...]}, {\"stmt\":\"break\"}, {\"stmt\":\"guard\",\"cond\":EXPR,\"error_code\":\"kebab-code\",\"error_message\":\"msg\"}, {\"stmt\":\"return\",\"value\":EXPR} (every helper function MUST end with an unconditional return). Expressions (\"op\" tag): {\"op\":\"input-payload\"}->slice, {\"op\":\"input-digest-hex\"}->slice, {\"op\":\"input-media-type\"}->slice, {\"op\":\"input-size-i32\"}->i32, {\"op\":\"var\",\"name\":\"x\"}, {\"op\":\"const-i32\",\"value\":N}->i32, {\"op\":\"const-str\",\"value\":\"S\"}->slice, {\"op\":\"add-i32\"|\"sub-i32\"|\"mul-i32\"|\"safe-div-i32\"|\"safe-mod-i32\"|\"bit-and-i32\"|\"bit-or-i32\"|\"bit-xor-i32\"|\"eq-i32\"|\"ne-i32\"|\"lt-i32\"|\"le-i32\"|\"logic-and\"|\"logic-or\",\"lhs\":E,\"rhs\":E}->i32, {\"op\":\"logic-not\",\"arg\":E}->i32, {\"op\":\"select-i32\",\"cond\":E,\"when_true\":E,\"when_false\":E}->i32, {\"op\":\"is-valid-utf8\"|\"byte-len\",\"src\":E}->i32, {\"op\":\"byte-at\",\"src\":E,\"index\":E,\"default_byte\":E}->i32, {\"op\":\"slice-sub\",\"src\":E,\"start\":E,\"end\":E}->slice, {\"op\":\"slice-eq\",\"lhs\":E,\"rhs\":E}->i32, {\"op\":\"trim-ascii\",\"src\":E}->slice, {\"op\":\"parse-ascii-i32\",\"src\":E,\"default_value\":E}->i32, {\"op\":\"format-i32\",\"val\":E}->slice, {\"op\":\"concat-slices\",\"parts\":[E,...]}->slice, {\"op\":\"vec-new\",\"init_cap\":E}->vec-i32, {\"op\":\"vec-push\",\"vec\":E,\"val\":E}->i32, {\"op\":\"vec-get\",\"vec\":E,\"index\":E,\"default_value\":E}->i32, {\"op\":\"vec-set\",\"vec\":E,\"index\":E,\"val\":E}->i32, {\"op\":\"vec-len\",\"vec\":E}->i32, {\"op\":\"vec-sort-asc\",\"vec\":E,\"max_len\":E}->i32, {\"op\":\"map-new\",\"init_cap\":E}->map-str-i32, {\"op\":\"map-put\",\"map\":E,\"key\":E,\"val\":E}->i32, {\"op\":\"map-add\",\"map\":E,\"key\":E,\"delta\":E}->i32, {\"op\":\"map-get\",\"map\":E,\"key\":E,\"default_value\":E}->i32, {\"op\":\"map-contains\",\"map\":E,\"key\":E}->i32, {\"op\":\"map-len\",\"map\":E}->i32, {\"op\":\"call-fn\",\"func\":\"fn_name\",\"args\":[E,...]}. Output (\"kind\" tag): {\"kind\":\"put-blob\",\"media_type\":E,\"payload\":E} (for admitted-tool-component) or {\"kind\":\"pure-blob-ref\",\"digest_hex\":E,\"size_bytes\":E,\"media_type\":E} (for pure-zero-import-task-component, which MUST NOT use input-payload)."
+    } else {
+        "You are a total-IR compiler synthesis oracle for Wasm-Biotic. Reply ONLY with one valid JSON object matching schema \"wasm-biotic.openrouter-synthesis-turn.v2\": {\"schema\":\"wasm-biotic.openrouter-synthesis-turn.v2\",\"species_id\":\"...\",\"rationale\":\"...\",\"candidate_genome\":{\"schema\":\"wasm-biotic.genome-ir.v2\",\"species_id\":\"...\",\"target_world\":\"...\",\"nodes\":[...],\"guards\":[...],\"output\":{...}}}. Node ops (0-indexed topological SSA, Slice vs I32 sorts, strict deny_unknown_fields): {\"op\":\"input-payload\"}->Slice, {\"op\":\"input-digest-hex\"}->Slice, {\"op\":\"input-media-type\"}->Slice, {\"op\":\"input-size-i32\"}->I32, {\"op\":\"const-i32\",\"value\":N}->I32, {\"op\":\"const-str\",\"value\":\"S\"}->Slice, {\"op\":\"byte-len\",\"src\":idx}->I32, {\"op\":\"is-valid-utf8\",\"src\":idx}->I32, {\"op\":\"trim-ascii\",\"src\":idx}->Slice, {\"op\":\"slice-bounded\",\"src\":idx,\"offset\":idx,\"max_len\":idx}->Slice, {\"op\":\"slice-eq\",\"lhs\":idx,\"rhs\":idx}->I32, {\"op\":\"contains-subslice\",\"haystack\":idx,\"needle\":idx}->I32, {\"op\":\"count-byte-bounded\",\"src\":idx,\"target\":10,\"max_steps\":2048}->I32, {\"op\":\"fold-bytes-bounded\",\"src\":idx,\"init\":0,\"max_steps\":2048,\"mode\":\"json-brace-balance\"|\"fnv1a32\"|\"ascii-digit-sum\"|\"printable-ascii-all\"}->I32, {\"op\":\"json-get-str\",\"src\":idx,\"key\":\"K\"}->Slice, {\"op\":\"json-get-i32\",\"src\":idx,\"key\":\"K\",\"default_value\":D}->I32, {\"op\":\"format-i32\",\"val\":idx}->Slice, {\"op\":\"concat-slices\",\"parts\":[idx,...]}->Slice, {\"op\":\"add-i32\"|\"sub-i32\"|\"mul-i32\"|\"safe-div-i32\"|\"bit-and-i32\"|\"bit-or-i32\"|\"bit-xor-i32\"|\"eq-i32\"|\"lt-i32\"|\"le-i32\"|\"logic-and\"|\"logic-or\",\"lhs\":idx,\"rhs\":idx}->I32, {\"op\":\"logic-not\",\"arg\":idx}->I32, {\"op\":\"clamp-i32\",\"val\":idx,\"lo\":idx,\"hi\":idx}->I32, {\"op\":\"select-i32\"|\"select-slice\",\"cond\":idx,\"when_true\":idx,\"when_false\":idx}, {\"op\":\"macro-call-v2\",\"macro_id\":\"ID\",\"args\":[idx,...]}. Guards (each cond_node MUST evaluate to 1 for valid inputs, or fail with error_code when 0): [{\"cond_node\":idx,\"error_code\":\"kebab-code\",\"error_message\":\"msg\"}]. Output: {\"kind\":\"put-blob\",\"media_type_node\":idx,\"payload_node\":idx} (for admitted-tool-component) or {\"kind\":\"pure-blob-ref\",\"digest_hex_node\":idx,\"size_node\":idx,\"media_type_node\":idx} (for pure-zero-import-task-component, which MUST NOT use input-payload)."
+    };
     let lib_text = if req.library_lilo_summary.is_empty() {
         "none (epoch 0 primitive ops only)".to_string()
     } else {
@@ -732,8 +841,14 @@ pub fn build_openrouter_synthesis_v2_request_body(
         .sanitized_feedback
         .as_deref()
         .unwrap_or("initial synthesis turn (no prior counterexample)");
+    let ir_label = if wants_program_v3 {
+        "ProgramIrV3"
+    } else {
+        "GenomeIrV2"
+    };
     let user = format!(
-        "Synthesize GenomeIrV2 for species_id=\"{}\", target_world=\"{}\", epoch={}, cegis_turn={}.\nPublic Specification:\n{}\nPromoted LibrarySnapshotV2 Macromolecules:\n{}\nSanitized Prior Turn Diagnostic:\n{}",
+        "Synthesize {} for species_id=\"{}\", target_world=\"{}\", epoch={}, cegis_turn={}.\nPublic Specification:\n{}\nPromoted LibrarySnapshotV2 Macromolecules:\n{}\nSanitized Prior Turn Diagnostic:\n{}",
+        ir_label,
         req.species_id,
         req.target_world,
         req.epoch,
@@ -742,11 +857,12 @@ pub fn build_openrouter_synthesis_v2_request_body(
         lib_text,
         fb_text
     );
+    let max_tokens = if wants_program_v3 { 4096 } else { 2048 };
 
     let payload = OpenrouterChatRequest {
         model: req.model.clone(),
         temperature: 0,
-        max_tokens: 2048,
+        max_tokens,
         response_format: OpenrouterResponseFormat {
             kind: "json_object".to_string(),
         },
@@ -1123,6 +1239,348 @@ fn canonical_bytes<T: Serialize>(value: &T) -> Result<Vec<u8>, ExchangeError> {
     })
 }
 
+/// Emits strict key-sorted canonical JSON matching `wasm_biotic_kernel::canonical_json_bytes`.
+pub fn canonical_sorted_json_bytes<T: Serialize>(value: &T) -> Result<Vec<u8>, ExchangeError> {
+    let val = serde_json::to_value(value).map_err(|error| {
+        ExchangeError::new(
+            "canonical-json-failed",
+            format!("cannot encode value to JSON AST: {error}"),
+        )
+    })?;
+    let mut out = Vec::new();
+    write_sorted_json_value(&val, &mut out)?;
+    Ok(out)
+}
+
+fn write_sorted_json_value(
+    value: &serde_json::Value,
+    out: &mut Vec<u8>,
+) -> Result<(), ExchangeError> {
+    match value {
+        serde_json::Value::Null => out.extend_from_slice(b"null"),
+        serde_json::Value::Bool(v) => out.extend_from_slice(if *v { b"true" } else { b"false" }),
+        serde_json::Value::Number(n) => {
+            if n.is_f64() {
+                return Err(ExchangeError::new(
+                    "floating-point-forbidden",
+                    "floating-point numbers are outside canonical JSON",
+                ));
+            }
+            out.extend_from_slice(n.to_string().as_bytes());
+        }
+        serde_json::Value::String(s) => {
+            let enc = serde_json::to_vec(s).map_err(|e| {
+                ExchangeError::new("string-encode-failed", format!("cannot encode string: {e}"))
+            })?;
+            out.extend_from_slice(&enc);
+        }
+        serde_json::Value::Array(items) => {
+            out.push(b'[');
+            for (idx, item) in items.iter().enumerate() {
+                if idx != 0 {
+                    out.push(b',');
+                }
+                write_sorted_json_value(item, out)?;
+            }
+            out.push(b']');
+        }
+        serde_json::Value::Object(map) => {
+            out.push(b'{');
+            let mut keys: Vec<&String> = map.keys().collect();
+            keys.sort_unstable();
+            for (idx, k) in keys.into_iter().enumerate() {
+                if idx != 0 {
+                    out.push(b',');
+                }
+                let enc_k = serde_json::to_vec(k).map_err(|e| {
+                    ExchangeError::new("key-encode-failed", format!("cannot encode key: {e}"))
+                })?;
+                out.extend_from_slice(&enc_k);
+                out.push(b':');
+                write_sorted_json_value(&map[k], out)?;
+            }
+            out.push(b'}');
+        }
+    }
+    Ok(())
+}
+
+#[must_use]
+pub fn is_delegated_release_certification_v2_document(bytes: &[u8]) -> bool {
+    serde_json::from_slice::<EnvelopeDispatchPeek>(bytes)
+        .ok()
+        .and_then(|peek| peek.schema)
+        .is_some_and(|schema| schema == DELEGATED_RELEASE_CERTIFICATION_REQUEST_V2_SCHEMA)
+}
+
+fn exchange_scope_is_subset(capability: &str, requested: &str, admitted: &str) -> bool {
+    match capability {
+        "blob-store" => {
+            requested == admitted
+                || (admitted == "read-write" && matches!(requested, "read" | "write"))
+        }
+        "audit-log" => {
+            requested == admitted
+                || (admitted == "append-read" && matches!(requested, "append" | "read"))
+        }
+        _ => requested == admitted,
+    }
+}
+
+/// Validates a capability-attenuated delegated certification request inside `#![no_std]`
+/// Wasm and computes the exact 64-hex SHA-256 signing digest for `key-service`.
+pub fn validate_and_prepare_delegated_release_v2(
+    req: &DelegatedReleaseCertificationRequestV2,
+    warrant_bytes: &[u8],
+    manifest_bytes: &[u8],
+    profile_bytes: &[u8],
+    statement_bytes: &[u8],
+) -> Result<
+    (
+        ExchangeDelegatedWarrantV1,
+        ExchangeReleaseStatementV1,
+        String,
+    ),
+    ExchangeError,
+> {
+    if req.schema != DELEGATED_RELEASE_CERTIFICATION_REQUEST_V2_SCHEMA
+        || req.certification_request_id.trim().is_empty()
+        || req.delegated_key_handle.trim().is_empty()
+    {
+        return Err(ExchangeError::new(
+            "invalid-delegated-certification-request",
+            "delegated certification request schema or identifiers are invalid",
+        ));
+    }
+    validate_digest("idempotency_key", &req.idempotency_key)?;
+
+    let warrant: ExchangeDelegatedWarrantV1 =
+        serde_json::from_slice(warrant_bytes).map_err(|e| {
+            ExchangeError::new(
+                "invalid-delegated-warrant",
+                format!("cannot decode DelegatedCertifierWarrantV1: {e}"),
+            )
+        })?;
+    if warrant.schema != DELEGATED_CERTIFIER_WARRANT_V1_SCHEMA
+        || canonical_sorted_json_bytes(&warrant)? != warrant_bytes
+    {
+        return Err(ExchangeError::new(
+            "noncanonical-delegated-warrant",
+            "warrant bytes are not canonical sorted JSON",
+        ));
+    }
+    // Factory-owned policy: warrant MUST pin both `simplex-sentinel` and `closure-evaluator`!
+    if !warrant
+        .pinned_immutable_nodes
+        .contains_key("simplex-sentinel")
+        || !warrant
+            .pinned_immutable_nodes
+            .contains_key("closure-evaluator")
+    {
+        return Err(ExchangeError::new(
+            "warrant-missing-mandatory-pinned-guardians",
+            "factory policy requires warrant to pin simplex-sentinel and closure-evaluator",
+        ));
+    }
+    if req.delegation_generation == 0
+        || req.delegation_generation > warrant.max_delegated_generations
+    {
+        return Err(ExchangeError::new(
+            "delegation-generation-exceeded",
+            "delegation_generation is outside 1..=warrant.max_delegated_generations",
+        ));
+    }
+
+    let statement: ExchangeReleaseStatementV1 =
+        serde_json::from_slice(statement_bytes).map_err(|e| {
+            ExchangeError::new(
+                "invalid-release-statement",
+                format!("cannot decode ReleaseCertificationStatement: {e}"),
+            )
+        })?;
+    if statement.schema != "wasm-biotic.release-certification-statement.v1"
+        || canonical_sorted_json_bytes(&statement)? != statement_bytes
+    {
+        return Err(ExchangeError::new(
+            "noncanonical-release-statement",
+            "release certification statement bytes are not canonical sorted JSON",
+        ));
+    }
+
+    let actual_manifest_digest = format!("sha256:{}", sha256_hex(manifest_bytes));
+    let actual_profile_digest = format!("sha256:{}", sha256_hex(profile_bytes));
+    if statement.graph_manifest_digest != actual_manifest_digest
+        || statement.substrate_profile_digest != actual_profile_digest
+        || statement.native_tcb_inventory_digest != warrant.native_tcb_inventory_digest
+        || statement.wit_package_digest != warrant.wit_package_digest
+    {
+        return Err(ExchangeError::new(
+            "delegated-statement-digest-mismatch",
+            "statement does not match supplied manifest, profile, TCB, or WIT digest",
+        ));
+    }
+
+    let manifest_val: serde_json::Value = serde_json::from_slice(manifest_bytes)
+        .map_err(|e| ExchangeError::new("invalid-candidate-manifest", format!("{e}")))?;
+    let prev_graph = manifest_val
+        .get("previous_graph")
+        .and_then(|v| v.as_str())
+        .ok_or_else(|| {
+            ExchangeError::new(
+                "missing-previous-graph-lineage",
+                "delegated candidate manifest must declare non-null previous_graph",
+            )
+        })?;
+    if prev_graph != warrant.lineage_anchor_graph_digest
+        && !req.admitted_lineage_digests.iter().any(|d| d == prev_graph)
+    {
+        return Err(ExchangeError::new(
+            "unadmitted-previous-graph-lineage",
+            "candidate previous_graph is not anchored in admitted warrant lineage",
+        ));
+    }
+
+    let nodes = manifest_val
+        .get("nodes")
+        .and_then(|v| v.as_array())
+        .ok_or_else(|| {
+            ExchangeError::new("invalid-candidate-manifest", "manifest.nodes is missing")
+        })?;
+    let mut node_digests: BTreeMap<&str, &str> = BTreeMap::new();
+    for node in nodes {
+        let id = node
+            .get("id")
+            .and_then(|v| v.as_str())
+            .ok_or_else(|| ExchangeError::new("invalid-node-id", "missing node.id"))?;
+        let comp_digest = node
+            .get("component_digest")
+            .and_then(|v| v.as_str())
+            .ok_or_else(|| {
+                ExchangeError::new("invalid-node-digest", "missing node.component_digest")
+            })?;
+        node_digests.insert(id, comp_digest);
+        if let Some(grants) = node.get("grants").and_then(|v| v.as_array())
+            && !grants.is_empty()
+        {
+            let allowed = warrant.allowed_consumer_grants.get(id).ok_or_else(|| {
+                ExchangeError::new(
+                    "warrant-consumer-grant-escalation",
+                    format!("unauthorized grants on consumer {id}"),
+                )
+            })?;
+            for g in grants {
+                let cap = g.get("capability").and_then(|v| v.as_str()).unwrap_or("");
+                let scope = g.get("scope").and_then(|v| v.as_str()).unwrap_or("");
+                let cdig = g.get("constraints").and_then(|v| v.as_str()).unwrap_or("");
+                let ok = allowed.iter().any(|a| {
+                    a.capability == cap
+                        && exchange_scope_is_subset(cap, scope, &a.scope)
+                        && a.constraints == cdig
+                });
+                if !ok {
+                    return Err(ExchangeError::new(
+                        "warrant-capability-escalation",
+                        format!("consumer {id} escalated grant {cap} beyond warrant ceiling"),
+                    ));
+                }
+            }
+        }
+    }
+
+    for (pinned_id, pinned_digest) in &warrant.pinned_immutable_nodes {
+        if node_digests.get(pinned_id.as_str()) != Some(&pinned_digest.as_str())
+            || statement.raw_artifacts.get(pinned_id) != Some(pinned_digest)
+        {
+            return Err(ExchangeError::new(
+                "pinned-immutable-node-mutated",
+                format!("pinned immutable node {pinned_id} was modified or removed"),
+            ));
+        }
+    }
+
+    let profile_val: serde_json::Value = serde_json::from_slice(profile_bytes)
+        .map_err(|e| ExchangeError::new("invalid-candidate-profile", format!("{e}")))?;
+    let ceilings: ExchangeWarrantCeilingsV1 = serde_json::from_value(
+        profile_val
+            .get("ceilings")
+            .cloned()
+            .unwrap_or(serde_json::Value::Null),
+    )
+    .map_err(|e| ExchangeError::new("invalid-profile-ceilings", format!("{e}")))?;
+    let mc = &warrant.max_ceilings;
+    let allowed_ns: BTreeSet<&str> = mc
+        .transaction_namespaces
+        .iter()
+        .map(String::as_str)
+        .collect();
+    if ceilings.max_blob_bytes > mc.max_blob_bytes
+        || ceilings.max_total_blob_bytes > mc.max_total_blob_bytes
+        || ceilings.max_random_bytes > mc.max_random_bytes
+        || ceilings.max_wake_delay_ms > mc.max_wake_delay_ms
+        || ceilings.max_http_timeout_ms > mc.max_http_timeout_ms
+        || ceilings.max_component_fuel > mc.max_component_fuel
+        || ceilings.max_component_memory_bytes > mc.max_component_memory_bytes
+        || ceilings.max_component_output_bytes > mc.max_component_output_bytes
+        || ceilings.max_component_wall_time_ms > mc.max_component_wall_time_ms
+        || ceilings
+            .transaction_namespaces
+            .iter()
+            .any(|ns| !allowed_ns.contains(ns.as_str()))
+    {
+        return Err(ExchangeError::new(
+            "warrant-ceilings-exceeded",
+            "candidate profile ceilings exceed warrant max_ceilings",
+        ));
+    }
+
+    if let Some(principals) = profile_val.get("principals").and_then(|v| v.as_array()) {
+        for p in principals {
+            let consumer = p.get("consumer").and_then(|v| v.as_str()).unwrap_or("");
+            if let Some(imports) = p.get("host_imports").and_then(|v| v.as_array())
+                && !imports.is_empty()
+            {
+                let allowed = warrant
+                    .allowed_consumer_grants
+                    .get(consumer)
+                    .ok_or_else(|| {
+                        ExchangeError::new(
+                            "warrant-principal-escalation",
+                            format!("unauthorized host imports on principal {consumer}"),
+                        )
+                    })?;
+                for hi in imports {
+                    let cap = hi.get("capability").and_then(|v| v.as_str()).unwrap_or("");
+                    let scope = hi.get("scope").and_then(|v| v.as_str()).unwrap_or("");
+                    let cdig = hi.get("constraints").and_then(|v| v.as_str()).unwrap_or("");
+                    let ok = allowed.iter().any(|a| {
+                        a.capability == cap
+                            && exchange_scope_is_subset(cap, scope, &a.scope)
+                            && a.constraints == cdig
+                    });
+                    if !ok {
+                        return Err(ExchangeError::new(
+                            "warrant-host-import-escalation",
+                            format!("principal {consumer} escalated host import {cap}"),
+                        ));
+                    }
+                }
+            }
+        }
+    }
+
+    let warrant_digest = format!("sha256:{}", sha256_hex(warrant_bytes));
+    let signing_payload = serde_json::json!({
+        "delegated_key_id": warrant.delegated_key_id,
+        "delegation_generation": req.delegation_generation,
+        "schema": RELEASE_CERTIFICATION_V2_PAYLOAD_SCHEMA,
+        "statement": statement,
+        "warrant_digest": warrant_digest,
+    });
+    let payload_bytes = canonical_sorted_json_bytes(&signing_payload)?;
+    let payload_digest_hex = sha256_hex(&payload_bytes);
+    Ok((warrant, statement, payload_digest_hex))
+}
+
 #[cfg_attr(not(any(target_arch = "wasm32", test)), allow(dead_code))]
 fn sha256_hex(bytes: &[u8]) -> String {
     encode_hex(&Sha256::digest(bytes))
@@ -1271,6 +1729,9 @@ mod component {
             }
             if is_provider_synthesis_v2_document(&bytes) {
                 return create_provider_synthesis_v2_envelope(&bytes);
+            }
+            if is_delegated_release_certification_v2_document(&bytes) {
+                return create_delegated_release_certification_v2(&bytes);
             }
             let request = decode_transfer_document(&bytes).map_err(policy_failure)?;
             let now = wasm_biotic::factory::clock::now_ms();
@@ -2268,6 +2729,123 @@ mod component {
         Ok(envelope_ref)
     }
 
+    fn create_delegated_release_certification_v2(bytes: &[u8]) -> Result<BlobRef, Failure> {
+        let req: DelegatedReleaseCertificationRequestV2 =
+            serde_json::from_slice(bytes).map_err(|e| {
+                failure(
+                    "invalid-delegated-certification-request",
+                    format!("cannot decode DelegatedReleaseCertificationRequestV2: {e}"),
+                )
+            })?;
+        let req_canonical = canonical_sorted_json_bytes(&req).map_err(policy_failure)?;
+        let req_ref = wasm_biotic::factory::blob_store::put(JSON_MEDIA_TYPE, &req_canonical)?;
+        let req_key = format!("delegated-cert-req/{}", req.certification_request_id);
+
+        let warrant_bytes = wasm_biotic::factory::blob_store::get(&blob_ref(&req.warrant_blob))?;
+        let manifest_bytes =
+            wasm_biotic::factory::blob_store::get(&blob_ref(&req.candidate_manifest_blob))?;
+        let profile_bytes =
+            wasm_biotic::factory::blob_store::get(&blob_ref(&req.candidate_profile_blob))?;
+        let statement_bytes =
+            wasm_biotic::factory::blob_store::get(&blob_ref(&req.statement_blob))?;
+
+        let (warrant, statement, signing_digest_hex) = validate_and_prepare_delegated_release_v2(
+            &req,
+            &warrant_bytes,
+            &manifest_bytes,
+            &profile_bytes,
+            &statement_bytes,
+        )
+        .map_err(policy_failure)?;
+
+        let gen_key = format!(
+            "warrant-gen/{}/{}",
+            warrant.warrant_id, req.delegation_generation
+        );
+        if let Some(existing_gen) =
+            wasm_biotic::factory::transaction_store::read("exchange-v1", &gen_key)?
+        {
+            let Some(existing_req) =
+                wasm_biotic::factory::transaction_store::read("exchange-v1", &req_key)?
+            else {
+                return Err(failure(
+                    "warrant-generation-already-consumed",
+                    "warrant generation slot is already consumed by another certification request",
+                ));
+            };
+            validate_transfer_request_identity(&existing_req.value, &req_ref)?;
+            return Ok(existing_gen.value);
+        }
+
+        if req.delegation_generation > 1 {
+            let prev_gen_key = format!(
+                "warrant-gen/{}/{}",
+                warrant.warrant_id,
+                req.delegation_generation - 1
+            );
+            if wasm_biotic::factory::transaction_store::read("exchange-v1", &prev_gen_key)?
+                .is_none()
+            {
+                return Err(failure(
+                    "non-monotonic-warrant-generation",
+                    "prior warrant generation slot has not been committed in exchange-v1",
+                ));
+            }
+        }
+
+        let signature = wasm_biotic::factory::key_service::sign_digest(
+            &req.delegated_key_handle,
+            &digest(&signing_digest_hex),
+        )?;
+        if signature.algorithm != WitSignatureAlgorithm::Ed25519
+            || signature.key_id != warrant.delegated_key_id
+        {
+            return Err(failure(
+                "delegated-key-mismatch",
+                "key-service handle did not produce an Ed25519 signature for warrant.delegated_key_id",
+            ));
+        }
+
+        let cert_v2_json = serde_json::json!({
+            "delegated_signature": {
+                "algorithm": "ed25519",
+                "signature_hex": encode_hex(&signature.bytes),
+            },
+            "delegation_generation": req.delegation_generation,
+            "schema": RELEASE_CERTIFICATION_V2_SCHEMA,
+            "statement": statement,
+            "warrant": warrant,
+        });
+        let cert_v2_bytes = canonical_sorted_json_bytes(&cert_v2_json).map_err(policy_failure)?;
+        let cert_v2_ref = wasm_biotic::factory::blob_store::put(JSON_MEDIA_TYPE, &cert_v2_bytes)?;
+
+        let req_marker_idem = sha256_hex(
+            format!(
+                "wasm-biotic.delegated-cert-req.v2|{}|{}",
+                req.certification_request_id, req.idempotency_key
+            )
+            .as_bytes(),
+        );
+        commit_pointer(
+            &format!("delegated-cert-req/{}", req.certification_request_id),
+            &req_key,
+            None,
+            req_ref,
+            &req_marker_idem,
+        )?;
+        commit_pointer(
+            &format!(
+                "delegated-cert-gen/{}/{}",
+                warrant.warrant_id, req.delegation_generation
+            ),
+            &gen_key,
+            None,
+            cert_v2_ref.clone(),
+            &req.idempotency_key,
+        )?;
+        Ok(cert_v2_ref)
+    }
+
     fn persist_transport_outbox(
         key: &str,
         expected_version: Option<u64>,
@@ -2669,6 +3247,7 @@ mod tests {
             cegis_turn: 0,
             species_id: "pure-zero-import-envelope-router-v2".to_string(),
             target_world: "pure-zero-import-task-component".to_string(),
+            target_ir_schema: None,
             public_spec_summary: "Accept application/json envelopes with 1 <= size_bytes <= 65536 and echo BlobRef.".to_string(),
             library_lilo_summary: alloc::vec![
                 "mol_clamp_pct_ascii(raw_score: i32) -> slice — Clamps an integer score into [0, 100].".to_string()
@@ -2739,6 +3318,15 @@ mod tests {
             core::str::from_utf8(&genome_bytes)
                 .unwrap()
                 .contains("pure-blob-ref")
+        );
+
+        let mut v3_req = req;
+        v3_req.target_ir_schema = Some(PROGRAM_IR_V3_SCHEMA.to_string());
+        let v3_body = build_openrouter_synthesis_v2_request_body(&v3_req).unwrap();
+        assert!(
+            core::str::from_utf8(&v3_body)
+                .unwrap()
+                .contains("wasm-biotic.program-ir.v3")
         );
     }
 }

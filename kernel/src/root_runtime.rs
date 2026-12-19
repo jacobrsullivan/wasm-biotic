@@ -1320,11 +1320,12 @@ impl RootAdmission {
             mechanisms.root_certification_digests(manifest_digest)?;
         let validation_report = stored_content(mechanisms, validation_report_digest)?;
         let release_certification = stored_content(mechanisms, release_certification_digest)?;
-        let certificate =
-            SignedReleaseCertification::from_canonical_bytes(&release_certification.bytes)?;
+        let certificate = crate::ReleaseCertificationEnvelope::from_canonical_bytes(
+            &release_certification.bytes,
+        )?;
         let certified_kernel_tcb_inventory = stored_content(
             mechanisms,
-            certificate.statement.native_tcb_inventory_digest,
+            certificate.statement().native_tcb_inventory_digest,
         )?;
 
         let mut source_components = Vec::new();
@@ -1522,14 +1523,23 @@ fn verify_release_certification(
         &admission.evidence.certified_kernel_tcb_inventory,
         "certified kernel TCB inventory",
     )?;
-    let certificate = SignedReleaseCertification::from_canonical_bytes(
+    let envelope = crate::ReleaseCertificationEnvelope::from_canonical_bytes(
         &admission.evidence.release_certification.bytes,
     )?;
-    certificate.verify_signature(&mechanisms.require_certifier_trust()?)?;
-    if certificate.statement.native_tcb_inventory_digest
+    let trust = mechanisms.require_certifier_trust()?;
+    match &envelope {
+        crate::ReleaseCertificationEnvelope::V1(certificate) => {
+            certificate.verify_signature(&trust)?;
+        }
+        crate::ReleaseCertificationEnvelope::V2(certificate_v2) => {
+            certificate_v2.verify_signatures(&trust)?;
+            verify_delegated_warrant_attenuation(admission, validated, mechanisms, certificate_v2)?;
+        }
+    }
+    let statement = envelope.statement();
+    if statement.native_tcb_inventory_digest
         != admission.evidence.certified_kernel_tcb_inventory.digest
-        || certificate.statement.native_tcb_inventory_digest
-            != compiled_native_tcb_inventory_digest()
+        || statement.native_tcb_inventory_digest != compiled_native_tcb_inventory_digest()
     {
         return Err(KernelError::InvalidConfiguration(
             "release certification does not bind the packaged compiled kernel TCB inventory"
@@ -1552,10 +1562,10 @@ fn verify_release_certification(
         composition_configuration_digests: artifact_set.composition_configuration_digests.clone(),
         constraint_digests: artifact_set.constraint_digests.clone(),
         validation_report_digest: admission.evidence.validation_report.digest,
-        validator_identity: certificate.statement.validator_identity.clone(),
-        validator_version: certificate.statement.validator_version.clone(),
+        validator_identity: statement.validator_identity.clone(),
+        validator_version: statement.validator_version.clone(),
     };
-    if certificate.statement != expected {
+    if statement != &expected {
         return Err(KernelError::InvalidConfiguration(
             "release certification does not exactly bind the admitted content set".to_string(),
         ));
@@ -1564,6 +1574,136 @@ fn verify_release_certification(
         admission.evidence.validation_report.digest,
         admission.evidence.release_certification.digest,
     ))
+}
+
+fn verify_delegated_warrant_attenuation(
+    admission: &RootAdmission,
+    validated: &ValidatedLaunch,
+    mechanisms: &LocalMechanisms,
+    certificate: &crate::SignedReleaseCertificationV2,
+) -> Result<(), KernelError> {
+    let warrant = &certificate.warrant;
+    let artifact_set = &validated.certification_closure;
+    if warrant.native_tcb_inventory_digest != compiled_native_tcb_inventory_digest()
+        || warrant.wit_package_digest != artifact_set.wit_package_digest
+    {
+        return Err(KernelError::InvalidConfiguration(
+            "delegated warrant TCB or WIT package digest differs from admitted target".to_string(),
+        ));
+    }
+    let manifest: LaunchManifest =
+        parse_canonical_json(&admission.manifest_bytes, "graph manifest")?;
+    let previous = manifest.previous_graph.ok_or_else(|| {
+        KernelError::InvalidConfiguration(
+            "delegated release manifest must declare a non-null previous_graph lineage".to_string(),
+        )
+    })?;
+    if previous != warrant.lineage_anchor_graph_digest
+        && !mechanisms.has_admitted_graph(previous)?
+    {
+        return Err(KernelError::InvalidConfiguration(
+            "delegated release previous_graph is neither the warrant lineage anchor nor an admitted graph"
+                .to_string(),
+        ));
+    }
+
+    let node_by_id: BTreeMap<&str, &LaunchNode> = manifest
+        .nodes
+        .iter()
+        .map(|node| (node.id.as_str(), node))
+        .collect();
+    for (pinned_id, pinned_digest) in &warrant.pinned_immutable_nodes {
+        let Some(node) = node_by_id.get(pinned_id.as_str()) else {
+            return Err(KernelError::InvalidConfiguration(format!(
+                "delegated release removed warrant-pinned immutable node '{pinned_id}'"
+            )));
+        };
+        if node.component_digest != *pinned_digest
+            || artifact_set.raw_artifacts.get(pinned_id) != Some(pinned_digest)
+        {
+            return Err(KernelError::InvalidConfiguration(format!(
+                "delegated release mutated warrant-pinned immutable node '{pinned_id}'"
+            )));
+        }
+    }
+
+    let profile = admission.verified_substrate_profile()?;
+    let ceilings = &profile.ceilings;
+    let ceiling_cap = &warrant.max_ceilings;
+    let allowed_ns: BTreeSet<&str> = ceiling_cap
+        .transaction_namespaces
+        .iter()
+        .map(String::as_str)
+        .collect();
+    if ceilings.max_blob_bytes > ceiling_cap.max_blob_bytes
+        || ceilings.max_total_blob_bytes > ceiling_cap.max_total_blob_bytes
+        || ceilings.max_random_bytes > ceiling_cap.max_random_bytes
+        || ceilings.max_wake_delay_ms > ceiling_cap.max_wake_delay_ms
+        || ceilings.max_http_timeout_ms > ceiling_cap.max_http_timeout_ms
+        || ceilings.max_component_fuel > ceiling_cap.max_component_fuel
+        || ceilings.max_component_memory_bytes > ceiling_cap.max_component_memory_bytes
+        || ceilings.max_component_output_bytes > ceiling_cap.max_component_output_bytes
+        || ceilings.max_component_wall_time_ms > ceiling_cap.max_component_wall_time_ms
+        || ceilings
+            .transaction_namespaces
+            .iter()
+            .any(|ns| !allowed_ns.contains(ns.as_str()))
+    {
+        return Err(KernelError::InvalidConfiguration(
+            "delegated release substrate ceilings exceed warrant max_ceilings".to_string(),
+        ));
+    }
+
+    for node in &manifest.nodes {
+        if node.grants.is_empty() {
+            continue;
+        }
+        let Some(allowed_grants) = warrant.allowed_consumer_grants.get(&node.id) else {
+            return Err(KernelError::InvalidConfiguration(format!(
+                "delegated release grants capabilities to unauthorized consumer '{}'",
+                node.id
+            )));
+        };
+        for grant in &node.grants {
+            let covered = allowed_grants.iter().any(|allowed| {
+                allowed.capability == grant.capability
+                    && scope_is_subset(&grant.capability, &grant.scope, &allowed.scope)
+                    && allowed.constraints == grant.constraints
+            });
+            if !covered {
+                return Err(KernelError::InvalidConfiguration(format!(
+                    "delegated release escalates capability '{}' on consumer '{}' beyond warrant ceiling",
+                    grant.capability, node.id
+                )));
+            }
+        }
+    }
+
+    for principal in &profile.principals {
+        if principal.host_imports.is_empty() {
+            continue;
+        }
+        let Some(allowed_grants) = warrant.allowed_consumer_grants.get(&principal.consumer) else {
+            return Err(KernelError::InvalidConfiguration(format!(
+                "delegated release binds host imports to unauthorized principal '{}'",
+                principal.consumer
+            )));
+        };
+        for host_import in &principal.host_imports {
+            let covered = allowed_grants.iter().any(|allowed| {
+                allowed.capability == host_import.capability
+                    && scope_is_subset(&host_import.capability, &host_import.scope, &allowed.scope)
+                    && allowed.constraints == host_import.constraints
+            });
+            if !covered {
+                return Err(KernelError::InvalidConfiguration(format!(
+                    "delegated release escalates host import '{}' on principal '{}' beyond warrant ceiling",
+                    host_import.capability, principal.consumer
+                )));
+            }
+        }
+    }
+    Ok(())
 }
 
 #[derive(Clone, Debug, Default)]

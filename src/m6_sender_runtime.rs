@@ -5415,6 +5415,11 @@ mod tests {
                 .collect();
             entries.sort_by_key(|entry| entry.file_name());
             for entry in entries {
+                if entry.file_name().to_str().is_some_and(|name| {
+                    name.starts_with(".supervisor-state.json-") && name.ends_with(".tmp")
+                }) {
+                    continue;
+                }
                 let path = entry.path();
                 let kind = entry.file_type().expect("snapshot type");
                 if kind.is_dir() {

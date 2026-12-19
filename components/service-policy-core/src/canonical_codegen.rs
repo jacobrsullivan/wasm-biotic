@@ -3959,7 +3959,7 @@ fn build_blob_store_fixup_core_module() -> Vec<u8> {
     m
 }
 
-fn wrap_core_module_as_task_component(core_main: &[u8], imports_blob: bool) -> Vec<u8> {
+pub(crate) fn wrap_core_module_as_task_component(core_main: &[u8], imports_blob: bool) -> Vec<u8> {
     let mut comp = Vec::with_capacity(core_main.len() + 1200);
     comp.extend_from_slice(&[0x00, 0x61, 0x73, 0x6d, 0x0d, 0x00, 0x01, 0x00]);
 
