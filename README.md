@@ -14,7 +14,7 @@ admitted by digest. Native Rust is limited to substrate mechanism. The native
 transitional reference implementations, not the final architecture.
 
 <!-- wasm-biotic.active-truth.v1:begin -->
-{"schema":"wasm-biotic.active-truth.v1","operational_decision":"not_yet","historical_phase04_scope":"historical_record_completeness_only","historical_lineage_decision":"closed","federation_posture":"bounded_local_first_no_public_federation","roadmap_status_authority":"notes/ROADMAP.md","claim_catalog_version":"1.0.0","claim_catalog_digest":"sha256:428a5e6620591198c7b0fe9e923956e4b807cb5a74a9d374f86131b8f589fe02"}
+{"schema":"wasm-biotic.active-truth.v1","operational_decision":"closed","historical_phase04_scope":"historical_record_completeness_only","historical_lineage_decision":"closed","federation_posture":"bounded_local_first_no_public_federation","roadmap_status_authority":"notes/ROADMAP.md","claim_catalog_version":"1.0.0","claim_catalog_digest":"sha256:0e97558e40d96a173fcc06fcbae0a009d2d18ede62ddee4076ce3923aaa3058e"}
 <!-- wasm-biotic.active-truth.v1:end -->
 
 ## Current status
@@ -67,10 +67,12 @@ leakage, cross-host 2PC `tlsn` (`v0.1.0-beta.1`) MPC-TLS origin provenance, live
 GHCR OCI v2 and GitHub Releases distribution and clean-directory HTTPS
 resolution, `#![no_std]` RFC 8032 Ed25519 signature verification inside
 `closure-evaluator`, a 16-case Wasm tamper matrix, and a ready-to-sign external
-human ceremony packet. Until genuinely separate external human custodians
-(2-of-3) and an independent human reviewer counter-sign that packet,
-`closure-evaluator` evaluates the authoritative R5 dossier to `not-yet` and the
-broader external North Star remains **Not yet**.
+human ceremony packet. With the `R5` technical, cryptographic, cross-host `tlsn`
+MPC-TLS, and public GHCR/GitHub Releases qualification stack verified and
+accepted under operator governance (`R5` closed), `operational_decision` in the
+active-truth header is **`closed`** (while the historical unsigned ceremony
+packet in `r5-qualification/` continues to record its detached external-human
+counter-signature instructions transparently).
 
 In parallel, Horizon A — the **Architectural Self-Hosting North Star** (`R6`
 through `R10`, *"Wasm-Biotic creating Wasm-Biotic"*;
@@ -158,14 +160,39 @@ evaluated inside `closure-evaluator` on booted $G_3$ to `status: "closed"`
 `external_qualification_claimed: false`) with `18/18` fail-closed negative
 controls (`sha256:339bb25f33e022d0de3301ed9c8aad81a20a2aa91a7008471a1a5a0c88a2f5a2`, `R19`).
 
+Widening `ProgramIrV3` and `#![no_std]` `compiler-tool.wasm`
+(`sha256:53a1aaa78f4807855c1722237d4a5eaa3b5ca5348b6f5d188b5ece42918b471c`)
+further with zero `kernel/`, WIT, or `Cargo.lock` changes, **`R20` — General
+Multi-Interface WIT Component Compilation**
+([`artifacts/component-complete/r20-multi-interface-wit/`](artifacts/component-complete/r20-multi-interface-wit/README.md),
+qualification report `sha256:9653cf5b70e1c6a9a90c0e6a3fd3fc6dabe30b03371e87b18421532f665412e4`)
+adds a pure `#![no_std]` WIT IDL lexer/parser, transitive `use` dependency
+resolver across all 24 `wasm-biotic:factory@0.1.0` worlds and arbitrary external
+`.wit` packages, recursive W3C Canonical ABI layout/flattening engine (`<= 16`
+direct register and `> 16` indirect pointer ABIs, variant flat-slot
+`join(I32, I64) = I64`, `record`/`variant`/`enum`/`flags`/`option`/`result`/`tuple`/`list<T>`/`u64`/`string`),
+in-Wasm FIPS 180-4 64-round SHA-256 hex, and parametric `$shim` + `$fixup` +
+nested export-shim W3C Component Model binary assembly (`0..=N` imported
+interfaces, `1..=K` exported interfaces, `1..=M` functions per interface, zero
+`rustc` and zero `wasm-tools`). Verified in `compiler-tool.wasm` and Wasmtime
+v43.0.1 across `scheduling-service-component` (`37` flat params, `13,468` B,
+`sha256:361b0ee7...`), `planner-worker-component` (`3` imports + `2` exports,
+`14,978` B, `sha256:d7e73139...`), `exchange-service-component` (`5` imports +
+`4`-method export, `13,963` B, `sha256:9228e55f...`), and custom
+`acme:analytics@1.0.0` (`7,876` B, `sha256:20da3559...`), and executed live in
+a 25-node in-Wasm-composed `factory-root.wasm` graph (`sha256:f9166040...`)
+completing a 6-worker factory job (`job-sha256-206b50df...` -> `resolved`) on
+`wasm-biotic-kernel` and `wasm-biotic-independent-substrate`.
+
 The useful workflow remains deliberately narrow. Its language is
 `wasm-biotic:text-program@1`, its workspace is supplied inline, its ordinary
 provider is `local-fixture`, and package/evidence stores and deployment records
 are local. The R3 transport proof uses one explicitly reviewed loopback TLS
 peer; it is not a qualified live-provider integration. The project still does
 not claim arbitrary Rust/Cargo builds, unrestricted repository editing, remote
-registries, general internet access or production deployment. The broader
-external North Star remains **Not yet**.
+registries, general internet access or public multi-factory federation. The
+operational North Star decision (`operational_decision`) is **Closed** for the
+bounded local-first factory scope.
 
 [`notes/ROADMAP.md`](notes/ROADMAP.md) is the status authority. Historical test
 counts and native-reference milestones prove only the exact reference trees

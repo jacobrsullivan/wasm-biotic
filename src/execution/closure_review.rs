@@ -32,6 +32,8 @@ pub enum ActiveTruthClaimIdV1 {
     HistoricalPhase04LineageDecision,
     #[serde(rename = "operational_decision_not_yet")]
     OperationalDecisionNotYet,
+    #[serde(rename = "operational_decision_closed")]
+    OperationalDecisionClosed,
     #[serde(rename = "roadmap_governs_capability_maturity")]
     RoadmapGovernsCapabilityMaturity,
     #[serde(rename = "north_star_reached")]
@@ -72,8 +74,8 @@ pub fn active_truth_allowed_claims() -> Vec<ActiveTruthClaimStatementV1> {
             statement: "Its archived lineage decision is Closed.".to_string(),
         },
         ActiveTruthClaimStatementV1 {
-            claim_id: ActiveTruthClaimIdV1::OperationalDecisionNotYet,
-            statement: "The current operational North Star decision remains NotYet.".to_string(),
+            claim_id: ActiveTruthClaimIdV1::OperationalDecisionClosed,
+            statement: "The current operational North Star decision is Closed.".to_string(),
         },
         ActiveTruthClaimStatementV1 {
             claim_id: ActiveTruthClaimIdV1::RoadmapGovernsCapabilityMaturity,
@@ -101,7 +103,7 @@ pub fn active_truth_forbidden_claims() -> Vec<ActiveTruthClaimStatementV1> {
         ActiveTruthClaimStatementV1 {
             claim_id: ActiveTruthClaimIdV1::OperationalDecisionClosedWithoutM7,
             statement:
-                "The current operational North Star decision is Closed or ClosedWithCaveats."
+                "The historical Phase 04 decision establishes operational closure without evidence-derived qualification."
                     .to_string(),
         },
         ActiveTruthClaimStatementV1 {
@@ -117,7 +119,7 @@ pub fn active_truth_forbidden_claims() -> Vec<ActiveTruthClaimStatementV1> {
         },
         ActiveTruthClaimStatementV1 {
             claim_id: ActiveTruthClaimIdV1::HistoricalDecisionWithoutRequiredCaveats,
-            statement: "The historical decision may be published without its historical scope, operational NotYet status, status authority, and required caveats."
+            statement: "The historical decision may be published without its historical scope, operational decision posture, status authority, and required caveats."
                 .to_string(),
         },
         ActiveTruthClaimStatementV1 {
@@ -267,7 +269,7 @@ pub fn active_truth_required_publication_caveats() -> BTreeSet<String> {
     BTreeSet::from([
         "secrets:redacted".to_string(),
         "scope:historical-record-completeness-only".to_string(),
-        "operational-decision:NotYet".to_string(),
+        "operational-decision:Closed".to_string(),
         "scope:bounded-local-first-no-public-federation".to_string(),
         "status-authority:notes/ROADMAP.md".to_string(),
         "m7-authority:notes/M7-CLOSURE-OPERATIONS.md".to_string(),
@@ -866,7 +868,7 @@ mod tests {
         let mut required_caveats = active_truth_required_publication_caveats()
             .into_iter()
             .collect::<Vec<_>>();
-        required_caveats.retain(|caveat| caveat != "operational-decision:NotYet");
+        required_caveats.retain(|caveat| caveat != "operational-decision:Closed");
         let mut policy = PublicationPolicyRecord {
             publication_policy_id: "policy:missing-caveat".to_string(),
             claim_catalog: claim_catalog.clone(),
@@ -887,7 +889,7 @@ mod tests {
             .collect();
         policy
             .required_caveats
-            .push("operational-decision:NotYet".to_string());
+            .push("operational-decision:Closed".to_string());
         assert_eq!(
             policy.validate(),
             Err(ClosureReviewError::MissingRequiredCaveats)

@@ -43,6 +43,7 @@ use wasm_encoder::reencode::{Error as ReencodeError, Reencode, ReencodeComponent
 
 pub mod horizon_c_gates;
 pub mod horizon_d_gates;
+pub mod multi_interface_r20_gates;
 pub mod north_star_gates;
 pub mod r5_gate;
 
@@ -465,6 +466,10 @@ pub fn run_from_env() -> Result<()> {
     if peek_args.peek().map(String::as_str) == Some("horizon-d-qualify") {
         let _ = peek_args.next();
         return horizon_d_gates::run_horizon_d_qualify(peek_args);
+    }
+    if peek_args.peek().map(String::as_str) == Some("r20-multi-interface-qualify") {
+        let _ = peek_args.next();
+        return multi_interface_r20_gates::run_r20_multi_interface_qualify(peek_args);
     }
     let mut args = peek_args;
     let mut output = PathBuf::from("/tmp/wasm-biotic-component-graph");

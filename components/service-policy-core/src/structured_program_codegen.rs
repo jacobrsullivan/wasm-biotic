@@ -110,17 +110,69 @@ pub enum ProgramOutputV3 {
     },
 }
 
+fn default_target_world_v2() -> TargetWorldV2 {
+    TargetWorldV2::AdmittedToolComponent
+}
+
+const fn default_one_u32() -> u32 {
+    1
+}
+
+const fn default_four_u32() -> u32 {
+    4
+}
+
+fn default_program_output_v3() -> ProgramOutputV3 {
+    ProgramOutputV3::PureBlobRef {
+        digest_hex: ExprV3::ConstStr {
+            value: "0000000000000000000000000000000000000000000000000000000000000000".to_string(),
+        },
+        size_bytes: ExprV3::ConstI32 { value: 0 },
+        media_type: ExprV3::ConstStr {
+            value: "application/octet-stream".to_string(),
+        },
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ProgramIrV3 {
     pub schema: String,
     pub species_id: String,
+    #[serde(default = "default_target_world_v2")]
     pub target_world: TargetWorldV2,
+    #[serde(default = "default_one_u32")]
     pub initial_memory_pages: u32,
+    #[serde(default = "default_four_u32")]
     pub max_memory_pages: u32,
+    #[serde(default)]
     pub functions: Vec<FunctionDefV3>,
+    #[serde(default)]
     pub main_body: Vec<StmtV3>,
+    #[serde(default = "default_program_output_v3")]
     pub output: ProgramOutputV3,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub multi_interface: Option<crate::multi_interface_wit_codegen::MultiInterfaceProgramIrV3>,
+}
+
+impl ProgramIrV3 {
+    /// Wraps a general multi-interface WIT `MultiInterfaceProgramIrV3` into a unified `ProgramIrV3`.
+    #[must_use]
+    pub fn from_multi_interface(
+        mi: crate::multi_interface_wit_codegen::MultiInterfaceProgramIrV3,
+    ) -> Self {
+        Self {
+            schema: PROGRAM_IR_V3_SCHEMA.to_string(),
+            species_id: mi.species_id.clone(),
+            target_world: TargetWorldV2::AdmittedToolComponent,
+            initial_memory_pages: mi.initial_memory_pages,
+            max_memory_pages: mi.max_memory_pages,
+            functions: Vec::new(),
+            main_body: Vec::new(),
+            output: default_program_output_v3(),
+            multi_interface: Some(mi),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -334,6 +386,10 @@ pub enum ExprV3 {
 #[serde(deny_unknown_fields)]
 pub struct EmittedProgramComponentV3 {
     pub target_world: TargetWorldV2,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_wit_world: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub exported_interfaces: Vec<String>,
     pub component_wasm_bytes: Vec<u8>,
     pub component_digest_hex: String,
     pub core_module_size_bytes: u32,
@@ -362,6 +418,9 @@ impl ProgramIrV3 {
                 "unsupported-program-ir-v3-schema",
                 format!("expected {PROGRAM_IR_V3_SCHEMA}, got {}", self.schema),
             ));
+        }
+        if let Some(ref mi) = self.multi_interface {
+            return mi.validate();
         }
         if self.species_id.trim().is_empty() {
             return Err(PolicyError::new(
@@ -1605,7 +1664,7 @@ fn eval_expr_rt_v3<'a>(
 // Pure `#![no_std]` Wasm32 + Component Model Bytecode Synthesizer (`ProgramIrV3`)
 // ---------------------------------------------------------------------------
 
-fn push_u32_leb(buf: &mut Vec<u8>, mut val: u32) {
+pub(crate) fn push_u32_leb(buf: &mut Vec<u8>, mut val: u32) {
     loop {
         let mut b = (val & 0x7f) as u8;
         val >>= 7;
@@ -1619,7 +1678,7 @@ fn push_u32_leb(buf: &mut Vec<u8>, mut val: u32) {
     }
 }
 
-fn push_i32_leb(buf: &mut Vec<u8>, mut val: i32) {
+pub(crate) fn push_i32_leb(buf: &mut Vec<u8>, mut val: i32) {
     loop {
         let b = (val & 0x7f) as u8;
         val >>= 7;
@@ -1632,7 +1691,7 @@ fn push_i32_leb(buf: &mut Vec<u8>, mut val: i32) {
     }
 }
 
-fn push_i64_leb(buf: &mut Vec<u8>, mut val: i64) {
+pub(crate) fn push_i64_leb(buf: &mut Vec<u8>, mut val: i64) {
     loop {
         let b = (val & 0x7f) as u8;
         val >>= 7;
@@ -1645,96 +1704,96 @@ fn push_i64_leb(buf: &mut Vec<u8>, mut val: i64) {
     }
 }
 
-fn push_name(buf: &mut Vec<u8>, s: &str) {
+pub(crate) fn push_name(buf: &mut Vec<u8>, s: &str) {
     push_u32_leb(buf, s.len() as u32);
     buf.extend_from_slice(s.as_bytes());
 }
 
-fn push_section(buf: &mut Vec<u8>, id: u8, payload: &[u8]) {
+pub(crate) fn push_section(buf: &mut Vec<u8>, id: u8, payload: &[u8]) {
     buf.push(id);
     push_u32_leb(buf, payload.len() as u32);
     buf.extend_from_slice(payload);
 }
 
-fn emit_i32_const(c: &mut Vec<u8>, v: i32) {
+pub(crate) fn emit_i32_const(c: &mut Vec<u8>, v: i32) {
     c.push(0x41);
     push_i32_leb(c, v);
 }
 
-fn emit_i64_const(c: &mut Vec<u8>, v: i64) {
+pub(crate) fn emit_i64_const(c: &mut Vec<u8>, v: i64) {
     c.push(0x42);
     push_i64_leb(c, v);
 }
 
-fn emit_local_get(c: &mut Vec<u8>, idx: u32) {
+pub(crate) fn emit_local_get(c: &mut Vec<u8>, idx: u32) {
     c.push(0x20);
     push_u32_leb(c, idx);
 }
 
-fn emit_local_set(c: &mut Vec<u8>, idx: u32) {
+pub(crate) fn emit_local_set(c: &mut Vec<u8>, idx: u32) {
     c.push(0x21);
     push_u32_leb(c, idx);
 }
 
-fn emit_local_tee(c: &mut Vec<u8>, idx: u32) {
+pub(crate) fn emit_local_tee(c: &mut Vec<u8>, idx: u32) {
     c.push(0x22);
     push_u32_leb(c, idx);
 }
 
-fn emit_global_get(c: &mut Vec<u8>, idx: u32) {
+pub(crate) fn emit_global_get(c: &mut Vec<u8>, idx: u32) {
     c.push(0x23);
     push_u32_leb(c, idx);
 }
 
-fn emit_global_set(c: &mut Vec<u8>, idx: u32) {
+pub(crate) fn emit_global_set(c: &mut Vec<u8>, idx: u32) {
     c.push(0x24);
     push_u32_leb(c, idx);
 }
 
-fn emit_call(c: &mut Vec<u8>, fn_idx: u32) {
+pub(crate) fn emit_call(c: &mut Vec<u8>, fn_idx: u32) {
     c.push(0x10);
     push_u32_leb(c, fn_idx);
 }
 
-fn emit_i32_load(c: &mut Vec<u8>, align: u32, offset: u32) {
+pub(crate) fn emit_i32_load(c: &mut Vec<u8>, align: u32, offset: u32) {
     c.push(0x28);
     push_u32_leb(c, align);
     push_u32_leb(c, offset);
 }
 
-fn emit_i32_load8_u(c: &mut Vec<u8>, offset: u32) {
+pub(crate) fn emit_i32_load8_u(c: &mut Vec<u8>, offset: u32) {
     c.push(0x2d);
     push_u32_leb(c, 0);
     push_u32_leb(c, offset);
 }
 
-fn emit_i32_store(c: &mut Vec<u8>, align: u32, offset: u32) {
+pub(crate) fn emit_i32_store(c: &mut Vec<u8>, align: u32, offset: u32) {
     c.push(0x36);
     push_u32_leb(c, align);
     push_u32_leb(c, offset);
 }
 
-fn emit_i64_store(c: &mut Vec<u8>, align: u32, offset: u32) {
+pub(crate) fn emit_i64_store(c: &mut Vec<u8>, align: u32, offset: u32) {
     c.push(0x37);
     push_u32_leb(c, align);
     push_u32_leb(c, offset);
 }
 
-fn emit_i32_store8(c: &mut Vec<u8>, offset: u32) {
+pub(crate) fn emit_i32_store8(c: &mut Vec<u8>, offset: u32) {
     c.push(0x3a);
     push_u32_leb(c, 0);
     push_u32_leb(c, offset);
 }
 
-fn emit_memory_copy(c: &mut Vec<u8>) {
+pub(crate) fn emit_memory_copy(c: &mut Vec<u8>) {
     c.extend_from_slice(&[0xfc, 0x0a, 0x00, 0x00]);
 }
 
-fn emit_memory_fill(c: &mut Vec<u8>) {
+pub(crate) fn emit_memory_fill(c: &mut Vec<u8>) {
     c.extend_from_slice(&[0xfc, 0x0b, 0x00]);
 }
 
-fn encode_func_body(locals: &[(u32, u8)], insns: &[u8]) -> Vec<u8> {
+pub(crate) fn encode_func_body(locals: &[(u32, u8)], insns: &[u8]) -> Vec<u8> {
     let non_zero: Vec<(u32, u8)> = locals.iter().copied().filter(|(n, _)| *n > 0).collect();
     let mut body = Vec::with_capacity(insns.len() + 16);
     push_u32_leb(&mut body, non_zero.len() as u32);
@@ -1753,7 +1812,7 @@ fn encode_func_body(locals: &[(u32, u8)], insns: &[u8]) -> Vec<u8> {
 /// Packs `(ptr: i32, len: i32)` on top of stack (`[ptr, len]`) into `i64`:
 /// `(ptr & 0xffff_ffff) | ((len & 0xffff_ffff) << 32)`.
 /// Uses `tmp_i32_a` (`ptr`) and `tmp_i32_b` (`len`).
-fn emit_pack_slice_from_locals(c: &mut Vec<u8>, ptr_loc: u32, len_loc: u32) {
+pub(crate) fn emit_pack_slice_from_locals(c: &mut Vec<u8>, ptr_loc: u32, len_loc: u32) {
     emit_local_get(c, ptr_loc);
     c.push(0xad); // i64.extend_i32_u
     emit_local_get(c, len_loc);
@@ -1763,17 +1822,17 @@ fn emit_pack_slice_from_locals(c: &mut Vec<u8>, ptr_loc: u32, len_loc: u32) {
     c.push(0x84); // i64.or
 }
 
-fn emit_pack_const_slice(c: &mut Vec<u8>, ptr: i32, len: i32) {
+pub(crate) fn emit_pack_const_slice(c: &mut Vec<u8>, ptr: i32, len: i32) {
     let packed = (ptr as u32 as u64) | ((len as u32 as u64) << 32);
     emit_i64_const(c, packed as i64);
 }
 
-fn emit_unpack_slice_ptr(c: &mut Vec<u8>, slice_i64_loc: u32) {
+pub(crate) fn emit_unpack_slice_ptr(c: &mut Vec<u8>, slice_i64_loc: u32) {
     emit_local_get(c, slice_i64_loc);
     c.push(0xa7); // i32.wrap_i64
 }
 
-fn emit_unpack_slice_len(c: &mut Vec<u8>, slice_i64_loc: u32) {
+pub(crate) fn emit_unpack_slice_len(c: &mut Vec<u8>, slice_i64_loc: u32) {
     emit_local_get(c, slice_i64_loc);
     emit_i64_const(c, 32);
     c.push(0x88); // i64.shr_u
@@ -1821,7 +1880,7 @@ impl StaticPoolV3 {
 /// `cabi_realloc(old_ptr: i32, old_len: i32, align: i32, new_len: i32) -> i32`
 /// Dynamically calls `memory.grow` up to `max_memory_pages` whenever `$bump`
 /// crosses the current `memory.size * 65536` boundary!
-fn build_growable_cabi_realloc_body() -> Vec<u8> {
+pub(crate) fn build_growable_cabi_realloc_body() -> Vec<u8> {
     // params: 0=old_ptr, 1=old_len, 2=align, 3=new_len
     // locals: 4=aligned_ptr, 5=next_ptr, 6=cur_bytes, 7=need_pages
     let mut c = Vec::new();
@@ -1923,7 +1982,7 @@ fn build_cabi_post_run_body(arena_base: i32) -> Vec<u8> {
     encode_func_body(&[], &c)
 }
 
-fn build_mem_eq_body() -> Vec<u8> {
+pub(crate) fn build_mem_eq_body() -> Vec<u8> {
     let mut c = Vec::new();
     emit_local_get(&mut c, 1);
     emit_local_get(&mut c, 3);
@@ -2387,7 +2446,7 @@ fn build_parse_ascii_i32_body(fn_trim: u32) -> Vec<u8> {
 }
 
 /// `format_i32_slice(val: i32) -> i64`
-fn build_format_i32_v3_body(fn_realloc: u32) -> Vec<u8> {
+pub(crate) fn build_format_i32_v3_body(fn_realloc: u32) -> Vec<u8> {
     // param 0: val(i32) -> i64
     // locals: 1=buf, 2=cursor, 3=mag, 4=neg, 5=out_ptr, 6=out_len
     let mut c = Vec::new();
@@ -2476,7 +2535,7 @@ fn build_format_i32_v3_body(fn_realloc: u32) -> Vec<u8> {
 // Header layout (12 bytes, 4B aligned): [0: data_ptr, 4: len, 8: cap]
 
 /// `vec_new(init_cap: i32) -> i32`
-fn build_vec_new_body(fn_realloc: u32) -> Vec<u8> {
+pub(crate) fn build_vec_new_body(fn_realloc: u32) -> Vec<u8> {
     // param 0: init_cap; locals: 1=cap, 2=hdr, 3=data
     let mut c = Vec::new();
     // cap = clamp(init_cap, 4, 512)
@@ -2525,7 +2584,7 @@ fn build_vec_new_body(fn_realloc: u32) -> Vec<u8> {
 }
 
 /// `vec_push(hdr: i32, val: i32) -> i32`
-fn build_vec_push_body(fn_realloc: u32) -> Vec<u8> {
+pub(crate) fn build_vec_push_body(fn_realloc: u32) -> Vec<u8> {
     // params: 0=hdr, 1=val; locals: 2=data, 3=len, 4=cap, 5=new_cap, 6=new_data
     let mut c = Vec::new();
     emit_local_get(&mut c, 0);
@@ -2598,7 +2657,7 @@ fn build_vec_push_body(fn_realloc: u32) -> Vec<u8> {
 }
 
 /// `vec_get(hdr: i32, idx: i32, def: i32) -> i32`
-fn build_vec_get_body() -> Vec<u8> {
+pub(crate) fn build_vec_get_body() -> Vec<u8> {
     // params: 0=hdr, 1=idx, 2=def; locals: 3=len
     let mut c = Vec::new();
     emit_local_get(&mut c, 0);
@@ -2627,7 +2686,7 @@ fn build_vec_get_body() -> Vec<u8> {
 }
 
 /// `vec_set(hdr: i32, idx: i32, val: i32) -> i32`
-fn build_vec_set_body() -> Vec<u8> {
+pub(crate) fn build_vec_set_body() -> Vec<u8> {
     let mut c = Vec::new();
     emit_local_get(&mut c, 0);
     emit_i32_load(&mut c, 2, 4);
@@ -2657,7 +2716,7 @@ fn build_vec_set_body() -> Vec<u8> {
 }
 
 /// `vec_sort_asc(hdr: i32, max_len: i32) -> i32`
-fn build_vec_sort_asc_body() -> Vec<u8> {
+pub(crate) fn build_vec_sort_asc_body() -> Vec<u8> {
     // params: 0=hdr, 1=max_len; locals: 2=data, 3=n, 4=i, 5=j, 6=key, 7=aj
     let mut c = Vec::new();
     emit_local_get(&mut c, 0);
@@ -2771,7 +2830,7 @@ fn build_vec_sort_asc_body() -> Vec<u8> {
 // Bucket (20 bytes): [0: occupied(i32), 4: hash(i32), 8: key_ptr(i32), 12: key_len(i32), 16: val(i32)]
 
 /// `fnv1a_slice(ptr: i32, len: i32) -> i32`
-fn build_fnv1a_slice_body() -> Vec<u8> {
+pub(crate) fn build_fnv1a_slice_body() -> Vec<u8> {
     // params: 0=ptr, 1=len; locals: 2=i, 3=h
     let mut c = Vec::new();
     emit_i32_const(&mut c, 0x811c_9dc5u32 as i32);
@@ -2800,7 +2859,7 @@ fn build_fnv1a_slice_body() -> Vec<u8> {
 }
 
 /// `map_new(init_cap: i32) -> i32`
-fn build_map_new_body(fn_realloc: u32) -> Vec<u8> {
+pub(crate) fn build_map_new_body(fn_realloc: u32) -> Vec<u8> {
     // param 0: init_cap; locals: 1=cap, 2=hdr, 3=buckets, 4=bytes
     let mut c = Vec::new();
     emit_i32_const(&mut c, 16);
@@ -2857,7 +2916,7 @@ fn build_map_new_body(fn_realloc: u32) -> Vec<u8> {
 }
 
 /// `map_rehash_double(hdr: i32)`
-fn build_map_rehash_body(fn_realloc: u32) -> Vec<u8> {
+pub(crate) fn build_map_rehash_body(fn_realloc: u32) -> Vec<u8> {
     // param 0: hdr; locals: 1=old_b, 2=old_cap, 3=new_cap, 4=new_bytes, 5=new_b, 6=i, 7=old_slot, 8=h, 9=mask, 10=pos, 11=dst_slot
     let mut c = Vec::new();
     emit_local_get(&mut c, 0);
@@ -2955,7 +3014,12 @@ fn build_map_rehash_body(fn_realloc: u32) -> Vec<u8> {
 }
 
 /// `map_upsert(hdr: i32, key: i64, val_or_delta: i32, is_add: i32) -> i32`
-fn build_map_upsert_body(fn_realloc: u32, fn_hash: u32, fn_mem_eq: u32, fn_rehash: u32) -> Vec<u8> {
+pub(crate) fn build_map_upsert_body(
+    fn_realloc: u32,
+    fn_hash: u32,
+    fn_mem_eq: u32,
+    fn_rehash: u32,
+) -> Vec<u8> {
     // params: 0=hdr, 1=key(i64), 2=val, 3=is_add
     // locals: 4=kp, 5=kl, 6=len, 7=cap, 8=buckets, 9=h, 10=mask, 11=pos, 12=steps, 13=slot, 14=new_v, 15=key_copy
     let mut c = Vec::new();
@@ -3117,7 +3181,7 @@ fn build_map_upsert_body(fn_realloc: u32, fn_hash: u32, fn_mem_eq: u32, fn_rehas
 }
 
 /// `map_lookup(hdr: i32, key: i64, def: i32, want_contains: i32) -> i32`
-fn build_map_lookup_body(fn_hash: u32, fn_mem_eq: u32) -> Vec<u8> {
+pub(crate) fn build_map_lookup_body(fn_hash: u32, fn_mem_eq: u32) -> Vec<u8> {
     // params: 0=hdr, 1=key(i64), 2=def, 3=want_contains
     // locals: 4=kp, 5=kl, 6=cap, 7=buckets, 8=h, 9=mask, 10=pos, 11=steps, 12=slot
     let mut c = Vec::new();
@@ -4118,6 +4182,28 @@ pub fn compile_program_ir_v3_to_component_wasm(
     program: &ProgramIrV3,
 ) -> Result<EmittedProgramComponentV3, PolicyError> {
     program.validate()?;
+    if let Some(ref mi) = program.multi_interface {
+        let compiled =
+            crate::multi_interface_wit_codegen::compile_multi_interface_program_ir_v3(mi)?;
+        let target_world = if compiled.imported_callable_interfaces.is_empty() {
+            TargetWorldV2::PureZeroImportTaskComponent
+        } else {
+            TargetWorldV2::AdmittedToolComponent
+        };
+        return Ok(EmittedProgramComponentV3 {
+            target_world,
+            target_wit_world: Some(compiled.world_name),
+            exported_interfaces: compiled.exported_interfaces,
+            component_wasm_bytes: compiled.component_wasm_bytes,
+            component_digest_hex: compiled.component_sha256,
+            core_module_size_bytes: compiled.core_module_size_bytes,
+            user_function_count: compiled.user_function_count,
+            initial_memory_pages: compiled.initial_memory_pages,
+            max_memory_pages: compiled.max_memory_pages,
+            static_data_bytes: compiled.static_data_bytes,
+            host_capability_imports: compiled.imported_callable_interfaces,
+        });
+    }
     let imports_blob = program.target_world.imports_blob_store();
 
     let fn_base: u32 = if imports_blob { 2 } else { 0 };
@@ -4624,6 +4710,8 @@ pub fn compile_program_ir_v3_to_component_wasm(
 
     Ok(EmittedProgramComponentV3 {
         target_world: program.target_world,
+        target_wit_world: None,
+        exported_interfaces: Vec::new(),
         component_wasm_bytes,
         component_digest_hex,
         core_module_size_bytes,
@@ -4926,6 +5014,7 @@ pub fn reference_token_frequency_histogram_ir_v3() -> ProgramIrV3 {
                 ],
             },
         },
+        multi_interface: None,
     }
 }
 
@@ -5279,6 +5368,7 @@ pub fn reference_sliding_window_iqr_detector_ir_v3() -> ProgramIrV3 {
                 ],
             },
         },
+        multi_interface: None,
     }
 }
 
@@ -5670,6 +5760,7 @@ pub fn reference_pure_dag_toposort_validator_ir_v3() -> ProgramIrV3 {
             size_bytes: var("sz"),
             media_type: cstr("application/vnd.wasm-biotic.toposorted-dag+json"),
         },
+        multi_interface: None,
     }
 }
 

@@ -29,6 +29,9 @@ use wasm_biotic_service_policy_core::{
         derive_host_import_alias_v1, derive_principal_seed_v1,
         rewrite_component_host_imports_no_std,
     },
+    multi_interface_wit_codegen::{
+        MultiInterfaceProgramIrV3, compile_multi_interface_program_ir_v3,
+    },
     stateful_wit_codegen::{StateMachineIrV1, synthesize_stateful_wit_component_wasm},
     structured_program_codegen::{ProgramIrV3, compile_program_ir_v3_to_component_wasm},
 };
@@ -37,6 +40,10 @@ pub const COMPILE_GENOME_IR_V2_REQUEST_SCHEMA: &str = "wasm-biotic.compile-genom
 pub const COMPILE_GENOME_IR_V2_RESULT_SCHEMA: &str = "wasm-biotic.compile-genome-ir-result.v2";
 pub const COMPILE_PROGRAM_IR_V3_REQUEST_SCHEMA: &str = "wasm-biotic.compile-program-ir.v3";
 pub const COMPILE_PROGRAM_IR_V3_RESULT_SCHEMA: &str = "wasm-biotic.compile-program-ir-result.v3";
+pub const COMPILE_MULTI_INTERFACE_PROGRAM_IR_V3_REQUEST_SCHEMA: &str =
+    "wasm-biotic.compile-multi-interface-program-ir.v3";
+pub const COMPILE_MULTI_INTERFACE_PROGRAM_IR_V3_RESULT_SCHEMA: &str =
+    "wasm-biotic.compile-multi-interface-program-ir-result.v3";
 pub const COMPILE_STATE_MACHINE_REQUEST_SCHEMA: &str = "wasm-biotic.compile-state-machine-ir.v1";
 pub const COMPILE_STATE_MACHINE_RESULT_SCHEMA: &str = "wasm-biotic.compile-state-machine-result.v1";
 
@@ -88,12 +95,42 @@ pub struct CompileProgramIrRequestV3 {
 pub struct CompileProgramIrResultV3 {
     pub schema: String,
     pub target_world: TargetWorldV2,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_wit_world: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub exported_interfaces: Vec<String>,
     pub user_function_count: u32,
     pub initial_memory_pages: u32,
     pub max_memory_pages: u32,
     pub static_data_bytes: u32,
     pub core_module_size_bytes: u32,
     pub host_capability_imports: Vec<String>,
+    pub component_blob: BlobDescriptorV1,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CompileMultiInterfaceProgramRequestV3 {
+    pub schema: String,
+    pub program: MultiInterfaceProgramIrV3,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CompileMultiInterfaceProgramResultV3 {
+    pub schema: String,
+    pub species_id: String,
+    pub world_name: String,
+    pub type_only_import_interfaces: Vec<String>,
+    pub imported_callable_interfaces: Vec<String>,
+    pub exported_interfaces: Vec<String>,
+    pub exported_function_count: u32,
+    pub user_function_count: u32,
+    pub initial_memory_pages: u32,
+    pub max_memory_pages: u32,
+    pub static_data_bytes: u32,
+    pub core_module_size_bytes: u32,
+    pub core_module_sha256: String,
     pub component_blob: BlobDescriptorV1,
 }
 
@@ -688,12 +725,43 @@ where
             let result = CompileProgramIrResultV3 {
                 schema: COMPILE_PROGRAM_IR_V3_RESULT_SCHEMA.to_string(),
                 target_world: emitted.target_world,
+                target_wit_world: emitted.target_wit_world,
+                exported_interfaces: emitted.exported_interfaces,
                 user_function_count: emitted.user_function_count,
                 initial_memory_pages: emitted.initial_memory_pages,
                 max_memory_pages: emitted.max_memory_pages,
                 static_data_bytes: emitted.static_data_bytes,
                 core_module_size_bytes: emitted.core_module_size_bytes,
                 host_capability_imports: emitted.host_capability_imports,
+                component_blob: stored,
+            };
+            serde_json::to_vec(&result)
+                .map_err(|e| PolicyError::new("compiler-result-encode-failed", format!("{e}")))
+        }
+        COMPILE_MULTI_INTERFACE_PROGRAM_IR_V3_REQUEST_SCHEMA => {
+            let req: CompileMultiInterfaceProgramRequestV3 = serde_json::from_slice(request_bytes)
+                .map_err(|e| {
+                    PolicyError::new(
+                        "invalid-compile-multi-interface-program-ir-v3-request",
+                        format!("invalid CompileMultiInterfaceProgramRequestV3: {e}"),
+                    )
+                })?;
+            let emitted = compile_multi_interface_program_ir_v3(&req.program)?;
+            let stored = put_blob(WASM_COMPONENT_MEDIA_TYPE, &emitted.component_wasm_bytes)?;
+            let result = CompileMultiInterfaceProgramResultV3 {
+                schema: COMPILE_MULTI_INTERFACE_PROGRAM_IR_V3_RESULT_SCHEMA.to_string(),
+                species_id: emitted.species_id,
+                world_name: emitted.world_name,
+                type_only_import_interfaces: emitted.type_only_import_interfaces,
+                imported_callable_interfaces: emitted.imported_callable_interfaces,
+                exported_interfaces: emitted.exported_interfaces,
+                exported_function_count: emitted.exported_function_count,
+                user_function_count: emitted.user_function_count,
+                initial_memory_pages: emitted.initial_memory_pages,
+                max_memory_pages: emitted.max_memory_pages,
+                static_data_bytes: emitted.static_data_bytes,
+                core_module_size_bytes: emitted.core_module_size_bytes,
+                core_module_sha256: emitted.core_module_sha256,
                 component_blob: stored,
             };
             serde_json::to_vec(&result)
@@ -1154,6 +1222,106 @@ mod tests {
                     out.status.success(),
                     "wasm-tools validate failed for {}: {}",
                     prog.species_id,
+                    String::from_utf8_lossy(&out.stderr)
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn r20_compiler_tool_compiles_general_multi_interface_wit_components_via_both_schemas() {
+        use wasm_biotic_service_policy_core::multi_interface_wit_codegen::{
+            reference_custom_analytics_multi_interface_ir_v3,
+            reference_multi_interface_exchange_service_ir_v3,
+            reference_multi_interface_planner_worker_ir_v3,
+            reference_multi_interface_scheduling_service_ir_v3,
+        };
+
+        let store: core::cell::RefCell<BTreeMap<String, Vec<u8>>> =
+            core::cell::RefCell::new(BTreeMap::new());
+        let has_wasm_tools = std::process::Command::new("wasm-tools")
+            .arg("--version")
+            .output()
+            .is_ok_and(|ver| ver.status.success());
+
+        let programs = [
+            reference_multi_interface_scheduling_service_ir_v3(),
+            reference_multi_interface_planner_worker_ir_v3(),
+            reference_multi_interface_exchange_service_ir_v3(),
+            reference_custom_analytics_multi_interface_ir_v3(),
+        ];
+
+        for mi_prog in programs {
+            // 1. Compile via dedicated `CompileMultiInterfaceProgramRequestV3`
+            let mi_req = CompileMultiInterfaceProgramRequestV3 {
+                schema: COMPILE_MULTI_INTERFACE_PROGRAM_IR_V3_REQUEST_SCHEMA.to_string(),
+                program: mi_prog.clone(),
+            };
+            let mi_res_bytes = execute_compiler_tool_request(
+                &serde_json::to_vec(&mi_req).unwrap(),
+                |desc| Ok(store.borrow()[&desc.digest_hex].clone()),
+                |media, bytes| {
+                    let hex = hex_sha256(bytes);
+                    store.borrow_mut().insert(hex.clone(), bytes.to_vec());
+                    Ok(BlobDescriptorV1 {
+                        digest_hex: hex,
+                        size_bytes: bytes.len() as u64,
+                        media_type: media.to_string(),
+                    })
+                },
+            )
+            .unwrap();
+            let mi_res: CompileMultiInterfaceProgramResultV3 =
+                serde_json::from_slice(&mi_res_bytes).unwrap();
+            assert_eq!(mi_res.world_name, mi_prog.world_name);
+            assert!(!mi_res.exported_interfaces.is_empty());
+
+            // 2. Compile via widened `CompileProgramIrRequestV3` (`ProgramIrV3::from_multi_interface`)
+            let v3_req = CompileProgramIrRequestV3 {
+                schema: COMPILE_PROGRAM_IR_V3_REQUEST_SCHEMA.to_string(),
+                program: ProgramIrV3::from_multi_interface(mi_prog.clone()),
+            };
+            let v3_res_bytes = execute_compiler_tool_request(
+                &serde_json::to_vec(&v3_req).unwrap(),
+                |desc| Ok(store.borrow()[&desc.digest_hex].clone()),
+                |media, bytes| {
+                    let hex = hex_sha256(bytes);
+                    store.borrow_mut().insert(hex.clone(), bytes.to_vec());
+                    Ok(BlobDescriptorV1 {
+                        digest_hex: hex,
+                        size_bytes: bytes.len() as u64,
+                        media_type: media.to_string(),
+                    })
+                },
+            )
+            .unwrap();
+            let v3_res: CompileProgramIrResultV3 = serde_json::from_slice(&v3_res_bytes).unwrap();
+            assert_eq!(v3_res.component_blob, mi_res.component_blob);
+            assert_eq!(
+                v3_res.target_wit_world.as_deref(),
+                Some(mi_prog.world_name.as_str())
+            );
+            assert_eq!(v3_res.exported_interfaces, mi_res.exported_interfaces);
+
+            let bytes = store.borrow()[&mi_res.component_blob.digest_hex].clone();
+            assert!(bytes.starts_with(b"\0asm\x0d\0\x01\0"));
+            if has_wasm_tools {
+                let tmp = std::env::temp_dir().join(format!(
+                    "wasm-biotic-r20-ct-{}-{}.wasm",
+                    mi_prog.species_id,
+                    std::process::id()
+                ));
+                std::fs::write(&tmp, &bytes).unwrap();
+                let out = std::process::Command::new("wasm-tools")
+                    .args(["validate", "--features", "component-model"])
+                    .arg(&tmp)
+                    .output()
+                    .unwrap();
+                let _ = std::fs::remove_file(&tmp);
+                assert!(
+                    out.status.success(),
+                    "wasm-tools validate failed for {}: {}",
+                    mi_prog.species_id,
                     String::from_utf8_lossy(&out.stderr)
                 );
             }

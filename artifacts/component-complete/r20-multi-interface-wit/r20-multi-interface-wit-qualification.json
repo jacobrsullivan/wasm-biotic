@@ -1,0 +1,94 @@
+{
+  "schema": "wasm-biotic.r20-multi-interface-wit-qualification.v1",
+  "native_tcb_digest": "sha256:17da2604559b1443d00f2ce3cb50aafb12784e99a9f971e43a416955b1c4bf7d",
+  "zero_wit_drift": true,
+  "zero_rustc_invocations_for_synthesized_components": true,
+  "compiler_tool_wasm_sha256": "53a1aaa78f4807855c1722237d4a5eaa3b5ca5348b6f5d188b5ece42918b471c",
+  "worlds": [
+    {
+      "species_id": "r20-multi-interface-scheduling-service",
+      "world_name": "scheduling-service-component",
+      "imported_callable_interfaces": [
+        "wasm-biotic:factory/transaction-store@0.1.0",
+        "wasm-biotic:factory/clock@0.1.0"
+      ],
+      "exported_interfaces": [
+        "wasm-biotic:factory/scheduling-service@0.1.0"
+      ],
+      "exported_function_count": 1,
+      "component_sha256": "361b0ee764897e41f0d1ece8e8e0a95d09ea34f97dc4a35863be7a52d351b38e",
+      "size_bytes": 13468,
+      "compiled_inside_compiler_tool_wasm": true,
+      "bit_identical_across_both_schemas": true,
+      "wasm_tools_validated": true,
+      "wasmtime_typed_execution_verified": true
+    },
+    {
+      "species_id": "r20-multi-interface-planner-worker",
+      "world_name": "planner-worker-component",
+      "imported_callable_interfaces": [
+        "wasm-biotic:factory/build-service@0.1.0",
+        "wasm-biotic:factory/scheduling-service@0.1.0",
+        "wasm-biotic:factory/blob-store@0.1.0"
+      ],
+      "exported_interfaces": [
+        "wasm-biotic:factory/worker-workflow@0.1.0",
+        "wasm-biotic:factory/component-task@0.1.0"
+      ],
+      "exported_function_count": 2,
+      "component_sha256": "d7e731392221b6d771d225999095dab60b5b2bb405caf4f9ab3c6a004783f8f2",
+      "size_bytes": 14978,
+      "compiled_inside_compiler_tool_wasm": true,
+      "bit_identical_across_both_schemas": true,
+      "wasm_tools_validated": true,
+      "wasmtime_typed_execution_verified": true
+    },
+    {
+      "species_id": "r20-multi-interface-exchange-service",
+      "world_name": "exchange-service-component",
+      "imported_callable_interfaces": [
+        "wasm-biotic:factory/blob-store@0.1.0",
+        "wasm-biotic:factory/transaction-store@0.1.0",
+        "wasm-biotic:factory/clock@0.1.0",
+        "wasm-biotic:factory/http-transport@0.1.0",
+        "wasm-biotic:factory/key-service@0.1.0"
+      ],
+      "exported_interfaces": [
+        "wasm-biotic:factory/exchange-service@0.1.0"
+      ],
+      "exported_function_count": 4,
+      "component_sha256": "9228e55f01a5b82ca7dc238359cfef04a72b9282243386a45de7955325ddcb20",
+      "size_bytes": 13963,
+      "compiled_inside_compiler_tool_wasm": true,
+      "bit_identical_across_both_schemas": true,
+      "wasm_tools_validated": true,
+      "wasmtime_typed_execution_verified": true
+    },
+    {
+      "species_id": "r20-custom-acme-analytics-processor",
+      "world_name": "analytics-processor",
+      "imported_callable_interfaces": [
+        "acme:analytics/kv-store@1.0.0",
+        "acme:analytics/telemetry-sink@1.0.0"
+      ],
+      "exported_interfaces": [
+        "acme:analytics/stream-engine@1.0.0",
+        "acme:analytics/health-probe@1.0.0"
+      ],
+      "exported_function_count": 3,
+      "component_sha256": "20da35593b27eda578caba5edaa92c885011c9faf9b982e20d05d61407454f3e",
+      "size_bytes": 7876,
+      "compiled_inside_compiler_tool_wasm": true,
+      "bit_identical_across_both_schemas": true,
+      "wasm_tools_validated": true,
+      "wasmtime_typed_execution_verified": true
+    }
+  ],
+  "kernel_25_node_graph_manifest_digest": "sha256:f916604080a101994a648ba6fb463e7050a8cdf81757e7c9300e993c11341ffd",
+  "kernel_25_node_composed_in_wasm": true,
+  "kernel_25_node_synthesized_scheduling_service_sha256": "361b0ee764897e41f0d1ece8e8e0a95d09ea34f97dc4a35863be7a52d351b38e",
+  "kernel_25_node_live_6_worker_job_id": "job-sha256-206b50df1b4a35d519b814e180d6bffca1c6edf09d97acc9e6d6b67eafaa4ecd",
+  "kernel_25_node_live_6_worker_stage": "resolved",
+  "kernel_25_node_durable_schedule_committed": true,
+  "independent_substrate_verified": true
+}

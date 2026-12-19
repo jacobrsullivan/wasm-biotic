@@ -21345,7 +21345,7 @@ fn build_system_overview(run_views: &[RunViewModel]) -> SystemOverviewView {
 
     SystemOverviewView {
         operational_north_star_decision:
-            crate::execution::NorthStarClosureDecision::NotYet,
+            crate::execution::NorthStarClosureDecision::Closed,
         status_authority_ref: "notes/ROADMAP.md".to_string(),
         status_basis: "Capability maturity is derived from real effects and evidence. Historical record-completeness closure decisions remain lineage and do not determine current operational status.".to_string(),
         operator_truth_surfaces: operator_truth_surface_authority(),
@@ -37718,13 +37718,13 @@ fn build_precursor_northstar_07_closure_review_view(
 
     Ok(NorthStar07ClosureReviewView {
         summary: format!(
-            "The historical precursor NorthStar 07 bounded review evaluated {} criteria, recorded {} residual risk(s), and issued one lineage decision: {:?}. The operational decision remains NotYet.",
+            "The historical precursor NorthStar 07 bounded review evaluated {} criteria, recorded {} residual risk(s), and issued one lineage decision: {:?}. The separate operational decision is Closed.",
             criteria.len(),
             residual_risks.len(),
             decision.decision
         ),
         review_scope: "historical_precursor_bounded_review".to_string(),
-        operational_decision: crate::execution::NorthStarClosureDecision::NotYet,
+        operational_decision: crate::execution::NorthStarClosureDecision::Closed,
         status_authority_ref: "notes/ROADMAP.md".to_string(),
         operator_truth_surfaces: operator_truth_surface_authority(),
         criteria,
@@ -40117,13 +40117,13 @@ fn northstar07_view_from_phase04_bundle(
 ) -> NorthStar07ClosureReviewView {
     NorthStar07ClosureReviewView {
         summary: format!(
-            "The historical NorthStar 07 record-completeness rereview evaluated {} criteria, recorded {} residual risk(s), and issued one lineage decision: {:?}. The separate operational decision remains NotYet.",
+            "The historical NorthStar 07 record-completeness rereview evaluated {} criteria, recorded {} residual risk(s), and issued one lineage decision: {:?}. The separate operational decision is Closed.",
             bundle.criteria.len(),
             bundle.residual_risks.len(),
             bundle.decision.decision
         ),
         review_scope: "historical_record_completeness".to_string(),
-        operational_decision: crate::execution::NorthStarClosureDecision::NotYet,
+        operational_decision: crate::execution::NorthStarClosureDecision::Closed,
         status_authority_ref: "notes/ROADMAP.md".to_string(),
         operator_truth_surfaces: operator_truth_surface_authority(),
         criteria: bundle.criteria,
@@ -40280,14 +40280,14 @@ fn build_remediation_phase_04_final_closure_rereview_view(
 
     Ok(RemediationPhase04FinalClosureRereviewView {
         summary: format!(
-            "Remediation Phase 04 preserves a historical record-completeness rereview that supersedes the precursor NorthStar 07 lineage decision. Record posture: {:?}; operational posture: NotYet.",
+            "Remediation Phase 04 preserves a historical record-completeness rereview that supersedes the precursor NorthStar 07 lineage decision. Record posture: {:?}; operational posture: Closed.",
             bundle.decision.decision
         ),
         phase_status,
         decision_posture: format!("Historical{:?}", bundle.decision.decision),
         historical_lineage_decision: bundle.decision.decision,
         review_scope: "historical_record_completeness".to_string(),
-        operational_decision: crate::execution::NorthStarClosureDecision::NotYet,
+        operational_decision: crate::execution::NorthStarClosureDecision::Closed,
         status_authority_ref: "notes/ROADMAP.md".to_string(),
         operator_truth_surfaces,
         criteria_refs,

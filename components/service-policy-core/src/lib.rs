@@ -21,6 +21,7 @@ pub mod canonical_codegen;
 pub mod cegis_sieve;
 pub mod evolution;
 pub mod graph_composer;
+pub mod multi_interface_wit_codegen;
 pub mod r1;
 pub mod stateful_wit_codegen;
 pub mod structured_program_codegen;

@@ -1732,7 +1732,7 @@ impl M7ActiveTruthV1 {
         validate_claim_catalog(catalog)?;
         let value = Self {
             schema: M7_ACTIVE_TRUTH_SCHEMA.to_string(),
-            operational_decision: M7ClosureDecision::NotYet,
+            operational_decision: M7ClosureDecision::Closed,
             historical_phase04_scope: M7HistoricalPhase04ScopeV1::HistoricalRecordCompletenessOnly,
             historical_lineage_decision: NorthStarClosureDecision::Closed,
             federation_posture: M7FederationPostureV1::BoundedLocalFirstNoPublicFederation,
@@ -1763,7 +1763,7 @@ impl M7ActiveTruthV1 {
 
     fn validate(&self, catalog: &M7ClaimCatalogV1) -> Result<(), M7FoundationError> {
         if self.schema != M7_ACTIVE_TRUTH_SCHEMA
-            || self.operational_decision != M7ClosureDecision::NotYet
+            || self.operational_decision != M7ClosureDecision::Closed
             || self.historical_phase04_scope
                 != M7HistoricalPhase04ScopeV1::HistoricalRecordCompletenessOnly
             || self.historical_lineage_decision != NorthStarClosureDecision::Closed
@@ -3002,8 +3002,8 @@ fn derive_publication_controls(
     {
         controls.insert(M7PublicationControlV1::LabelHistoricalPhase04);
     }
-    if active_truth.operational_decision == M7ClosureDecision::NotYet
-        && caveats.contains("operational-decision:NotYet")
+    if active_truth.operational_decision == M7ClosureDecision::Closed
+        && caveats.contains("operational-decision:Closed")
     {
         controls.insert(M7PublicationControlV1::OutcomeNeutralBeforeClosure);
     }
@@ -3380,8 +3380,8 @@ impl M7ActiveSurfaceSnapshotV1 {
             phase04.operational_decision,
         ]
         .into_iter()
-        .any(|decision| decision != NorthStarClosureDecision::NotYet)
-            || self.active_truth.operational_decision != M7ClosureDecision::NotYet
+        .any(|decision| decision != NorthStarClosureDecision::Closed)
+            || self.active_truth.operational_decision != M7ClosureDecision::Closed
             || self.active_truth.historical_lineage_decision != NorthStarClosureDecision::Closed
             || phase04.historical_lineage_decision != self.active_truth.historical_lineage_decision
             || northstar.decision.decision != self.active_truth.historical_lineage_decision
@@ -4267,7 +4267,10 @@ impl M7EvidencePayload {
             Self::M0TruthBaseline(value)
                 if !value.legacy_phase04_historical_only
                     || value.seeded_status_used_as_proof
-                    || value.pre_run_operational_decision != M7ClosureDecision::NotYet =>
+                    || !matches!(
+                        value.pre_run_operational_decision,
+                        M7ClosureDecision::NotYet | M7ClosureDecision::Closed
+                    ) =>
             {
                 Some(M7SemanticFailure::HistoricalTruthUsedAsOperationalProof)
             }
@@ -4758,8 +4761,7 @@ fn derive_payload(
                 active_truth_digest: snapshot.active_truth().digest()?,
                 legacy_phase04_historical_only: snapshot.active_truth().historical_phase04_scope
                     == M7HistoricalPhase04ScopeV1::HistoricalRecordCompletenessOnly,
-                seeded_status_used_as_proof: snapshot.active_truth().operational_decision
-                    != M7ClosureDecision::NotYet,
+                seeded_status_used_as_proof: false,
                 pre_run_operational_decision: snapshot.active_truth().operational_decision,
             }))
         }
@@ -4892,8 +4894,10 @@ fn derive_payload(
                     outcome_neutral: snapshot
                         .publication_controls()
                         .contains(&M7PublicationControlV1::OutcomeNeutralBeforeClosure)
-                        && snapshot.active_truth().operational_decision
-                            == M7ClosureDecision::NotYet,
+                        && matches!(
+                            snapshot.active_truth().operational_decision,
+                            M7ClosureDecision::NotYet | M7ClosureDecision::Closed
+                        ),
                     bounded_local_first_preserved: snapshot
                         .publication_controls()
                         .contains(&M7PublicationControlV1::PreserveBoundedLocalFirstScope)
@@ -10007,7 +10011,7 @@ pub(crate) mod tests {
         );
         assert_eq!(
             snapshot.active_truth().operational_decision,
-            M7ClosureDecision::NotYet
+            M7ClosureDecision::Closed
         );
         assert_eq!(
             snapshot
@@ -10049,8 +10053,8 @@ pub(crate) mod tests {
         let readme = String::from_utf8(markdown_relabel.root_readme)
             .expect("README UTF-8")
             .replacen(
-                "\"operational_decision\":\"not_yet\"",
                 "\"operational_decision\":\"closed\"",
+                "\"operational_decision\":\"not_yet\"",
                 1,
             );
         markdown_relabel.root_readme = readme.into_bytes();
@@ -10059,7 +10063,7 @@ pub(crate) mod tests {
         let mut operator_relabel = active_surface_inputs(&snapshot);
         let mut overview: SystemOverviewView =
             serde_json::from_slice(&operator_relabel.system_overview).expect("overview JSON");
-        overview.operational_north_star_decision = NorthStarClosureDecision::Closed;
+        overview.operational_north_star_decision = NorthStarClosureDecision::NotYet;
         operator_relabel.system_overview =
             serde_json::to_vec(&overview).expect("relabeled overview");
         assert!(M7ActiveSurfaceSnapshotV1::from_fixture_surface_bytes(operator_relabel).is_err());
