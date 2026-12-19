@@ -1104,6 +1104,10 @@ mod tests {
             reference_sliding_window_iqr_detector_ir_v3(),
             reference_pure_dag_toposort_validator_ir_v3(),
         ];
+        let has_wasm_tools = std::process::Command::new("wasm-tools")
+            .arg("--version")
+            .output()
+            .is_ok_and(|ver| ver.status.success());
         for prog in programs {
             let expected_fns = prog.functions.len() as u32;
             let req = CompileProgramIrRequestV3 {
@@ -1128,24 +1132,31 @@ mod tests {
             let res: CompileProgramIrResultV3 = serde_json::from_slice(&res_bytes).unwrap();
             assert_eq!(res.user_function_count, expected_fns);
             let bytes = store.borrow()[&res.component_blob.digest_hex].clone();
-            let tmp = std::env::temp_dir().join(format!(
-                "wasm-biotic-r16-{}-{}.wasm",
-                prog.species_id,
-                std::process::id()
-            ));
-            std::fs::write(&tmp, &bytes).unwrap();
-            let out = std::process::Command::new("wasm-tools")
-                .args(["validate", "--features", "component-model"])
-                .arg(&tmp)
-                .output()
-                .unwrap();
-            let _ = std::fs::remove_file(&tmp);
             assert!(
-                out.status.success(),
-                "wasm-tools validate failed for {}: {}",
-                prog.species_id,
-                String::from_utf8_lossy(&out.stderr)
+                bytes.starts_with(&[0x00, 0x61, 0x73, 0x6d, 0x0d, 0x00, 0x01, 0x00]),
+                "emitted {} must carry W3C Component Model magic+version header",
+                prog.species_id
             );
+            if has_wasm_tools {
+                let tmp = std::env::temp_dir().join(format!(
+                    "wasm-biotic-r16-{}-{}.wasm",
+                    prog.species_id,
+                    std::process::id()
+                ));
+                std::fs::write(&tmp, &bytes).unwrap();
+                let out = std::process::Command::new("wasm-tools")
+                    .args(["validate", "--features", "component-model"])
+                    .arg(&tmp)
+                    .output()
+                    .unwrap();
+                let _ = std::fs::remove_file(&tmp);
+                assert!(
+                    out.status.success(),
+                    "wasm-tools validate failed for {}: {}",
+                    prog.species_id,
+                    String::from_utf8_lossy(&out.stderr)
+                );
+            }
         }
     }
 }
