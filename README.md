@@ -1,5 +1,9 @@
 # Wasm-Biotic
 
+**Governed software and AI-agent infrastructure where every supervisor, worker, compiler, and capability service runs as an isolated, content-addressed WebAssembly Component—never under ambient host authority.**
+
+[**Live Interactive Observatory →**](https://jacobrsullivan.github.io/wasm-biotic/?s=gh) · [**5-Minute Quickstart**](#5-minute-quickstart-clone--verify) · [**What Is Wasm-Biotic?**](#what-is-wasm-biotic-for-first-time-readers) · [**Milestone Map (`R1`–`R20`)**](#milestone-progression-at-a-glance) · [**Native Boundary**](#the-native-boundary) · [**Claim Boundary**](#claim-boundary) · [**Roadmap**](notes/ROADMAP.md)
+
 Wasm-Biotic is a bounded, local-first factory whose production workload is a
 versioned, content-addressed graph of WebAssembly Component Model components.
 
@@ -16,6 +20,97 @@ transitional reference implementations, not the final architecture.
 <!-- wasm-biotic.active-truth.v1:begin -->
 {"schema":"wasm-biotic.active-truth.v1","operational_decision":"closed","historical_phase04_scope":"historical_record_completeness_only","historical_lineage_decision":"closed","federation_posture":"bounded_local_first_no_public_federation","roadmap_status_authority":"notes/ROADMAP.md","claim_catalog_version":"1.0.0","claim_catalog_digest":"sha256:0e97558e40d96a173fcc06fcbae0a009d2d18ede62ddee4076ce3923aaa3058e"}
 <!-- wasm-biotic.active-truth.v1:end -->
+
+---
+
+## What is Wasm-Biotic? (For first-time readers)
+
+Most software automation—and nearly every contemporary AI coding agent—modifies systems by editing mutable source trees in place with ambient access to the host shell, filesystem, environment, and network. When something goes wrong, blast radius is unbounded, provenance is opaque, and rollback is guesswork.
+
+**Wasm-Biotic inverts that architecture:**
+
+1. **Everything with meaning is a WebAssembly Component (`components/`):** Supervision, event reduction, task routing, six specialist workers (`planner`, `builder`, `validator`, `reviewer`, `packager`, `continuity`), seven capability services, state migration, `#![no_std]` Wasm compilation/composition (`compiler-tool`), health rollback (`simplex-sentinel`), and cryptographic closure evaluation (`closure-evaluator`) all execute inside sandboxed Wasm components (`wasm32-wasip2`).
+2. **Tiny, policy-neutral 8-interface Rust kernel (`kernel/`):** The standalone native host implements **only eight generic mechanisms** (`blob-store`, `transaction-store`, `clock`, `component-runner`, `http-transport`, `key-service`, `activation`, `audit-log`). There is no shell, no process spawner, no ambient filesystem, and no native policy fallback.
+3. **Per-consumer least authority:** Each component's WIT imports are rewritten at composition time into unique, content-derived host aliases (`34` aliases across the `22`-node `R4` baseline; `39` aliases across the `25`-node self-hosting graph). A pure component with zero host aliases physically cannot touch storage, clocks, keys, or the network.
+4. **Evidence before adoption & warrant-governed self-hosting:** Candidate components and successor factory generations are synthesized, checked against capability-walled holdouts, compared in non-mutating shadow execution, signed under capability-attenuated warrants (`DelegatedCertifierWarrantV1`), and promoted atomically—with automatic one-step rollback (`simplex-sentinel`) if post-activation invariants fail.
+5. **Strict claim discipline:** Every document and artifact separates *what is machine-verified today* from *what is explicitly not claimed* (see [Claim boundary](#claim-boundary)).
+
+```text
++-----------------------------------------------------------------------------+
+|                Wasm-Biotic Component Graph (22 R4 / 25 R20 Nodes)           |
+|                                                                             |
+|  Control & Safety:  factory-control · supervisor-reducer · simplex-sentinel |
+|  Routing & Tools:   worker-router · capability-router · compiler-tool       |
+|                     library-compressor · admitted-tool-probe                |
+|  6 Workers:         planner · builder · validator · reviewer · packager     |
+|                     continuity-worker                                       |
+|  7 Services:        build · validation · review · packaging · continuity    |
+|                     scheduling · operations                                 |
+|  Evolution & Trust: factory-evolution · state-migration · exchange-service  |
+|                     closure-evaluator                                       |
++--------------------------------------+--------------------------------------+
+                                       |
+          34 (R4) / 39 (R20) Per-Consumer Cryptographic WIT Host Aliases
+                                       |
++--------------------------------------v--------------------------------------+
+|             Standalone Policy-Neutral Native Kernel (kernel/)               |
+|   blob-store · transaction-store · clock · component-runner · audit-log     |
+|   http-transport (pinned TLS 1.3 / CA+CT) · key-service · activation        |
++-----------------------------------------------------------------------------+
+```
+
+---
+
+## 5-minute quickstart (clone & verify)
+
+### 1. Fast zero-compile audit (`< 5 seconds`, Python 3.9+ only)
+
+Verify the signed `R4` release record and deterministic source-baseline invariants immediately without compiling Rust:
+
+```bash
+git clone https://github.com/jacobrsullivan/wasm-biotic.git
+cd wasm-biotic
+python3 scripts/verify-r4-record.py
+```
+
+### 2. Run targeted Rust & Wasm component suites
+
+Requires pinned **Rust `1.97.1`** (`rustup toolchain install 1.97.1 --target wasm32-wasip2`), **OpenSSL 3**, and **`wasm-tools 1.255.0`** (for the `component-build` scope):
+
+```bash
+# Verify the standalone 8-interface native kernel:
+./scripts/verify.sh kernel
+
+# Verify the #![no_std] Wasm components (including R20 multi-interface WIT codegen):
+./scripts/verify.sh components
+
+# Verify the graph packager, independent verification substrate, and Wasmtime gates:
+./scripts/verify.sh rust-tools
+
+# Run all 9 verification scopes end-to-end (preflight, record, python, components,
+# kernel, rust-tools, oracle, format, component-build):
+./scripts/verify.sh all
+```
+
+### 3. Explore interactively in the browser
+
+Visit the [**Wasm-Biotic Live Observatory**](https://jacobrsullivan.github.io/wasm-biotic/?s=gh) to inspect the 25-node component graph, WIT capability membranes, `R1`–`R20` proof digests, and live progress on the **3-Act Biotic Genesis Experiment** ([`notes/SUBPLAN-BIOTIC-GENESIS-3ACT.md`](notes/SUBPLAN-BIOTIC-GENESIS-3ACT.md)).
+
+---
+
+## Milestone progression at a glance
+
+| Milestone | Nodes / Aliases | What Was Proven | Evidence & Contracts |
+| :--- | :--- | :--- | :--- |
+| **`R1`–`R4` Release Baseline** | `22` nodes / `34` aliases | Component-complete bounded factory, per-consumer alias isolation, single-dispatch TLS 1.3 confinement, 2-of-3 threshold governance, reproducible `arm64` + `x86_64` builds, SPDX SBOM, `17/17` tamper rejections (`component_complete_claim: true`). | [`artifacts/component-complete/r4-releases/`](artifacts/component-complete/r4-releases/), [`notes/R4-SOURCE-BASELINE.md`](notes/R4-SOURCE-BASELINE.md) |
+| **`R5` Operational North Star** | `22` nodes / `34` aliases | Live OpenRouter HTTPS proposals in `#![no_std]` Wasm, cross-host 2-party `tlsn` MPC-TLS provenance, GHCR OCI v2 + GitHub Releases resolution, Wasm Ed25519 `closure-evaluator`, `16/16` tamper matrix (`operational_decision: "closed"`). | [`contracts/component-complete/R5_EXTERNAL_NORTH_STAR.md`](contracts/component-complete/R5_EXTERNAL_NORTH_STAR.md), [`artifacts/component-complete/r5-qualification/`](artifacts/component-complete/r5-qualification/README.md) |
+| **`R6`–`R10` Horizon A** | `24` nodes / `38` aliases | Epoch-pinned `simplex-sentinel` rollback, `#![no_std]` Typed-DAG → `.wasm` synthesis, macromolecule compression (`library-compressor`), pure-cell boundary fusion, and $G_0 \to G_1 \to G_2$ self-hosting closure. | [`contracts/component-complete/R6_R10_SELF_HOSTING_NORTH_STAR.md`](contracts/component-complete/R6_R10_SELF_HOSTING_NORTH_STAR.md), [`artifacts/component-complete/north-star-r6-r10/`](artifacts/component-complete/north-star-r6-r10/README.md) |
+| **`R11`–`R15` Horizon C** | `25` nodes / `39` aliases | Zero-`rustc` `#![no_std]` Canonical ABI linear-memory synthesis (`GenomeIrV2`), stateful control-plane synthesis (`StateMachineIrV1`), in-Wasm 25-node graph composition (`compiler-tool`), and capability-walled live OpenRouter CEGIS ($G_0 \to G_3$). | [`contracts/component-complete/R11_R15_LIVE_SYNTHESIS_HORIZON_C.md`](contracts/component-complete/R11_R15_LIVE_SYNTHESIS_HORIZON_C.md), [`artifacts/component-complete/horizon-c-r11-r15/`](artifacts/component-complete/horizon-c-r11-r15/README.md) |
+| **`R16`–`R19` Horizon D** | `25` nodes / `39→38` aliases | Multi-function imperative & `memory.grow` dynamic-heap (`Vec` + `HashMap`) synthesis (`ProgramIrV3`), CA-SPKI + RFC 6962 CT-SCT rotation-resilient egress, and warrant-attenuated in-Wasm self-certification after retiring the offline root key post-$G_0$. | [`contracts/component-complete/R16_R19_HORIZON_D_SYNTHESIS_EGRESS_DELEGATION.md`](contracts/component-complete/R16_R19_HORIZON_D_SYNTHESIS_EGRESS_DELEGATION.md), [`artifacts/component-complete/horizon-d-r16-r19/`](artifacts/component-complete/horizon-d-r16-r19/README.md) |
+| **`R20` General Multi-Interface WIT** | `25` nodes / `39` aliases | Pure `#![no_std]` WIT IDL parser, transitive `use` closure, recursive W3C Canonical ABI layout engine (`<= 16` direct & `> 16` indirect ABIs, `37` flat params), and multi-import/multi-export Component Model compiler inside `compiler-tool.wasm` (`0` `rustc`, `0` `wasm-tools`). | [`artifacts/component-complete/r20-multi-interface-wit/`](artifacts/component-complete/r20-multi-interface-wit/README.md) |
+| **`R21`–`R23` Biotic Genesis (Active Plan)** | `25` nodes + custom `.wit` DAGs | 3-Act flagship experiment: (I) Zero-toolchain multi-component custom-`.wit` foundry, (II) `13/25` warrant-governed *Ship of Theseus* organ replacement ($G_0 \to G_6$), (III) Cross-host `tlsn` → air-gapped `x86_64` Linux verification. | [`notes/SUBPLAN-BIOTIC-GENESIS-3ACT.md`](notes/SUBPLAN-BIOTIC-GENESIS-3ACT.md) |
+
+---
 
 ## Current status
 
@@ -151,7 +246,7 @@ a non-exportable `key-service` Ed25519 key operated inside `exchange-service.was
 under five kernel- and independent-substrate-enforced non-escalation laws (`R18`).
 After retiring the offline root private key post-$G_0$
 (`sha256:d13743820a503c638f69b26dfa7f676ea41074bb16eb34fbd36b0eb47e1a3f3f`), the
-25-node factory autonomously synthesizes, composes in-Wasm, and self-certifies
+25-node factory synthesizes, composes in-Wasm, and warrant-self-certifies
 $G_0 \to G_1 \to G_2 \to (G_{\text{fault}} \to G_2) \to G_3$ (attenuating
 `http-transport` out of $G_3$
 `sha256:fc8cc6ef2e71e8e31e0311244e00019b08cfc6184233f592edb1c996703259fa`),
@@ -184,15 +279,15 @@ a 25-node in-Wasm-composed `factory-root.wasm` graph (`sha256:f9166040...`)
 completing a 6-worker factory job (`job-sha256-206b50df...` -> `resolved`) on
 `wasm-biotic-kernel` and `wasm-biotic-independent-substrate`.
 
-The useful workflow remains deliberately narrow. Its language is
-`wasm-biotic:text-program@1`, its workspace is supplied inline, its ordinary
-provider is `local-fixture`, and package/evidence stores and deployment records
-are local. The R3 transport proof uses one explicitly reviewed loopback TLS
-peer; it is not a qualified live-provider integration. The project still does
-not claim arbitrary Rust/Cargo builds, unrestricted repository editing, remote
-registries, general internet access or public multi-factory federation. The
-operational North Star decision (`operational_decision`) is **Closed** for the
-bounded local-first factory scope.
+The baseline R4 workload remains deliberately narrow (`wasm-biotic:text-program@1`,
+inline workspace, `local-fixture`, and local content-addressed package/evidence
+stores). While `R5`–`R20` verify pinned/CA+CT TLS 1.3 OpenRouter synthesis, 2PC
+`tlsn` MPC-TLS provenance, GHCR/GitHub Releases distribution, and in-Wasm
+multi-interface WIT compilation, the project still does not claim arbitrary
+Rust/Cargo builds inside the graph, unrestricted repository editing, general
+internet access, or public multi-factory federation. The operational North Star
+decision (`operational_decision`) is **Closed** for the bounded local-first
+factory scope.
 
 [`notes/ROADMAP.md`](notes/ROADMAP.md) is the status authority. Historical test
 counts and native-reference milestones prove only the exact reference trees
@@ -256,7 +351,7 @@ earlier scopes.
 
 ## What the bounded factory represents
 
-The present component graph represents one bounded local source-change
+The present component graph represents a governed, evidence-bound factory
 workflow, not an unrestricted autonomous computer. Its components can:
 
 - accept and durably inspect a factory job;
@@ -265,40 +360,45 @@ workflow, not an unrestricted autonomous computer. Its components can:
   reviewer, packager and continuity workers;
 - open and snapshot an inline workspace, apply one exact-CAS text patch, and
   schedule the resulting local job;
-- compile a declared `wasm-biotic:text-program@1` program, discover and run its
-  test, and block packaging when validation or review fails;
-- obtain a deterministic `local-fixture` proposal, review it, publish and
+- compile a declared `wasm-biotic:text-program@1` program (and, in the 25-node
+  `R11`–`R20` self-hosting cohort, compile general multi-interface WIT Component
+  Model worlds directly from `ProgramIrV3` inside `#![no_std]` `compiler-tool`),
+  discover and run tests, and block packaging when validation or review fails;
+- obtain a deterministic `local-fixture` proposal (or pinned/CA+CT TLS 1.3
+  provider synthesis proposal in `R5`/`R14`/`R17`), review it, publish and
   verify a local content-addressed package, and publish and resolve evidence;
 - store immutable inputs, state, outputs, receipts and audit material by
   content digest;
-- perform bounded exchange, state-migration, graph-evolution and closure
-  evaluation semantics;
+- perform bounded exchange, state-migration, graph-evolution, warrant-attenuated
+  in-Wasm self-certification (`R18`), and closure evaluation semantics;
 - invoke a graph-admitted tool component by exact digest; and
 - expose the component-owned factory API through the generic root launcher.
 
-The bounded cycle executes 12 service operations across all seven service
+The bounded R4 cycle executes 12 service operations across all seven service
 families. R3 also demonstrates signed admission, component-owned evolution and
 rollback, admitted-tool execution, isolated successor shadowing,
 restart-stable state, exact replay and per-consumer enforcement on two
 substrates. It does not claim exhaustive useful-work coverage of all 27 named
 operations. It has no host filesystem, shell or native-process escape. HTTP is
-available only through the exact signed, consumer-bound R3 grant.
+available only through an exact signed, consumer-bound `http-transport` grant.
 
-## The 22-node release graph
+## The component graph (22-node R4 baseline & 25-node self-hosting graph)
 
-The current 22-node topology is frozen in
+The signed R4 22-node topology is frozen in
 [`tools/component-graph-package/release-v1.json`](tools/component-graph-package/release-v1.json).
-R3 retains a separately scoped component and principal record for every node;
-the topology stayed stable while the bounded transport profile changed.
+Horizons A, C, D, and `R20` add three `#![no_std]` self-hosting principals
+(`simplex-sentinel`, `library-compressor`, and `compiler-tool`) to form the
+25-node, 39-alias self-hosting graph without changing any existing WIT world or
+native mechanism.
 
-| Group | Component nodes | Count |
-| --- | --- | ---: |
-| Durable control and routing | `factory-control`, `supervisor-reducer`, `worker-router`, `capability-router` | 4 |
-| Workers | `planner-worker`, `builder-worker`, `validator-worker`, `reviewer-worker`, `packager-worker`, `continuity-worker` | 6 |
-| Capability services | `build-service`, `validation-service`, `review-service`, `packaging-service`, `continuity-service`, `scheduling-service`, `operations-service` | 7 |
-| Evolution and protocols | `factory-evolution`, `state-migration`, `exchange-service`, `closure-evaluator` | 4 |
-| Admitted tool fixture | `admitted-tool-probe` | 1 |
-| **Total** |  | **22** |
+| Group | Component nodes | R4 Count | R20 Count |
+| --- | --- | ---: | ---: |
+| Durable control and routing | `factory-control`, `supervisor-reducer`, `worker-router`, `capability-router` (+ `simplex-sentinel` in `R6+`) | 4 | 5 |
+| Workers | `planner-worker`, `builder-worker`, `validator-worker`, `reviewer-worker`, `packager-worker`, `continuity-worker` | 6 | 6 |
+| Capability services | `build-service`, `validation-service`, `review-service`, `packaging-service`, `continuity-service`, `scheduling-service`, `operations-service` | 7 | 7 |
+| Evolution and protocols | `factory-evolution`, `state-migration`, `exchange-service`, `closure-evaluator` (+ `library-compressor` in `R8+`) | 4 | 5 |
+| Admitted tools & in-Wasm compiler | `admitted-tool-probe` (+ `compiler-tool` in `R13+`) | 1 | 2 |
+| **Total** |  | **22** | **25** |
 
 The seven capability services own the 27 operation meanings carried from the
 native oracle. The exhaustive semantic and operation map is in
@@ -355,12 +455,13 @@ the sealed digest chain and enforces grants and resource ceilings before
 instantiation.
 
 R3 uses **per-consumer least authority**, not a graph-union principal. For each
-graph, deterministic derivation produces:
+R4 release graph, deterministic derivation produces:
 
-- 22 graph-qualified principals, one for every component node;
-- 22 scoped component artifacts, one for every graph node; and
-- 34 unique content-derived import aliases, each bound to one consumer,
-  capability, scope and constraint digest.
+- 22 graph-qualified principals, one for every component node (`25` in the
+  self-hosting `R13`–`R20` graph);
+- 22 scoped component artifacts, one for every graph node (`25` in `R13`–`R20`); and
+- 34 unique content-derived import aliases (`39` in `R13`–`R20`), each bound to
+  one consumer, capability, scope and constraint digest.
 
 The package certificate seals the graph, derivation descriptor, principal
 inventory, capability profile and native TCB identities. At admission the
@@ -402,7 +503,7 @@ branch tip is a later development closure and is not itself a signed R4 cohort.
 
 ## Build graph packages
 
-The graph packager builds the 22 raw components, composes the root and dynamic
+The graph packager builds the raw components, composes the root and dynamic
 targets twice, checks byte reproducibility and WIT surfaces, writes a
 content-addressed graph package, and runs its kernel integration probe. It
 accepts `--out` and `--wasm-tools`; the final two output lines report the graph
@@ -521,19 +622,20 @@ launched graph.
 
 ## Claim boundary
 
-The architectural invariant and the complete release claim are deliberately
-separate:
+The architectural invariant, historical release records, and active operational
+scope remain strictly separate:
 
 | Question | Current answer |
 | --- | --- |
 | Is the intended production workload a digest-bound component graph? | **Yes.** The contract, WIT, component sources, release definition and standalone kernel encode that architecture. |
 | Is the native domain runtime the final architecture? | **No.** It is a transitional oracle; its `aiaf-v1-runner` binary is feature-gated. |
-| Have exact incumbent and successor graphs executed successfully? | **Yes.** Incumbent `sha256:ef9c8a...` and successor `sha256:f98f2f...` completed substantive source-change cycles across graph-qualified activation, rollback and restart. |
-| Is authority isolated per component consumer? | **Yes, for this cohort.** Each graph seals 22 principals and 34 content-derived import aliases; production and independent substrates pass the exact 26-case isolation campaign. |
-| Does the exact bounded path satisfy the “only run components” architecture invariant? | **Yes.** Components own roles, services, workflow and policy; native code exposes and enforces only the eight generic WIT mechanisms. |
-| Is the formal aggregate `component_complete_claim` true? | **Yes, for the exact R4 release.** The final aggregate joins the threshold-signed publication, pre-publication matrix, negatives and fresh recovery with R4-C0 through R4-C7 `pass`; the R3 root remains its retained runtime basis. |
-| Can it build arbitrary Rust/Cargo repositories or use live providers, remote registries or production deployment? | **No.** The useful workflow remains limited to an inline workspace, `wasm-biotic:text-program@1`, `local-fixture` and local content-addressed outputs. R3 adds only one signed, pinned transport grant qualified against a reviewed loopback TLS peer. |
-| Is the broader North Star closed? | **No.** The active operational decision is **Not yet**; a qualified live provider, independent external custody and review, and genuine external publication authority remain separate. R4's 2-of-3 mechanics, Bobs operator custody and signed local publication do not satisfy those facts. |
+| Have exact incumbent and successor graphs executed successfully? | **Yes.** Incumbent `sha256:ef9c8a...` and successor `sha256:f98f2f...` completed substantive source-change cycles across graph-qualified activation, rollback and restart, and `R6`–`R20` extend this across 24- and 25-node self-hosting cohorts. |
+| Is authority isolated per component consumer? | **Yes.** R4 seals 22 principals and 34 content-derived import aliases (`25` principals and `39` aliases in the `R13`–`R20` self-hosting graph); production and independent substrates pass the isolation campaigns. |
+| Does the exact bounded path satisfy the “only run components” architecture invariant? | **Yes.** Components own roles, services, workflow, synthesis and policy; native code exposes and enforces only the eight generic WIT mechanisms. |
+| Is the formal aggregate `component_complete_claim` true? | **Yes, for the exact R4 release.** The final aggregate joins the threshold-signed publication, pre-publication matrix, negatives and fresh recovery with R4-C0 through R4-C7 `pass` (`external_north_star_claim: false` on that historical R4 record). |
+| Does `#![no_std]` `compiler-tool` compile general multi-interface WIT components without `rustc` (`R20`)? | **Yes.** `ProgramIrV3` / `compiler-tool.wasm` parses WIT packages, computes recursive Canonical ABI layouts (`<= 16` direct & `> 16` indirect ABIs), and emits valid Component Model `.wasm` binaries inside Wasm. |
+| Is the operational North Star (`R5`) closed for the bounded local-first factory? | **Yes (`operational_decision: "closed"`).** Live OpenRouter HTTPS proposals, cross-host 2PC `tlsn` MPC-TLS provenance, GHCR OCI v2 + GitHub Releases resolution, Wasm Ed25519 `closure-evaluator`, and `16/16` tamper controls are verified under operator governance. |
+| Does Wasm-Biotic claim arbitrary Rust/Cargo builds inside the graph, unrestricted repo editing, general internet access, or public multi-factory federation? | **No.** All synthesis runs over typed in-Wasm IRs (`GenomeIrV2`, `StateMachineIrV1`, `ProgramIrV3`), network egress is restricted to signed `http-transport` constraints, and federation posture remains `bounded_local_first_no_public_federation`. |
 
 ## Transitional-oracle validation lineage (retained)
 
@@ -586,37 +688,41 @@ production capability claim.
 
 ```text
 wasm-biotic/
-  wit/wasm-biotic/             # versioned Component Model contract
-  contracts/component-complete/# semantic map, native rule and conformance gates
-  components/                  # component implementations
-  kernel/                      # standalone policy-neutral native substrate
-  tools/component-graph-package/# deterministic release builder and probe
-  notes/ROADMAP.md             # current implementation order and status authority
-  Cargo.toml, src/, tests/     # transitional native reference oracle and fixtures
-  reference-docs/              # broader reference material
+  wit/wasm-biotic/              # frozen versioned Component Model WIT contracts
+  contracts/component-complete/ # semantic map, native TCB rules & R1-R19 contracts
+  components/                   # #![no_std] Wasm component implementations (25 nodes)
+  kernel/                       # standalone 8-interface policy-neutral Rust substrate
+  tools/component-graph-package/# deterministic release packager & qualification gates
+  tools/independent-substrate/  # independent lineage & warrant verifier
+  artifacts/component-complete/ # signed R4 index + retained R5-R20 proof dossiers
+  notes/ROADMAP.md              # release status authority & milestone ledger
+  reference-docs/               # Core Principles, North Star, Literature Review & design docs
+  Cargo.toml, src/, tests/      # transitional native reference oracle (aiaf-v1) & fixtures
 ```
 
 ## Key documents
 
-- [`notes/ROADMAP.md`](notes/ROADMAP.md) — completed bounded R4 claim, current
-  R5 external scope and retained R0–R3 lineage
-- [`notes/R4-SOURCE-BASELINE.md`](notes/R4-SOURCE-BASELINE.md) — exact signed
-  source import, external vendor closure and clean-checkout verification model
-- [`contracts/component-complete/README.md`](contracts/component-complete/README.md)
-  — normative component ownership and capability inventory
-- [`contracts/component-complete/NATIVE_TCB.md`](contracts/component-complete/NATIVE_TCB.md)
-  — allowed and forbidden native responsibilities
-- [`contracts/component-complete/CONFORMANCE.md`](contracts/component-complete/CONFORMANCE.md)
-  — mandatory claim gates
-- [`wit/wasm-biotic/`](wit/wasm-biotic/) — exact WIT package
-- [`kernel/README.md`](kernel/README.md) — standalone kernel operation
-- [`tools/component-graph-package/README.md`](tools/component-graph-package/README.md)
-  — release packaging workflow
-- [`artifacts/component-complete/r4-releases/`](artifacts/component-complete/r4-releases/)
-  — compact Git-resident index for the current signed R4 publication
+- **First-Time Orientation & Principles:**
+  - [**Live Interactive Observatory**](https://jacobrsullivan.github.io/wasm-biotic/?s=gh) — interactive 25-node component explorer, capability membranes, and 3-Act Biotic Genesis tracker
+  - [`reference-docs/Wasm-Biotic-Core-Principles.md`](reference-docs/Wasm-Biotic-Core-Principles.md) — the five core architectural principles
+  - [`reference-docs/Wasm-Biotic-North-Star.md`](reference-docs/Wasm-Biotic-North-Star.md) — canonical North Star statement and four horizons
+  - [`reference-docs/Wasm-Biotic-Literature-Review.md`](reference-docs/Wasm-Biotic-Literature-Review.md) — academic & systems research survey
+- **Normative Authorities & Contracts:**
+  - [`notes/ROADMAP.md`](notes/ROADMAP.md) — authoritative milestone status (`R0`–`R20`) and separate claims table
+  - [`notes/SUBPLAN-BIOTIC-GENESIS-3ACT.md`](notes/SUBPLAN-BIOTIC-GENESIS-3ACT.md) — engineering subplan for the 3-Act Biotic Genesis flagship experiment (`R21`–`R23`)
+  - [`notes/R4-SOURCE-BASELINE.md`](notes/R4-SOURCE-BASELINE.md) — exact signed source import, external vendor closure, and clean-checkout verification model
+  - [`contracts/component-complete/README.md`](contracts/component-complete/README.md) — normative component ownership and capability inventory
+  - [`contracts/component-complete/NATIVE_TCB.md`](contracts/component-complete/NATIVE_TCB.md) — allowed and forbidden native responsibilities
+  - [`contracts/component-complete/CONFORMANCE.md`](contracts/component-complete/CONFORMANCE.md) — mandatory claim gates
+- **Code & Release Entry Points:**
+  - [`wit/wasm-biotic/`](wit/wasm-biotic/) — exact WIT package
+  - [`kernel/README.md`](kernel/README.md) — standalone kernel operation
+  - [`tools/component-graph-package/README.md`](tools/component-graph-package/README.md) — release packaging workflow
+  - [`artifacts/component-complete/r4-releases/`](artifacts/component-complete/r4-releases/) — compact Git-resident index for the signed R4 publication
 
-Historical material under `reference-docs/` remains design lineage, not current
-production authority.
+Historical material under `reference-docs/` remains design and research lineage;
+[`notes/ROADMAP.md`](notes/ROADMAP.md) and [`contracts/component-complete/`](contracts/component-complete/README.md)
+remain the normative status and contract authorities.
 
 ## License
 
