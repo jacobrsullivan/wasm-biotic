@@ -22,6 +22,7 @@
       var params = new URLSearchParams(window.location.search);
       var SHORT_SOURCE_MAP = {
         b:  { source: 'bluesky',    medium: 'social' },
+        th: { source: 'threads',    medium: 'social' },
         yt: { source: 'youtube',    medium: 'social' },
         ig: { source: 'instagram',  medium: 'social' },
         gh: { source: 'github',     medium: 'repo_homepage' },
@@ -331,6 +332,10 @@
           <a class="btn btn-ghost" href="https://bsky.app/profile/wasmbiotic.bsky.social" target="_blank" rel="noopener"
              data-biotic-track="social_channel_click" data-surface="footer_social" data-target="bluesky_follow">
             Bluesky (@wasmbiotic.bsky.social)
+          </a>
+          <a class="btn btn-ghost" href="https://www.threads.com/@wasmbiotic" target="_blank" rel="noopener"
+             data-biotic-track="social_channel_click" data-surface="footer_social" data-target="threads_follow">
+            Threads (@wasmbiotic)
           </a>
           <a class="btn btn-ghost" href="https://www.youtube.com/@wasm-biotic" target="_blank" rel="noopener"
              data-biotic-track="social_channel_click" data-surface="footer_social" data-target="youtube_watch">
