@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Wasm-Biotic — Governed WebAssembly Component Factory &amp; Biotic Genesis Observatory</title>
+  <meta name="description" content="Governed software and AI-agent infrastructure where every supervisor, worker, compiler, and capability service runs as an isolated, content-addressed WebAssembly Component over an 8-interface Rust kernel.">
+  <meta property="og:title" content="Wasm-Biotic — Live Architecture &amp; 3-Act Biotic Genesis Observatory">
+  <meta property="og:description" content="Explore the 25-node WebAssembly Component Model graph, 8-interface frozen Rust TCB, R20 zero-rustc WIT compiler, and the 3-Act Biotic Genesis experiment.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://jacobrsullivan.github.io/wasm-biotic/">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles/membrane-noir.css">
+
+  <!-- Google Analytics 4 (Dedicated Wasm-Biotic Property: G-PLXLCBKTZJ) -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-PLXLCBKTZJ"></script>
+  <script>
+    (function () {
+      var MEASUREMENT_ID = 'G-PLXLCBKTZJ';
+      var params = new URLSearchParams(window.location.search);
+      var SHORT_SOURCE_MAP = {
+        b:  { source: 'bluesky',    medium: 'social' },
+        yt: { source: 'youtube',    medium: 'social' },
+        ig: { source: 'instagram',  medium: 'social' },
+        gh: { source: 'github',     medium: 'repo_homepage' },
+        hn: { source: 'hackernews', medium: 'community' },
+        rd: { source: 'reddit',     medium: 'community' },
+        lb: { source: 'lobsters',   medium: 'community' }
+      };
+      var shortCode = (params.get('s') || '').toLowerCase();
+      var mapped = SHORT_SOURCE_MAP[shortCode] || null;
+      var campaignSource = params.get('utm_source') || (mapped ? mapped.source : '');
+      var campaignMedium = params.get('utm_medium') || (mapped ? mapped.medium : '');
+      var campaignName = params.get('utm_campaign') || (mapped || params.get('ep') ? 'biotic_genesis' : '');
+      var dispatchEp = params.get('ep') || params.get('utm_content') || (shortCode ? 'bio_' + shortCode : 'direct');
+
+      window.WASM_BIOTIC_GA_ID = MEASUREMENT_ID;
+      window.BIOTIC_ACTIVE_ACT = 'baseline';
+      window.dataLayer = window.dataLayer || [];
+      function gtag() { window.dataLayer.push(arguments); }
+      window.gtag = gtag;
+
+      var configPayload = {
+        send_page_view: true,
+        app_name: 'Wasm-Biotic Biotic Genesis Observatory',
+        site_surface: 'observatory_hero',
+        dispatch_episode: dispatchEp
+      };
+      if (campaignSource) {
+        configPayload.campaign_source = campaignSource;
+        configPayload.campaign_medium = campaignMedium || 'social';
+        configPayload.campaign_name = campaignName || 'biotic_genesis';
+      }
+
+      gtag('js', new Date());
+      gtag('config', MEASUREMENT_ID, configPayload);
+
+      window.bioticTrack = function (eventName, extra) {
+        var payload = Object.assign({
+          site_surface: 'observatory_hero',
+          experiment_act: window.BIOTIC_ACTIVE_ACT || 'baseline',
+          dispatch_episode: dispatchEp
+        }, extra || {});
+        gtag('event', eventName, payload);
+      };
+
+      window.bioticTrack('observatory_view', {
+        experiment_act: 'baseline',
+        claim_tier: 'tier_1_implemented'
+      });
+
+      document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('[data-biotic-track]').forEach(function (el) {
+          el.addEventListener('click', function () {
+            window.bioticTrack(el.getAttribute('data-biotic-track'), {
+              site_surface: el.getAttribute('data-surface') || 'observatory_hero',
+              experiment_act: el.getAttribute('data-act') || 'baseline',
+              generation_id: el.getAttribute('data-gen') || '',
+              organ_id: el.getAttribute('data-organ') || '',
+              claim_tier: el.getAttribute('data-tier') || '',
+              cta_target: el.getAttribute('data-target') || ''
+            });
+          });
+        });
+      });
+    })();
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <span class="brand-monogram">[W·B]</span>
+        <span>Wasm-Biotic · Live Observatory</span>
+      </div>
+      <nav class="nav-links">
+        <a href="#newcomer-primer" data-biotic-track="act_tab_select" data-surface="topnav" data-target="primer">60-Second Primer</a>
+        <a href="#organ-explorer" data-biotic-track="act_tab_select" data-surface="topnav" data-target="organ_explorer">25-Node Graph</a>
+        <a href="#three-acts" data-biotic-track="act_tab_select" data-surface="topnav" data-target="three_acts">3-Act Experiment</a>
+        <a href="#claim-boundary" data-biotic-track="act_tab_select" data-surface="topnav" data-target="claim_boundary">Claim Boundary</a>
+        <a href="#verify-yourself" data-biotic-track="act_tab_select" data-surface="topnav" data-target="verify_yourself">Clone &amp; Verify</a>
+        <a class="btn btn-teal" href="https://github.com/jacobrsullivan/wasm-biotic" target="_blank" rel="noopener"
+           data-biotic-track="github_artifact_click" data-surface="topnav" data-target="github_repo_main">
+          GitHub Repo (MIT / Apache-2.0) →
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- HERO -->
+    <section class="hero">
+      <div class="container">
+        <div class="kicker-row">
+          <span class="pill pill-teal">TIER 1 · R0–R20 VERIFIED ON MAIN</span>
+          <span class="pill pill-amber">PROJECT BIOTIC GENESIS · 3-ACT EXPERIMENT LAUNCHING</span>
+        </div>
+        <h1>What if AI agents and software evolved inside capability-sealed WebAssembly Components instead of patching code in place?</h1>
+        <p class="hero-sub">
+          <strong>Wasm-Biotic</strong> runs every supervisor, specialist worker, router, in-Wasm compiler, and capability service as an isolated, content-addressed <code>wasm32-wasip2</code> Component Model artifact over a frozen <strong>8-interface policy-neutral Rust kernel</strong>—with per-consumer least authority, cryptographic lineage, and one-step atomic rollback.
+        </p>
+        <div class="cta-row">
+          <a class="btn btn-teal" href="#organ-explorer" data-biotic-track="act_tab_select" data-surface="hero_cta" data-target="inspect_25_nodes">
+            Inspect the Interactive 25-Node Graph
+          </a>
+          <a class="btn btn-ghost" href="https://github.com/jacobrsullivan/wasm-biotic" target="_blank" rel="noopener"
+             data-biotic-track="github_artifact_click" data-surface="hero_cta" data-target="github_repo">
+            Browse Source &amp; Proofs on GitHub
+          </a>
+          <a class="btn btn-ghost" href="#verify-yourself" data-biotic-track="act_tab_select" data-surface="hero_cta" data-target="verify_commands">
+            Run Local Verification (&lt; 5s)
+          </a>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-value">25 Nodes / 39 Aliases</div>
+            <div class="kpi-label">Admitted Component Model principals in the R20 self-hosting graph (22 / 34 in frozen R4)</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-value">8 WIT Mechanisms</div>
+            <div class="kpi-label">Frozen native Rust TCB (<code>sha256:17da2604...</code>) — zero shell, zero ambient FS or sockets</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-value">0 rustc / 0 wasm-tools</div>
+            <div class="kpi-label"><code>#![no_std]</code> <code>compiler-tool.wasm</code> compiles multi-interface WIT worlds inside Wasm (R20)</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-value amber">16 / 16 CI Green</div>
+            <div class="kpi-label">Reproducible <code>arm64</code> + <code>x86_64</code> verification, SBOM, &amp; fail-closed tamper matrices</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FIRST-TIME READER PRIMER -->
+    <section id="newcomer-primer">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-kicker">New Here? Start Here</div>
+          <h2>Wasm-Biotic in 60 Seconds</h2>
+          <p>Why we built a component-complete agentic harness—and how it differs from ordinary coding agents that run shell commands on your host machine.</p>
+        </div>
+
+        <div class="primer-grid">
+          <div class="card">
+            <h3>1. No Ambient Host Authority</h3>
+            <p>Conventional agents mutate mutable repositories with your user shell, filesystem, and network tokens. In Wasm-Biotic, every component starts with <strong>zero authority</strong> and receives only content-derived WIT import aliases bound to its exact SHA-256 digest.</p>
+          </div>
+          <div class="card">
+            <h3>2. Evidence Before Adoption</h3>
+            <p>New candidate components are compiled from typed IR inside <code>#![no_std]</code> Wasm, tested against capability-walled holdout suites (so prompts never see holdout vectors), shadow-compared against the active incumbent, and guarded post-boot by <code>simplex-sentinel</code> atomic rollback.</p>
+          </div>
+          <div class="card">
+            <h3>3. Warrant-Governed Self-Hosting</h3>
+            <p>After retiring the offline root key post-<code>G0</code>, a single <code>DelegatedCertifierWarrantV1</code> lets the factory sign attenuated successor generations inside <code>exchange-service.wasm</code> via a non-exportable <code>key-service</code> handle—under five kernel-enforced non-escalation laws.</p>
+          </div>
+        </div>
+
+        <div class="macro-schematic">
+          <div class="macro-schematic-title">5-Zone Macro Architecture — Component Graph Over Frozen 8-Interface Native TCB</div>
+          <div class="macro-zones-row">
+            <div class="macro-zone-box">
+              <strong>1. Control &amp; Safety (5)</strong>
+              <span><code>factory-control</code>, pure 0-import <code>supervisor-reducer</code>, routers, &amp; <code>simplex-sentinel</code></span>
+            </div>
+            <div class="macro-zone-box">
+              <strong>2. Specialist Workers (6)</strong>
+              <span><code>planner</code>, <code>builder</code>, <code>validator</code>, <code>reviewer</code>, <code>packager</code>, <code>continuity</code></span>
+            </div>
+            <div class="macro-zone-box">
+              <strong>3. Capability Services (7)</strong>
+              <span><code>build</code>, <code>validation</code>, <code>review</code>, <code>packaging</code>, <code>continuity</code>, <code>scheduling</code>, <code>operations</code></span>
+            </div>
+            <div class="macro-zone-box">
+              <strong>4. Evolution &amp;Compiler (7)</strong>
+              <span><code>compiler-tool</code> (R20 WIT→Wasm), <code>exchange-service</code>, <code>state-migration</code>, <code>closure-evaluator</code></span>
+            </div>
+            <div class="macro-zone-box tcb">
+              <strong>5. Frozen Native TCB (8 IFs)</strong>
+              <span><code>blob-store</code> · <code>transaction-store</code> · <code>clock</code> · <code>component-runner</code> · <code>http-transport</code> · <code>key-service</code> · <code>activation</code> · <code>audit-log</code></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- INTERACTIVE 25-NODE ORGAN EXPLORER & GENERATION SCRUBBER -->
+    <section id="organ-explorer">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-kicker">Interactive Architecture &amp; Ship-of-Theseus Scrubber</div>
+          <h2>Explore All 25 Component Nodes &amp; Generational Trajectory</h2>
+          <p>Click any generation tab to preview how <strong>Act II (Ship of Theseus)</strong> transitions from today's verified <code>R20</code> baseline to <code>13/25</code> (<code>52%</code>) zero-<code>rustc</code> in-Wasm-synthesized organs at <code>G6</code>. Click any component chip to inspect its WIT capability membrane and source file.</p>
+        </div>
+
+        <div class="scrubber-bar">
+          <div class="gen-buttons" id="gen-buttons"></div>
+          <div class="gen-summary-box">
+            <div>
+              <span id="gen-status-pill" class="pill pill-teal">TIER 1 · VERIFIED ON MAIN</span>
+              <p id="gen-summary-text" style="margin:8px 0 0;"></p>
+            </div>
+            <div class="gen-metrics" id="gen-metrics"></div>
+          </div>
+        </div>
+
+        <div class="explorer-layout">
+          <div class="zones-stack" id="zones-stack"></div>
+          <aside class="inspector-panel" id="node-inspector" aria-live="polite"></aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3-ACT BIOTIC GENESIS EXPERIMENT -->
+    <section id="three-acts">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-kicker">Project Biotic Genesis (R21 – R23)</div>
+          <h2>The 3-Act Flagship Experiment — Shared Live Along the Way</h2>
+          <p>Each dispatch unlocks here and across our channels only after its code and deterministic evidence JSON pass all 9 local verification scopes and <code>16/16</code> GitHub Actions CI jobs on <code>main</code>.</p>
+        </div>
+
+        <div class="act-grid" id="act-grid"></div>
+
+        <h3 style="margin:32px 0 14px;font-size:1.2rem;">Serialized Milestone Dispatches (<code>BG-00</code> → <code>BG-09</code>)</h3>
+        <div class="dispatch-list" id="dispatch-list"></div>
+      </div>
+    </section>
+
+    <!-- 4-TIER CLAIM BOUNDARY -->
+    <section id="claim-boundary">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-kicker">Epistemic Rigor (Principle 5)</div>
+          <h2>4-Tier Claim Boundary: What Is Proven vs. Not Claimed</h2>
+          <p>Wasm-Biotic refuses to blur working proofs with long-range ambitions. Every artifact and public dispatch carries one of four explicit claim tiers.</p>
+        </div>
+
+        <table class="claim-table">
+          <thead>
+            <tr>
+              <th>Tier Badge</th>
+              <th>Scope</th>
+              <th>Concrete Status Today (<code>main @ 56acd20</code>)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="pill pill-teal">TIER 1 · VERIFIED PROOF</span></td>
+              <td>Machine-verified in public repo &amp; CI</td>
+              <td>Signed 22-node/34-alias <code>R4</code> release (<code>arm64</code> + <code>x86_64</code>, 2-of-3 governance, <code>17/17</code> tamper controls); <code>R5</code> 2PC <code>tlsn</code> MPC-TLS + GHCR/GitHub Releases (<code>operational_decision: "closed"</code>); <code>R6</code>–<code>R19</code> 25-node self-hosting, CA+CT TLS 1.3 rotation, &amp; post-<code>G0</code> warrant self-certification (<code>18/18</code> negative controls); <code>R20</code> <code>#![no_std]</code> zero-<code>rustc</code> general multi-interface WIT compiler inside <code>compiler-tool.wasm</code>.</td>
+            </tr>
+            <tr>
+              <td><span class="pill pill-amber">TIER 2 · ARCHITECTURE</span></td>
+              <td>Active engineering design &amp; queued protocols</td>
+              <td><code>R21</code>–<code>R23</code> <strong>Project Biotic Genesis</strong> subplan (<a href="https://github.com/jacobrsullivan/wasm-biotic/blob/main/notes/SUBPLAN-BIOTIC-GENESIS-3ACT.md" target="_blank" rel="noopener"><code>notes/SUBPLAN-BIOTIC-GENESIS-3ACT.md</code></a>): custom <code>.wit</code> in-Wasm DAG linker, <code>13/25</code> multi-organ warrant-governed replacement, and air-gapped <code>x86_64</code> transfer—marked <strong>Queued</strong> until committed on <code>main</code>.</td>
+            </tr>
+            <tr>
+              <td><span class="pill pill-amber">TIER 3 · SELF-HOSTING</span></td>
+              <td>Long-range cumulative ecosystem horizon</td>
+              <td>Open-ended multi-epoch organic macromolecule accumulation across diverse software domains under human/warrant governance.</td>
+            </tr>
+            <tr>
+              <td><span class="pill pill-red">TIER 4 · BOUNDARY</span></td>
+              <td>Explicit non-claims &amp; guardrails</td>
+              <td>Does <strong>not</strong> claim unrestricted autonomous self-rewrite, arbitrary Rust/Cargo builds inside the Wasm graph, general internet access, or open public multi-factory federation (<code>bounded_local_first_no_public_federation</code>). Historical <code>R4</code> retains <code>external_north_star_claim: false</code> for that exact 2026-08-04 cohort.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- CLONE & VERIFY YOURSELF -->
+    <section id="verify-yourself">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-kicker">Don't Trust — Verify</div>
+          <h2>Reproduce Locally from a Clean Checkout</h2>
+          <p>Every digest cited on this page can be verified directly from the dual-licensed (<code>MIT OR Apache-2.0</code>) public repository.</p>
+        </div>
+
+        <div class="cmd-box">
+          <code>git clone https://github.com/jacobrsullivan/wasm-biotic.git &amp;&amp; cd wasm-biotic &amp;&amp; python3 scripts/verify-r4-record.py</code>
+          <button type="button" class="btn btn-ghost" data-cmd-id="verify_r4_fast"
+                  data-copy-cmd="git clone https://github.com/jacobrsullivan/wasm-biotic.git && cd wasm-biotic && python3 scripts/verify-r4-record.py">
+            Copy (&lt; 5s Python Audit)
+          </button>
+        </div>
+
+        <div class="cmd-box">
+          <code>python3 tools/test_r20_multi_interface_wit.py &amp;&amp; python3 tools/test_r16_r19_horizon_d.py</code>
+          <button type="button" class="btn btn-ghost" data-cmd-id="verify_r16_r20"
+                  data-copy-cmd="python3 tools/test_r20_multi_interface_wit.py && python3 tools/test_r16_r19_horizon_d.py">
+            Copy (R16–R20 Dossier Audit)
+          </button>
+        </div>
+
+        <div class="cmd-box">
+          <code>./scripts/verify.sh all</code>
+          <button type="button" class="btn btn-ghost" data-cmd-id="verify_all_9_scopes"
+                  data-copy-cmd="./scripts/verify.sh all">
+            Copy (Full 9-Scope Suite)
+          </button>
+        </div>
+
+        <div style="margin-top:24px;display:flex;gap:12px;flex-wrap:wrap;align-items:center;">
+          <span style="color:var(--text-muted);font-size:0.9rem;">Follow live 3-Act dispatches:</span>
+          <a class="btn btn-ghost" href="https://bsky.app/profile/wasmbiotic.bsky.social" target="_blank" rel="noopener"
+             data-biotic-track="social_channel_click" data-surface="footer_social" data-target="bluesky_follow">
+            Bluesky (@wasmbiotic.bsky.social)
+          </a>
+          <a class="btn btn-ghost" href="https://www.youtube.com/@wasm-biotic" target="_blank" rel="noopener"
+             data-biotic-track="social_channel_click" data-surface="footer_social" data-target="youtube_watch">
+            YouTube (wasm-biotic)
+          </a>
+          <a class="btn btn-ghost" href="https://www.instagram.com/wasmbiotic/" target="_blank" rel="noopener"
+             data-biotic-track="social_channel_click" data-surface="footer_social" data-target="instagram_reel">
+            Instagram (@wasmbiotic)
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container" style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;">
+      <div>
+        <strong>Wasm-Biotic</strong> · Dual-licensed under <code>MIT OR Apache-2.0</code> · Status authority:
+        <a href="https://github.com/jacobrsullivan/wasm-biotic/blob/main/notes/ROADMAP.md" target="_blank" rel="noopener"><code>notes/ROADMAP.md</code></a>
+      </div>
+      <div style="font-family:var(--font-mono);font-size:0.8rem;">
+        Frozen WIT: <code>sha256:b7e64a6a...</code> · Frozen 8-IF TCB: <code>sha256:17da2604...</code>
+      </div>
+    </div>
+  </footer>
+
+  <script src="scripts/observatory.js"></script>
+</body>
+</html>

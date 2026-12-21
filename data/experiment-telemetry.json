@@ -1,0 +1,199 @@
+{
+  "schema": "wasm-biotic.observatory-telemetry.v1",
+  "updated_at": "2026-12-21T15:00:00Z",
+  "active_phase": "phase_0_baseline_live",
+  "active_act": "baseline",
+  "ga4_measurement_id": "G-PLXLCBKTZJ",
+  "repo_url": "https://github.com/jacobrsullivan/wasm-biotic",
+  "baseline": {
+    "commit": "c5d5e858e73e2fe90e7e8e7469c67d95560e7fe5",
+    "closed_milestones": "R0 – R20",
+    "operational_decision": "closed",
+    "federation_posture": "bounded_local_first_no_public_federation",
+    "total_nodes": 25,
+    "host_aliases": 39,
+    "native_tcb_interfaces": 8,
+    "native_tcb_sha256": "sha256:17da2604559b1443d00f2ce3cb50aafb12784e99a9f971e43a416955b1c4bf7d",
+    "wit_contract_sha256": "sha256:b7e64a6a131af7a89ab27a0488b1f020f5e26620a1c10abbaeb06f27d6ed2633",
+    "compiler_tool_sha256": "sha256:53a1aaa78f4807855c1722237d4a5eaa3b5ca5348b6f5d188b5ece42918b471c",
+    "r20_qualification_sha256": "sha256:9653cf5b70e1c6a9a90c0e6a3fd3fc6dabe30b03371e87b18421532f665412e4",
+    "r4_publication_root_sha256": "sha256:659cdf6b1de2196a7f33fbd3cb55ed4dd7e7a8b514ce6970e1e392e6aabb8b12",
+    "ci_jobs_green": "16 / 16"
+  },
+  "acts": [
+    {
+      "id": "act_1_foundry",
+      "code": "ACT I · R21",
+      "title": "Zero-Toolchain Multi-Component Software Foundry",
+      "status": "queued",
+      "status_label": "QUEUED · DISPATCH BG-01 / BG-02",
+      "claim_tier": "tier_2_architectural_direction",
+      "question": "Can a booted Wasm-Biotic factory synthesize, counterexample-repair, and compose an unseen 3-component custom .wit application inside #![no_std] Wasm—with zero rustc and zero wasm-tools?",
+      "deliverables": [
+        "Generalize #![no_std] graph_composer.rs inside compiler-tool.wasm to link arbitrary custom .wit multi-component DAGs (Section 0x0a/0x0b binary linking, 0 wasm-tools compose).",
+        "Synthesize 3-component biotic:sentinel-grid@1.0.0 (zero-import anomaly-policy with Vec/HashMap, FIPS 180-4 Sha256Hex audit-vault, dual-export ingest-gateway) over live CA/CT-pinned OpenRouter TLS 1.3 CEGIS.",
+        "Enforce capability-walled S3 holdout redaction (0 holdout bytes exposed to LLM prompts) and verify 128-call cabi_post_* arena stability."
+      ],
+      "artifact_path": "notes/SUBPLAN-BIOTIC-GENESIS-3ACT.md"
+    },
+    {
+      "id": "act_2_ship_of_theseus",
+      "code": "ACT II · R22",
+      "title": "Ship of Theseus — Warrant-Governed Multi-Organ Self-Replacement (G0 → G6)",
+      "status": "queued",
+      "status_label": "QUEUED · DISPATCH BG-03..BG-06",
+      "claim_tier": "tier_2_architectural_direction",
+      "question": "After destroying the offline root private key post-G0, can the 25-node factory replace 13 of its own 25 components (52%, including all 6 workers and 4 core services) in #![no_std] Wasm while surviving TLS rotation and a Byzantine organ fault?",
+      "deliverables": [
+        "G0 → G2: Retire root key under DelegatedCertifierWarrantV1 and replace all 6 dual-export specialist workers (37-flat-param indirect Canonical ABI) with zero-rustc #![no_std] binaries.",
+        "G2 → G3: Replace scheduling, validation, build, and review capability services across a live mid-run TLS 1.3 leaf-certificate rotation (Leaf_A → Leaf_B).",
+        "G3 → G_fault → G3 → G6: Reject Warrant Law 2 privilege escalation, survive Byzantine state-corruption via warrant-pinned simplex-sentinel atomic rollback, assimilate control-plane tables (13/25 = 52%), and permanently sever http-transport at G6."
+      ],
+      "artifact_path": "notes/SUBPLAN-BIOTIC-GENESIS-3ACT.md"
+    },
+    {
+      "id": "act_3_cross_host",
+      "code": "ACT III · R23",
+      "title": "Cross-Host 2PC tlsn MPC-TLS → Air-Gapped Linux x86_64 Evolution",
+      "status": "queued",
+      "status_label": "QUEUED · DISPATCH BG-07..BG-09",
+      "claim_tier": "tier_2_architectural_direction",
+      "question": "Can an air-gapped, zero-network x86_64 Linux kernel cryptographically verify and hot-adopt an arm64-evolved G0 → G6 factory lineage plus a 2-party tlsn MPC-TLS transcript proof?",
+      "deliverables": [
+        "Execute 2-party tlsn MPC-TLS notarized OpenRouter synthesis across two physical hosts (0 API credential bytes revealed to verifier).",
+        "Ingest signed G0 → G6 warrant chain + Act I sentinel-grid bundle on air-gapped x86_64-unknown-linux-gnu (http-transport disabled from birth), run state-migration + crash/reopen drill, and execute live 6-worker workloads offline.",
+        "Evaluate unified 3-Act dossier inside #![no_std] closure-evaluator.wasm on booted G6 against a 24/24 fail-closed negative-control tamper matrix."
+      ],
+      "artifact_path": "notes/SUBPLAN-BIOTIC-GENESIS-3ACT.md"
+    }
+  ],
+  "generations": [
+    {
+      "id": "R20_LIVE",
+      "label": "R20 Live Baseline (Verified Today)",
+      "verified": true,
+      "zero_rustc_count": 1,
+      "total_nodes": 25,
+      "host_aliases": 39,
+      "network_enabled": true,
+      "summary": "Verified today on github/main (commit 56acd20, 16/16 CI): compiler-tool.wasm compiles 4 multi-interface WIT worlds (including 37-flat-param scheduling-service) with 0 rustc / 0 wasm-tools and completes a live 25-node 6-worker kernel job (sha256:f9166040...).",
+      "replaced_nodes": ["scheduling-service"],
+      "fault_nodes": []
+    },
+    {
+      "id": "G0",
+      "label": "Act II · G0 Root Anchor (Planned)",
+      "verified": false,
+      "zero_rustc_count": 0,
+      "total_nodes": 25,
+      "host_aliases": 39,
+      "network_enabled": true,
+      "summary": "Planned Act II starting anchor: 25-node rustc-built factory booted under DelegatedCertifierWarrantV1; offline root Ed25519 private key permanently destroyed before G1.",
+      "replaced_nodes": [],
+      "fault_nodes": []
+    },
+    {
+      "id": "G1",
+      "label": "Act II · G1 Worker Cohort A (3/25)",
+      "verified": false,
+      "zero_rustc_count": 3,
+      "total_nodes": 25,
+      "host_aliases": 39,
+      "network_enabled": true,
+      "summary": "Planned Epoch 1: planner-worker + validator-worker (dual-export worker-workflow + component-task, 37-flat-param indirect ABI) + admitted-tool-probe synthesized & shadow-verified in #![no_std] Wasm.",
+      "replaced_nodes": ["planner-worker", "validator-worker", "admitted-tool-probe"],
+      "fault_nodes": []
+    },
+    {
+      "id": "G2",
+      "label": "Act II · G2 Full 6-Worker Spine (7/25)",
+      "verified": false,
+      "zero_rustc_count": 7,
+      "total_nodes": 25,
+      "host_aliases": 39,
+      "network_enabled": true,
+      "summary": "Planned Epoch 2: builder-worker, reviewer-worker, packager-worker, and continuity-worker synthesized in-Wasm — 100% of all 6 specialist workers now zero-rustc.",
+      "replaced_nodes": ["planner-worker", "validator-worker", "builder-worker", "reviewer-worker", "packager-worker", "continuity-worker", "admitted-tool-probe"],
+      "fault_nodes": []
+    },
+    {
+      "id": "G3",
+      "label": "Act II · G3 Services + TLS Rotation (11/25)",
+      "verified": false,
+      "zero_rustc_count": 11,
+      "total_nodes": 25,
+      "host_aliases": 39,
+      "network_enabled": true,
+      "summary": "Planned Epoch 3: scheduling-service, validation-service, build-service, and review-service synthesized in-Wasm across a live mid-run TLS 1.3 leaf rotation (Leaf_A → Leaf_B).",
+      "replaced_nodes": ["planner-worker", "validator-worker", "builder-worker", "reviewer-worker", "packager-worker", "continuity-worker", "admitted-tool-probe", "scheduling-service", "validation-service", "build-service", "review-service"],
+      "fault_nodes": []
+    },
+    {
+      "id": "G_fault",
+      "label": "Act II · G_fault Byzantine Rollback Drill",
+      "verified": false,
+      "zero_rustc_count": 11,
+      "total_nodes": 25,
+      "host_aliases": 39,
+      "network_enabled": true,
+      "summary": "Planned Adversarial Crucible: Byzantine validation-service passes WIT typecheck but drops idempotency key; warrant-pinned simplex-sentinel detects invariant failure and rolls back atomically to G3.",
+      "replaced_nodes": ["planner-worker", "validator-worker", "builder-worker", "reviewer-worker", "packager-worker", "continuity-worker", "admitted-tool-probe", "scheduling-service", "build-service", "review-service"],
+      "fault_nodes": ["validation-service"]
+    },
+    {
+      "id": "G6",
+      "label": "Act II · G6 Network-Severed Majority (13/25)",
+      "verified": false,
+      "zero_rustc_count": 13,
+      "total_nodes": 25,
+      "host_aliases": 38,
+      "network_enabled": false,
+      "summary": "Planned Final Act II Generation: supervisor-reducer + state-migration assimilated (13/25 = 52% zero-rustc); SubstrateProfileV2 permanently drops http-transport (0 network authority).",
+      "replaced_nodes": ["planner-worker", "validator-worker", "builder-worker", "reviewer-worker", "packager-worker", "continuity-worker", "admitted-tool-probe", "scheduling-service", "validation-service", "build-service", "review-service", "supervisor-reducer", "state-migration"],
+      "fault_nodes": []
+    }
+  ],
+  "nodes": [
+    {"id": "factory-control", "zone": "Control & Safety", "role": "Root ingress API & durable command orchestrator", "imports": ["blob-store", "transaction-store", "clock", "audit-log", "supervisor-reducer", "worker-router"], "exports": ["factory-api"], "pinned_safety": true, "target_epoch": "Pinned Root Controller", "repo_path": "components/factory-control/src/lib.rs"},
+    {"id": "supervisor-reducer", "zone": "Control & Safety", "role": "Pure deterministic event-to-state reducer (0 host aliases!)", "imports": [], "exports": ["supervisor-reducer"], "pinned_safety": false, "target_epoch": "G5 (R12 StateMachineIrV1)", "repo_path": "components/supervisor-reducer/src/lib.rs"},
+    {"id": "worker-router", "zone": "Control & Safety", "role": "Dispatches leased tasks across the 6 specialist workers", "imports": ["component-runner", "blob-store", "audit-log"], "exports": ["worker-router"], "pinned_safety": true, "target_epoch": "Pinned Router Membrane", "repo_path": "components/worker-router/src/lib.rs"},
+    {"id": "capability-router", "zone": "Control & Safety", "role": "Enforces capability envelopes across the 7 service families", "imports": ["blob-store", "audit-log", "7 capability services"], "exports": ["capability-router"], "pinned_safety": true, "target_epoch": "Pinned Capability Membrane", "repo_path": "components/capability-router/src/lib.rs"},
+    {"id": "simplex-sentinel", "zone": "Control & Safety", "role": "Warrant-pinned post-boot health probe & atomic rollback guardian", "imports": ["activation", "transaction-store", "blob-store", "audit-log"], "exports": ["simplex-sentinel"], "pinned_safety": true, "target_epoch": "Warrant-Pinned Safety Anchor (sha256:90c98f04...)", "repo_path": "components/simplex-sentinel/src/lib.rs"},
+
+    {"id": "planner-worker", "zone": "6 Specialist Workers", "role": "Decomposes job specifications & schedules workspace plan (R20 verified: 14,978 B)", "imports": ["build-service", "scheduling-service", "blob-store"], "exports": ["worker-workflow", "component-task"], "pinned_safety": false, "target_epoch": "G1 (R20 Multi-Interface WIT)", "repo_path": "components/workers/planner/src/lib.rs"},
+    {"id": "builder-worker", "zone": "6 Specialist Workers", "role": "Applies CAS patches & invokes bounded candidate compilation", "imports": ["build-service", "blob-store"], "exports": ["worker-workflow", "component-task"], "pinned_safety": false, "target_epoch": "G2 (R20 Multi-Interface WIT)", "repo_path": "components/workers/builder/src/lib.rs"},
+    {"id": "validator-worker", "zone": "6 Specialist Workers", "role": "Executes semantic, differential, & holdout validation checks", "imports": ["validation-service", "blob-store"], "exports": ["worker-workflow", "component-task"], "pinned_safety": false, "target_epoch": "G1 (R20 Multi-Interface WIT)", "repo_path": "components/workers/validator/src/lib.rs"},
+    {"id": "reviewer-worker", "zone": "6 Specialist Workers", "role": "Evaluates policy & boundary compliance over validation receipts", "imports": ["review-service", "blob-store"], "exports": ["worker-workflow", "component-task"], "pinned_safety": false, "target_epoch": "G2 (R20 Multi-Interface WIT)", "repo_path": "components/workers/reviewer/src/lib.rs"},
+    {"id": "packager-worker", "zone": "6 Specialist Workers", "role": "Seals content-addressed candidate packages & lineage digests", "imports": ["packaging-service", "blob-store"], "exports": ["worker-workflow", "component-task"], "pinned_safety": false, "target_epoch": "G2 (R20 Multi-Interface WIT)", "repo_path": "components/workers/packager/src/lib.rs"},
+    {"id": "continuity-worker", "zone": "6 Specialist Workers", "role": "Publishes & resolves hash-chained continuity evidence bundles", "imports": ["continuity-service", "blob-store"], "exports": ["worker-workflow", "component-task"], "pinned_safety": false, "target_epoch": "G2 (R20 Multi-Interface WIT)", "repo_path": "components/workers/continuity/src/lib.rs"},
+
+    {"id": "scheduling-service", "zone": "7 Capability Services", "role": "Commits durable job schedules & clock wakes (R20 live kernel verified: 13,468 B, 37 flat params)", "imports": ["transaction-store", "clock"], "exports": ["scheduling-service"], "pinned_safety": false, "target_epoch": "R20 Verified + G3 (R20 Multi-Interface WIT)", "repo_path": "components/services/scheduling/src/lib.rs"},
+    {"id": "validation-service", "zone": "7 Capability Services", "role": "Runs candidate proofs, holdout sieves, & shadow comparisons", "imports": ["blob-store", "component-runner", "transaction-store"], "exports": ["validation-service"], "pinned_safety": false, "target_epoch": "G3 + G_fault Drill (R20 Multi-Interface WIT)", "repo_path": "components/services/validation/src/lib.rs"},
+    {"id": "build-service", "zone": "7 Capability Services", "role": "Manages CAS inline workspaces & admitted tool invocations", "imports": ["blob-store", "component-runner", "transaction-store"], "exports": ["build-service"], "pinned_safety": false, "target_epoch": "G3 (R20 Multi-Interface WIT)", "repo_path": "components/services/build/src/lib.rs"},
+    {"id": "review-service", "zone": "7 Capability Services", "role": "Verifies candidate evidence against promotion gates", "imports": ["blob-store", "transaction-store", "audit-log"], "exports": ["review-service"], "pinned_safety": false, "target_epoch": "G3 (R20 Multi-Interface WIT)", "repo_path": "components/services/review/src/lib.rs"},
+    {"id": "packaging-service", "zone": "7 Capability Services", "role": "Assembles & verifies content-addressed release closures", "imports": ["blob-store", "key-service", "transaction-store"], "exports": ["packaging-service"], "pinned_safety": true, "target_epoch": "Pinned Packaging Trust Principal", "repo_path": "components/services/packaging/src/lib.rs"},
+    {"id": "continuity-service", "zone": "7 Capability Services", "role": "Persists & resolves immutable evidence records", "imports": ["blob-store", "transaction-store", "audit-log"], "exports": ["continuity-service"], "pinned_safety": true, "target_epoch": "Pinned Continuity Principal", "repo_path": "components/services/continuity/src/lib.rs"},
+    {"id": "operations-service", "zone": "7 Capability Services", "role": "Coordinates deployment initialization, activation & rollback", "imports": ["activation", "transaction-store", "blob-store", "audit-log"], "exports": ["operations-service"], "pinned_safety": true, "target_epoch": "Pinned Activation Principal", "repo_path": "components/services/operations/src/lib.rs"},
+
+    {"id": "factory-evolution", "zone": "Evolution & Trust", "role": "Drives shadow comparison, generational lineage & promotion choreography", "imports": ["blob-store", "transaction-store", "component-runner", "activation", "audit-log"], "exports": ["factory-evolution"], "pinned_safety": true, "target_epoch": "Pinned Evolution Orchestrator", "repo_path": "components/factory-evolution/src/lib.rs"},
+    {"id": "state-migration", "zone": "Evolution & Trust", "role": "Pure deterministic schema migration across factory generations", "imports": ["blob-store"], "exports": ["state-migration"], "pinned_safety": false, "target_epoch": "G5 (R12 StateMachineIrV1)", "repo_path": "components/state-migration/src/lib.rs"},
+    {"id": "exchange-service", "zone": "Evolution & Trust", "role": "Sole holder of CA/CT-pinned http-transport (severed at G6!) & warrant signing via key-service", "imports": ["blob-store", "transaction-store", "clock", "http-transport", "key-service"], "exports": ["exchange-service"], "pinned_safety": true, "target_epoch": "Attenuated at G6 (http-transport severed!)", "repo_path": "components/exchange-service/src/lib.rs"},
+    {"id": "closure-evaluator", "zone": "Evolution & Trust", "role": "Warrant-pinned #![no_std] Ed25519 & tamper-matrix dossier judge", "imports": ["blob-store", "key-service"], "exports": ["closure-evaluator"], "pinned_safety": true, "target_epoch": "Warrant-Pinned Judge (sha256:0f7fd202...)", "repo_path": "components/closure-evaluator/src/lib.rs"},
+    {"id": "library-compressor", "zone": "Evolution & Trust", "role": "Extracts reusable typed DAG macromolecules across epochs (R8/R15)", "imports": ["blob-store"], "exports": ["library-compressor"], "pinned_safety": true, "target_epoch": "Active V2 Compressor", "repo_path": "components/library-compressor/src/lib.rs"},
+
+    {"id": "compiler-tool", "zone": "Tools & In-Wasm Compiler", "role": "#![no_std] WIT parser, Canonical ABI layout engine, Wasm compiler & 25-node graph composer (sha256:53a1aaa7...)", "imports": ["blob-store"], "exports": ["component-task"], "pinned_safety": true, "target_epoch": "Core In-Wasm Compiler & Composer (R13–R21)", "repo_path": "components/compiler-tool/src/lib.rs"},
+    {"id": "admitted-tool-probe", "zone": "Tools & In-Wasm Compiler", "role": "Synthesizable dynamic-heap leaf tool component (Vec + HashMap)", "imports": ["blob-store"], "exports": ["component-task"], "pinned_safety": false, "target_epoch": "G1 (R16 ProgramIrV3)", "repo_path": "components/admitted-tool-probe/src/lib.rs"}
+  ],
+  "dispatches": [
+    {"id": "BG-00", "status": "live_prep", "tier": "TIER 2 · ARCHITECTURE", "title": "Baseline Observatory & 3-Act Experimental Protocol", "detail": "25-node R20 baseline live; falsifiable pass/fail rules locked for Acts I, II, and III."},
+    {"id": "BG-01", "status": "queued", "tier": "TIER 1 · VERIFIED PROOF", "title": "Act I.A — In-Wasm Custom .wit Multi-Component DAG Composer", "detail": "Generalizing #![no_std] graph_composer.rs inside compiler-tool.wasm to wire arbitrary .wit component graphs."},
+    {"id": "BG-02", "status": "queued", "tier": "TIER 1 · VERIFIED PROOF", "title": "Act I.B — Live Multi-Turn CEGIS Synthesis of biotic:sentinel-grid", "detail": "Turn-by-turn LLM compiler/holdout counterexample repair with 0 holdout bytes leaked."},
+    {"id": "BG-03", "status": "queued", "tier": "TIER 1 · VERIFIED PROOF", "title": "Act II.A — Root Key Retired & All 6 Specialist Workers Replaced (G0→G2)", "detail": "7/25 nodes compiled inside Wasm without rustc; 37-flat-param indirect Canonical ABI."},
+    {"id": "BG-04", "status": "queued", "tier": "TIER 1 · VERIFIED PROOF", "title": "Act II.B — 4 Stateful Capability Services & Mid-Run TLS 1.3 Rotation (G3)", "detail": "11/25 nodes zero-rustc while upstream TLS leaf certificates rotate live under CA+CT pinning."},
+    {"id": "BG-05", "status": "queued", "tier": "TIER 4 · BOUNDARY", "title": "Act II.C — Escalation Rejection & Byzantine Organ Simplex Rollback", "detail": "Warrant Law 2 blocks capability escalation; simplex-sentinel rolls back G_fault atomically."},
+    {"id": "BG-06", "status": "queued", "tier": "TIER 1 · VERIFIED PROOF", "title": "Act II.D — 13/25 Majority Assimilated & Network Umbilical Severed (G6)", "detail": "52% zero-rustc factory drops http-transport permanently; full binary & fuel collapse curve."},
+    {"id": "BG-07", "status": "queued", "tier": "TIER 1 · VERIFIED PROOF", "title": "Act III.A — Cross-Host 2-Party tlsn MPC-TLS Notarized Synthesis", "detail": "Cryptographic TLS transcript proof across two hosts with zero API credential disclosure."},
+    {"id": "BG-08", "status": "queued", "tier": "TIER 1 · VERIFIED PROOF", "title": "Act III.B — Air-Gapped Linux x86_64 Ingestion, Migration & Crash Drill", "detail": "Zero-network Linux kernel verifies G0→G6 warrant chain + tlsn proof and runs G6 offline."},
+    {"id": "BG-09", "status": "queued", "tier": "TIER 1 · VERIFIED PROOF", "title": "3-Act Finale — 24/24 Wasm Tamper Matrix & Reproduction Dossier", "detail": "#![no_std] closure-evaluator.wasm final verdict and honest post-experiment claim boundary."}
+  ]
+}

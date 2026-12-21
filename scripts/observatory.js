@@ -1,0 +1,275 @@
+(function () {
+  'use strict';
+
+  var state = {
+    data: null,
+    selectedGenId: 'R20_LIVE',
+    selectedNodeId: 'compiler-tool'
+  };
+
+  function track(eventName, extra) {
+    if (typeof window.bioticTrack === 'function') {
+      window.bioticTrack(eventName, extra || {});
+    }
+  }
+
+  function currentGen() {
+    if (!state.data) return null;
+    for (var i = 0; i < state.data.generations.length; i++) {
+      if (state.data.generations[i].id === state.selectedGenId) {
+        return state.data.generations[i];
+      }
+    }
+    return state.data.generations[0];
+  }
+
+  function findNode(nodeId) {
+    if (!state.data) return null;
+    for (var i = 0; i < state.data.nodes.length; i++) {
+      if (state.data.nodes[i].id === nodeId) {
+        return state.data.nodes[i];
+      }
+    }
+    return state.data.nodes[0];
+  }
+
+  function renderGenButtons() {
+    var host = document.getElementById('gen-buttons');
+    if (!host || !state.data) return;
+    host.innerHTML = '';
+    state.data.generations.forEach(function (g) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'gen-btn' +
+        (g.id === 'G_fault' ? ' fault-btn' : '') +
+        (g.id === state.selectedGenId ? ' active' : '');
+      btn.textContent = g.id === 'R20_LIVE' ? 'R20 Live (Today)' : g.id;
+      btn.addEventListener('click', function () {
+        state.selectedGenId = g.id;
+        renderGenButtons();
+        renderGenSummary();
+        renderZones();
+        renderInspector();
+        track('generation_scrub', {
+          site_surface: 'organ_map_25',
+          experiment_act: g.verified ? 'baseline' : 'act_2_ship_of_theseus',
+          generation_id: g.id,
+          claim_tier: g.verified ? 'tier_1_implemented' : 'tier_2_architectural_direction'
+        });
+      });
+      host.appendChild(btn);
+    });
+  }
+
+  function renderGenSummary() {
+    var g = currentGen();
+    if (!g) return;
+    var badgeEl = document.getElementById('gen-status-pill');
+    var textEl = document.getElementById('gen-summary-text');
+    var metricsEl = document.getElementById('gen-metrics');
+    if (badgeEl) {
+      badgeEl.className = 'pill ' + (g.id === 'G_fault' ? 'pill-red' : (g.verified ? 'pill-teal' : 'pill-amber'));
+      badgeEl.textContent = g.verified ? 'TIER 1 · VERIFIED ON MAIN' : (g.id === 'G_fault' ? 'TIER 4 · BYZANTINE ROLLBACK DRILL' : 'PLANNED ACT II TARGET');
+    }
+    if (textEl) {
+      textEl.textContent = g.summary;
+    }
+    if (metricsEl) {
+      var pct = Math.round((g.zero_rustc_count / g.total_nodes) * 100);
+      metricsEl.innerHTML =
+        '<span>Zero-rustc In-Wasm: <strong>' + g.zero_rustc_count + '/' + g.total_nodes + ' (' + pct + '%)</strong></span>' +
+        '<span>Host Aliases: <strong>' + g.host_aliases + '</strong></span>' +
+        '<span>HTTP Egress: <strong>' + (g.network_enabled ? 'Pinned CA+CT' : 'SEVERED (0 Network)') + '</strong></span>';
+    }
+  }
+
+  function renderZones() {
+    var host = document.getElementById('zones-stack');
+    var g = currentGen();
+    if (!host || !state.data || !g) return;
+    host.innerHTML = '';
+
+    var zoneOrder = [
+      'Control & Safety',
+      '6 Specialist Workers',
+      '7 Capability Services',
+      'Evolution & Trust',
+      'Tools & In-Wasm Compiler'
+    ];
+
+    zoneOrder.forEach(function (zName) {
+      var groupNodes = state.data.nodes.filter(function (n) { return n.zone === zName; });
+      var box = document.createElement('div');
+      box.className = 'zone-group';
+      var title = document.createElement('div');
+      title.className = 'zone-title';
+      title.textContent = zName + ' (' + groupNodes.length + ' components)';
+      box.appendChild(title);
+
+      var wrap = document.createElement('div');
+      wrap.className = 'nodes-wrap';
+      groupNodes.forEach(function (node) {
+        var isReplaced = g.replaced_nodes.indexOf(node.id) !== -1;
+        var isFault = g.fault_nodes.indexOf(node.id) !== -1;
+        var chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'node-chip' +
+          (isFault ? ' faulted' : (isReplaced ? ' synthesized' : (node.pinned_safety ? ' pinned' : ''))) +
+          (node.id === state.selectedNodeId ? ' selected' : '');
+        chip.textContent = node.id + (isFault ? ' [FAULT]' : (isReplaced ? ' [in-Wasm]' : ''));
+        chip.addEventListener('click', function () {
+          state.selectedNodeId = node.id;
+          renderZones();
+          renderInspector();
+          track('organ_node_inspect', {
+            site_surface: 'organ_map_25',
+            generation_id: g.id,
+            organ_id: node.id,
+            claim_tier: g.verified ? 'tier_1_implemented' : 'tier_2_architectural_direction'
+          });
+        });
+        wrap.appendChild(chip);
+      });
+      box.appendChild(wrap);
+      host.appendChild(box);
+    });
+  }
+
+  function renderInspector() {
+    var node = findNode(state.selectedNodeId);
+    var g = currentGen();
+    var panel = document.getElementById('node-inspector');
+    if (!node || !g || !panel) return;
+
+    var isReplaced = g.replaced_nodes.indexOf(node.id) !== -1;
+    var isFault = g.fault_nodes.indexOf(node.id) !== -1;
+    var stateBadge = isFault
+      ? '<span class="pill pill-red">Byzantine Probe → Simplex Rollback</span>'
+      : (isReplaced
+        ? '<span class="pill pill-teal">#![no_std] In-Wasm Synthesized (0 rustc)</span>'
+        : (node.pinned_safety
+          ? '<span class="pill pill-amber">Pinned Safety / Trust Membrane</span>'
+          : '<span class="pill pill-amber">Baseline rustc Wasm Component</span>'));
+
+    var importsHtml = node.imports.length === 0
+      ? '<span class="wit-tag" style="color:#5eead4;border-color:#14b8a6;">0 host imports (Pure Zero-Authority Principal)</span>'
+      : node.imports.map(function (im) { return '<span class="wit-tag">' + im + '</span>'; }).join('');
+
+    var exportsHtml = node.exports.map(function (ex) {
+      return '<span class="wit-tag" style="color:#f8fafc;">' + ex + '</span>';
+    }).join('');
+
+    var repoUrl = state.data.repo_url + '/blob/main/' + node.repo_path;
+
+    panel.innerHTML =
+      '<div>' + stateBadge + '</div>' +
+      '<h3>' + node.id + '</h3>' +
+      '<p style="margin:0;color:#cbd5e1;font-size:0.93rem;">' + node.role + '</p>' +
+      '<div class="inspector-row">' +
+        '<div class="inspector-label">WIT Imported Capabilities</div>' +
+        '<div class="tag-list">' + importsHtml + '</div>' +
+      '</div>' +
+      '<div class="inspector-row">' +
+        '<div class="inspector-label">WIT Exported Interfaces</div>' +
+        '<div class="tag-list">' + exportsHtml + '</div>' +
+      '</div>' +
+      '<div class="inspector-row">' +
+        '<div class="inspector-label">Ship of Theseus Trajectory</div>' +
+        '<div style="color:#f8fafc;font-family:var(--font-mono);font-size:0.82rem;">' + node.target_epoch + '</div>' +
+      '</div>' +
+      '<div class="inspector-row">' +
+        '<a class="btn btn-ghost" style="width:100%;justify-content:center;" target="_blank" rel="noopener" href="' + repoUrl + '" id="inspector-source-link">' +
+          'Inspect Source on GitHub (' + node.repo_path + ') →' +
+        '</a>' +
+      '</div>';
+
+    var srcLink = document.getElementById('inspector-source-link');
+    if (srcLink) {
+      srcLink.addEventListener('click', function () {
+        track('github_artifact_click', {
+          site_surface: 'organ_inspector',
+          organ_id: node.id,
+          generation_id: g.id,
+          cta_target: 'github_source_' + node.id
+        });
+      });
+    }
+  }
+
+  function renderActsAndDispatches() {
+    if (!state.data) return;
+    var actHost = document.getElementById('act-grid');
+    if (actHost) {
+      actHost.innerHTML = state.data.acts.map(function (a) {
+        var items = a.deliverables.map(function (d) { return '<li>' + d + '</li>'; }).join('');
+        return '<div class="act-card">' +
+          '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">' +
+            '<span class="pill pill-teal">' + a.code + '</span>' +
+            '<span class="pill pill-amber">' + a.status_label + '</span>' +
+          '</div>' +
+          '<h3 style="margin:2px 0;">' + a.title + '</h3>' +
+          '<p style="margin:0;color:#f8fafc;font-size:0.94rem;font-weight:500;">' + a.question + '</p>' +
+          '<ul>' + items + '</ul>' +
+        '</div>';
+      }).join('');
+    }
+
+    var dispHost = document.getElementById('dispatch-list');
+    if (dispHost) {
+      dispHost.innerHTML = state.data.dispatches.map(function (d) {
+        var statusPill = d.status === 'live_prep'
+          ? '<span class="pill pill-teal">PHASE 0 · ACTIVE</span>'
+          : '<span class="pill pill-amber">QUEUED ON CI</span>';
+        return '<div class="dispatch-item">' +
+          '<div class="dispatch-head">' +
+            '<span class="dispatch-id">' + d.id + '</span>' +
+            statusPill +
+          '</div>' +
+          '<div style="font-weight:600;font-size:0.95rem;margin-bottom:4px;">' + d.title + '</div>' +
+          '<div style="color:#94a3b8;font-size:0.85rem;">' + d.detail + '</div>' +
+        '</div>';
+      }).join('');
+    }
+  }
+
+  function wireCopyButtons() {
+    document.querySelectorAll('[data-copy-cmd]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var cmd = btn.getAttribute('data-copy-cmd') || '';
+        var label = btn.getAttribute('data-cmd-id') || 'verify_cmd';
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(cmd);
+        }
+        var orig = btn.textContent;
+        btn.textContent = 'Copied!';
+        setTimeout(function () { btn.textContent = orig; }, 1600);
+        track('verify_cmd_copy', {
+          site_surface: 'verify_drawer',
+          cta_target: label,
+          claim_tier: 'tier_1_implemented'
+        });
+      });
+    });
+  }
+
+  function boot(data) {
+    state.data = data;
+    renderGenButtons();
+    renderGenSummary();
+    renderZones();
+    renderInspector();
+    renderActsAndDispatches();
+    wireCopyButtons();
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    fetch('data/experiment-telemetry.json', { cache: 'no-cache' })
+      .then(function (r) { return r.json(); })
+      .then(boot)
+      .catch(function () {
+        if (window.BIOTIC_INLINE_FALLBACK) {
+          boot(window.BIOTIC_INLINE_FALLBACK);
+        }
+      });
+  });
+})();
