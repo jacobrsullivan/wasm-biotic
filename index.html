@@ -15,16 +15,19 @@
   <link rel="stylesheet" href="styles/membrane-noir.css">
 
   <!-- Google Analytics 4 (Dedicated Wasm-Biotic Property: G-PLXLCBKTZJ) -->
-  <script async src="https://www.googletagmanager.com/gtag/js?id=G-PLXLCBKTZJ"></script>
   <script>
     (function () {
       var MEASUREMENT_ID = 'G-PLXLCBKTZJ';
-      var params = new URLSearchParams(window.location.search);
+      var curUrl = new URL(window.location.href);
+      var params = curUrl.searchParams;
       var SHORT_SOURCE_MAP = {
         b:  { source: 'bluesky',    medium: 'social' },
         th: { source: 'threads',    medium: 'social' },
         yt: { source: 'youtube',    medium: 'social' },
         ig: { source: 'instagram',  medium: 'social' },
+        tt: { source: 'tiktok',     medium: 'social' },
+        li: { source: 'linkedin',   medium: 'social' },
+        x:  { source: 'x',          medium: 'social' },
         gh: { source: 'github',     medium: 'repo_homepage' },
         hn: { source: 'hackernews', medium: 'community' },
         rd: { source: 'reddit',     medium: 'community' },
@@ -32,10 +35,18 @@
       };
       var shortCode = (params.get('s') || '').toLowerCase();
       var mapped = SHORT_SOURCE_MAP[shortCode] || null;
-      var campaignSource = params.get('utm_source') || (mapped ? mapped.source : '');
-      var campaignMedium = params.get('utm_medium') || (mapped ? mapped.medium : '');
-      var campaignName = params.get('utm_campaign') || (mapped || params.get('ep') ? 'biotic_genesis' : '');
       var dispatchEp = params.get('ep') || params.get('utm_content') || (shortCode ? 'bio_' + shortCode : 'direct');
+
+      // Synchronously expand compact ?s= & ?ep= into standard utm_* query params
+      // before gtag.js loads so Google Tag's gtm.js page_view/session_start hit
+      // natively records sessionSourceMedium, sessionCampaignName, and utm_content.
+      if (mapped && !params.get('utm_source')) {
+        curUrl.searchParams.set('utm_source', mapped.source);
+        curUrl.searchParams.set('utm_medium', mapped.medium);
+        if (!params.get('utm_campaign')) curUrl.searchParams.set('utm_campaign', 'biotic_genesis');
+        if (dispatchEp && !params.get('utm_content')) curUrl.searchParams.set('utm_content', dispatchEp);
+        window.history.replaceState(null, '', curUrl.toString());
+      }
 
       window.WASM_BIOTIC_GA_ID = MEASUREMENT_ID;
       window.BIOTIC_ACTIVE_ACT = 'baseline';
@@ -43,20 +54,22 @@
       function gtag() { window.dataLayer.push(arguments); }
       window.gtag = gtag;
 
-      var configPayload = {
+      gtag('js', new Date());
+      gtag('set', {
+        site_surface: 'observatory_hero',
+        dispatch_episode: dispatchEp
+      });
+      gtag('config', MEASUREMENT_ID, {
         send_page_view: true,
         app_name: 'Wasm-Biotic Biotic Genesis Observatory',
         site_surface: 'observatory_hero',
         dispatch_episode: dispatchEp
-      };
-      if (campaignSource) {
-        configPayload.campaign_source = campaignSource;
-        configPayload.campaign_medium = campaignMedium || 'social';
-        configPayload.campaign_name = campaignName || 'biotic_genesis';
-      }
+      });
 
-      gtag('js', new Date());
-      gtag('config', MEASUREMENT_ID, configPayload);
+      var gaScript = document.createElement('script');
+      gaScript.async = true;
+      gaScript.src = 'https://www.googletagmanager.com/gtag/js?id=' + MEASUREMENT_ID;
+      document.head.appendChild(gaScript);
 
       window.bioticTrack = function (eventName, extra) {
         var payload = Object.assign({
