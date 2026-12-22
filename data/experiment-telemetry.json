@@ -1,13 +1,13 @@
 {
   "schema": "wasm-biotic.observatory-telemetry.v1",
-  "updated_at": "2026-12-21T15:00:00Z",
-  "active_phase": "phase_0_baseline_live",
-  "active_act": "baseline",
+  "updated_at": "2026-12-22T07:45:00Z",
+  "active_phase": "act_1_r21_verified",
+  "active_act": "act_1_foundry",
   "ga4_measurement_id": "G-PLXLCBKTZJ",
   "repo_url": "https://github.com/jacobrsullivan/wasm-biotic",
   "baseline": {
-    "commit": "c5d5e858e73e2fe90e7e8e7469c67d95560e7fe5",
-    "closed_milestones": "R0 – R20",
+    "commit": "d93109c9eb4fc2370dd86470f95c965b112e0b92",
+    "closed_milestones": "R0 – R21 (Act I Verified)",
     "operational_decision": "closed",
     "federation_posture": "bounded_local_first_no_public_federation",
     "total_nodes": 25,
@@ -15,26 +15,93 @@
     "native_tcb_interfaces": 8,
     "native_tcb_sha256": "sha256:17da2604559b1443d00f2ce3cb50aafb12784e99a9f971e43a416955b1c4bf7d",
     "wit_contract_sha256": "sha256:b7e64a6a131af7a89ab27a0488b1f020f5e26620a1c10abbaeb06f27d6ed2633",
-    "compiler_tool_sha256": "sha256:53a1aaa78f4807855c1722237d4a5eaa3b5ca5348b6f5d188b5ece42918b471c",
+    "compiler_tool_sha256": "sha256:1ef23da52d41c3e15e2435bf23eb0855048890e3e62313a5604180eec99f2bc4",
     "r20_qualification_sha256": "sha256:9653cf5b70e1c6a9a90c0e6a3fd3fc6dabe30b03371e87b18421532f665412e4",
+    "r21_foundry_evidence_sha256": "sha256:205eedd80dd6ce1f526c6167ce4953fbe3781aafb3934094ebfe437cfbbf2746",
+    "r21_composed_sentinel_grid_sha256": "sha256:9e1d8bee619d9973788a26341f0fbe5c6afc9252e893c7f9150e90271a366d77",
     "r4_publication_root_sha256": "sha256:659cdf6b1de2196a7f33fbd3cb55ed4dd7e7a8b514ce6970e1e392e6aabb8b12",
     "ci_jobs_green": "16 / 16"
+  },
+  "act1_foundry": {
+    "target_wit_package": "biotic:sentinel-grid@1.0.0",
+    "target_wit_sha256": "sha256:8f1d81ff1cefaf9673b44eb0e7e6ec9074258dda382a753cf38e2fb6c8b8239e",
+    "evidence_json_sha256": "sha256:205eedd80dd6ce1f526c6167ce4953fbe3781aafb3934094ebfe437cfbbf2746",
+    "composed_sha256": "9e1d8bee619d9973788a26341f0fbe5c6afc9252e893c7f9150e90271a366d77",
+    "composed_size_bytes": 25546,
+    "consecutive_calls": 128,
+    "memory_after_call_1_bytes": 786432,
+    "memory_after_call_128_bytes": 786432,
+    "memory_growth_bytes": 0,
+    "total_fuel_128_calls": 11592200,
+    "restart_replay_http_calls": 0,
+    "runs": [
+      {
+        "tab_label": "anomaly-policy · gpt-4o-mini (0/4 Fast Bench)",
+        "node_id": "anomaly-policy-fast-bench",
+        "model": "openai/gpt-4o-mini",
+        "converged": false,
+        "component_sha256": "",
+        "size_bytes": 0,
+        "turns": [
+          {"turn_index": 0, "outcome": "rejected", "diagnostic": "WitTypeExprV3 tagged-enum schema rejection: invalid string \"telemetry-sample\" at col 1247"},
+          {"turn_index": 1, "outcome": "rejected", "diagnostic": "WitTypeExprV3 tagged-enum schema rejection: invalid string \"telemetry-sample\" at col 1314"},
+          {"turn_index": 2, "outcome": "rejected", "diagnostic": "WitTypeExprV3 tagged-enum schema rejection: invalid string \"telemetry-sample\" at col 1526"},
+          {"turn_index": 3, "outcome": "rejected", "diagnostic": "WitTypeExprV3 tagged-enum schema rejection: invalid string \"telemetry-sample\" at col 1469 (0/4 budget exhausted)"}
+        ]
+      },
+      {
+        "tab_label": "1. anomaly-policy · gpt-4.1 (4 Turns ✓)",
+        "node_id": "anomaly-policy",
+        "model": "openai/gpt-4.1",
+        "converged": true,
+        "component_sha256": "fefd9c478e419ec9b2d3d46ad9ab0440f7bb8331b22c52ac2fa1d67989e64768",
+        "size_bytes": 6380,
+        "turns": [
+          {"turn_index": 0, "outcome": "rejected", "diagnostic": "compiler-tool.wasm static check: undefined-variable `hot_source` (WIT export param is kebab-case `hot-source`)"},
+          {"turn_index": 1, "outcome": "rejected", "diagnostic": "compiler-tool.wasm static check: undefined-variable `hot_source`"},
+          {"turn_index": 2, "outcome": "rejected", "diagnostic": "compiler-tool.wasm static check: undefined-variable `hot_source`"},
+          {"turn_index": 3, "outcome": "accepted", "diagnostic": null}
+        ]
+      },
+      {
+        "tab_label": "2. audit-vault · gpt-4.1 (1 Turn ✓)",
+        "node_id": "audit-vault",
+        "model": "openai/gpt-4.1",
+        "converged": true,
+        "component_sha256": "fed5663f56adaf1224daefa1136d12903b9771fd82afcef449e4e6b137b81b60",
+        "size_bytes": 7720,
+        "turns": [
+          {"turn_index": 0, "outcome": "accepted", "diagnostic": null}
+        ]
+      },
+      {
+        "tab_label": "3. ingest-gateway · gpt-4.1 (1 Turn ✓)",
+        "node_id": "ingest-gateway",
+        "model": "openai/gpt-4.1",
+        "converged": true,
+        "component_sha256": "8b4ccf7747bb84ccbde424227d7bb84a5532a1c459707c5dbf04bb6d3cf8e2ff",
+        "size_bytes": 10203,
+        "turns": [
+          {"turn_index": 0, "outcome": "accepted", "diagnostic": null}
+        ]
+      }
+    ]
   },
   "acts": [
     {
       "id": "act_1_foundry",
       "code": "ACT I · R21",
       "title": "Zero-Toolchain Multi-Component Software Foundry",
-      "status": "queued",
-      "status_label": "QUEUED · DISPATCH BG-01 / BG-02",
-      "claim_tier": "tier_2_architectural_direction",
+      "status": "verified",
+      "status_label": "TIER 1 · VERIFIED ON MAIN",
+      "claim_tier": "tier_1_implemented",
       "question": "Can a booted Wasm-Biotic factory synthesize, counterexample-repair, and compose an unseen 3-component custom .wit application inside #![no_std] Wasm—with zero rustc and zero wasm-tools?",
       "deliverables": [
-        "Generalize #![no_std] graph_composer.rs inside compiler-tool.wasm to link arbitrary custom .wit multi-component DAGs (Section 0x0a/0x0b binary linking, 0 wasm-tools compose).",
-        "Synthesize 3-component biotic:sentinel-grid@1.0.0 (zero-import anomaly-policy with Vec/HashMap, FIPS 180-4 Sha256Hex audit-vault, dual-export ingest-gateway) over live CA/CT-pinned OpenRouter TLS 1.3 CEGIS.",
-        "Enforce capability-walled S3 holdout redaction (0 holdout bytes exposed to LLM prompts) and verify 128-call cabi_post_* arena stability."
+        "VERIFIED: #![no_std] compose_wit_component_dag_v2 inside compiler-tool.wasm (sha256:1ef23da5...) links arbitrary custom .wit DAGs into valid W3C Component Model binaries (0 wasm-tools compose).",
+        "VERIFIED: Live CA/CT TLS 1.3 OpenRouter CEGIS (0 leaf pins, 2 CT logs) synthesized anomaly-policy (6,380 B, 4 turns), audit-vault (7,720 B, 1 turn), and dual-export ingest-gateway (10,203 B, 1 turn) -> composed sha256:9e1d8bee... (25,546 B).",
+        "VERIFIED: Capability-walled S3 holdouts (0 bytes leaked), 128-call Wasmtime v43.0.1 cabi_post_* arena stability (786,432 -> 786,432 B, +0 B drift), and 0-network cold-boot replay."
       ],
-      "artifact_path": "notes/SUBPLAN-BIOTIC-GENESIS-3ACT.md"
+      "artifact_path": "artifacts/component-complete/r21-zero-toolchain-foundry/r21-foundry-evidence.json"
     },
     {
       "id": "act_2_ship_of_theseus",
@@ -181,13 +248,13 @@
     {"id": "closure-evaluator", "zone": "Evolution & Trust", "role": "Warrant-pinned #![no_std] Ed25519 & tamper-matrix dossier judge", "imports": ["blob-store", "key-service"], "exports": ["closure-evaluator"], "pinned_safety": true, "target_epoch": "Warrant-Pinned Judge (sha256:0f7fd202...)", "repo_path": "components/closure-evaluator/src/lib.rs"},
     {"id": "library-compressor", "zone": "Evolution & Trust", "role": "Extracts reusable typed DAG macromolecules across epochs (R8/R15)", "imports": ["blob-store"], "exports": ["library-compressor"], "pinned_safety": true, "target_epoch": "Active V2 Compressor", "repo_path": "components/library-compressor/src/lib.rs"},
 
-    {"id": "compiler-tool", "zone": "Tools & In-Wasm Compiler", "role": "#![no_std] WIT parser, Canonical ABI layout engine, Wasm compiler & 25-node graph composer (sha256:53a1aaa7...)", "imports": ["blob-store"], "exports": ["component-task"], "pinned_safety": true, "target_epoch": "Core In-Wasm Compiler & Composer (R13–R21)", "repo_path": "components/compiler-tool/src/lib.rs"},
+    {"id": "compiler-tool", "zone": "Tools & In-Wasm Compiler", "role": "#![no_std] WIT parser, Canonical ABI layout engine, Wasm compiler & custom-.wit DAG composer (sha256:1ef23da5...)", "imports": ["blob-store"], "exports": ["component-task"], "pinned_safety": true, "target_epoch": "Core In-Wasm Compiler & Composer (R13–R21 Verified)", "repo_path": "components/compiler-tool/src/lib.rs"},
     {"id": "admitted-tool-probe", "zone": "Tools & In-Wasm Compiler", "role": "Synthesizable dynamic-heap leaf tool component (Vec + HashMap)", "imports": ["blob-store"], "exports": ["component-task"], "pinned_safety": false, "target_epoch": "G1 (R16 ProgramIrV3)", "repo_path": "components/admitted-tool-probe/src/lib.rs"}
   ],
   "dispatches": [
-    {"id": "BG-00", "status": "live_prep", "tier": "TIER 2 · ARCHITECTURE", "title": "Baseline Observatory & 3-Act Experimental Protocol", "detail": "25-node R20 baseline live; falsifiable pass/fail rules locked for Acts I, II, and III."},
-    {"id": "BG-01", "status": "queued", "tier": "TIER 1 · VERIFIED PROOF", "title": "Act I.A — In-Wasm Custom .wit Multi-Component DAG Composer", "detail": "Generalizing #![no_std] graph_composer.rs inside compiler-tool.wasm to wire arbitrary .wit component graphs."},
-    {"id": "BG-02", "status": "queued", "tier": "TIER 1 · VERIFIED PROOF", "title": "Act I.B — Live Multi-Turn CEGIS Synthesis of biotic:sentinel-grid", "detail": "Turn-by-turn LLM compiler/holdout counterexample repair with 0 holdout bytes leaked."},
+    {"id": "BG-00", "status": "scheduled", "tier": "TIER 2 · ARCHITECTURE", "title": "Baseline Observatory & 3-Act Experimental Protocol (5/5 Scheduled Dec 23 18:30Z)", "detail": "100/100 reader validation; scheduled across Bluesky, Threads, Instagram Reel + 3:4 Post, and YouTube 16:9 Overview."},
+    {"id": "BG-01", "status": "verified_ready", "tier": "TIER 1 · VERIFIED PROOF", "title": "Act I.A — In-Wasm Custom .wit Multi-Component DAG Composer (Verified)", "detail": "compose_wit_component_dag_v2 inside #![no_std] compiler-tool.wasm (sha256:1ef23da5...) links 3-node custom .wit DAGs with 0 wasm-tools."},
+    {"id": "BG-02", "status": "verified_ready", "tier": "TIER 1 · VERIFIED PROOF", "title": "Act I.B — Live Multi-Turn CEGIS Synthesis of biotic:sentinel-grid (Verified)", "detail": "3 components synthesized live over CA/CT OpenRouter -> composed sha256:9e1d8bee... (25,546 B), 128 calls, 0 B arena drift, 0-network replay."},
     {"id": "BG-03", "status": "queued", "tier": "TIER 1 · VERIFIED PROOF", "title": "Act II.A — Root Key Retired & All 6 Specialist Workers Replaced (G0→G2)", "detail": "7/25 nodes compiled inside Wasm without rustc; 37-flat-param indirect Canonical ABI."},
     {"id": "BG-04", "status": "queued", "tier": "TIER 1 · VERIFIED PROOF", "title": "Act II.B — 4 Stateful Capability Services & Mid-Run TLS 1.3 Rotation (G3)", "detail": "11/25 nodes zero-rustc while upstream TLS leaf certificates rotate live under CA+CT pinning."},
     {"id": "BG-05", "status": "queued", "tier": "TIER 4 · BOUNDARY", "title": "Act II.C — Escalation Rejection & Byzantine Organ Simplex Rollback", "detail": "Warrant Law 2 blocks capability escalation; simplex-sentinel rolls back G_fault atomically."},

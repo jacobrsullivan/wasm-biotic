@@ -4,7 +4,8 @@
   var state = {
     data: null,
     selectedGenId: 'R20_LIVE',
-    selectedNodeId: 'compiler-tool'
+    selectedNodeId: 'compiler-tool',
+    selectedFoundryRunIdx: 1
   };
 
   function track(eventName, extra) {
@@ -202,10 +203,11 @@
     if (actHost) {
       actHost.innerHTML = state.data.acts.map(function (a) {
         var items = a.deliverables.map(function (d) { return '<li>' + d + '</li>'; }).join('');
+        var statusClass = a.status === 'verified' ? 'pill-teal' : 'pill-amber';
         return '<div class="act-card">' +
           '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">' +
             '<span class="pill pill-teal">' + a.code + '</span>' +
-            '<span class="pill pill-amber">' + a.status_label + '</span>' +
+            '<span class="pill ' + statusClass + '">' + a.status_label + '</span>' +
           '</div>' +
           '<h3 style="margin:2px 0;">' + a.title + '</h3>' +
           '<p style="margin:0;color:#f8fafc;font-size:0.94rem;font-weight:500;">' + a.question + '</p>' +
@@ -217,9 +219,11 @@
     var dispHost = document.getElementById('dispatch-list');
     if (dispHost) {
       dispHost.innerHTML = state.data.dispatches.map(function (d) {
-        var statusPill = d.status === 'live_prep'
-          ? '<span class="pill pill-teal">PHASE 0 · ACTIVE</span>'
-          : '<span class="pill pill-amber">QUEUED ON CI</span>';
+        var statusPill = d.status === 'verified_ready'
+          ? '<span class="pill pill-teal">ACT I VERIFIED ON MAIN</span>'
+          : (d.status === 'scheduled' || d.status === 'live_prep'
+            ? '<span class="pill pill-teal">SCHEDULED · DEC 23 18:30Z</span>'
+            : '<span class="pill pill-amber">QUEUED ON CI</span>');
         return '<div class="dispatch-item">' +
           '<div class="dispatch-head">' +
             '<span class="dispatch-id">' + d.id + '</span>' +
@@ -230,6 +234,59 @@
         '</div>';
       }).join('');
     }
+  }
+
+  function renderAct1Foundry() {
+    if (!state.data || !state.data.act1_foundry) return;
+    var f = state.data.act1_foundry;
+    var tabsEl = document.getElementById('act1-foundry-tabs');
+    var detailEl = document.getElementById('act1-foundry-detail');
+    if (!tabsEl || !detailEl) return;
+
+    tabsEl.innerHTML = '';
+    f.runs.forEach(function (run, idx) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'gen-btn' + (idx === state.selectedFoundryRunIdx ? ' active' : '');
+      btn.textContent = run.tab_label;
+      btn.addEventListener('click', function () {
+        state.selectedFoundryRunIdx = idx;
+        renderAct1Foundry();
+        track('organ_node_inspect', {
+          site_surface: 'cegis_recorder',
+          experiment_act: 'act_1_foundry',
+          organ_id: run.node_id,
+          claim_tier: 'tier_1_implemented'
+        });
+      });
+      tabsEl.appendChild(btn);
+    });
+
+    var sel = f.runs[state.selectedFoundryRunIdx] || f.runs[0];
+    var turnsRows = sel.turns.map(function (t) {
+      var badge = t.outcome === 'accepted'
+        ? '<span class="pill pill-teal">ACCEPTED</span>'
+        : '<span class="pill pill-red">REJECTED</span>';
+      return '<tr>' +
+        '<td style="font-family:var(--font-mono);">Turn ' + (t.turn_index + 1) + '</td>' +
+        '<td style="font-family:var(--font-mono);font-size:0.8rem;">' + sel.model + '</td>' +
+        '<td>' + badge + '</td>' +
+        '<td style="font-family:var(--font-mono);font-size:0.78rem;color:#cbd5e1;">' +
+          (t.diagnostic ? t.diagnostic : 'Compiled in <code>compiler-tool.wasm</code> → passed <code>wasm-tools validate</code> + public + capability-walled <code>S3</code> holdouts (<code>' + sel.component_sha256.slice(0, 12) + '...</code>, ' + sel.size_bytes + ' B)') +
+        '</td>' +
+      '</tr>';
+    }).join('');
+
+    detailEl.innerHTML =
+      '<div style="display:flex;gap:18px;flex-wrap:wrap;margin-bottom:12px;font-size:0.85rem;color:#cbd5e1;font-family:var(--font-mono);">' +
+        '<span>Composed 3-Node Binary: <strong>sha256:' + f.composed_sha256.slice(0, 12) + '... (' + f.composed_size_bytes + ' B)</strong></span>' +
+        '<span>128-Call Arena High-Water: <strong>' + f.memory_after_call_1_bytes + ' B → ' + f.memory_after_call_128_bytes + ' B (+' + f.memory_growth_bytes + ' B)</strong></span>' +
+        '<span>Cold-Boot Replay HTTP Calls: <strong>' + f.restart_replay_http_calls + '</strong></span>' +
+      '</div>' +
+      '<table class="claim-table" style="margin-top:8px;">' +
+        '<thead><tr><th>CEGIS Turn</th><th>Model</th><th>Verdict</th><th>In-Wasm Compiler / S3 Holdout Flight Log</th></tr></thead>' +
+        '<tbody>' + turnsRows + '</tbody>' +
+      '</table>';
   }
 
   function wireCopyButtons() {
@@ -259,6 +316,7 @@
     renderZones();
     renderInspector();
     renderActsAndDispatches();
+    renderAct1Foundry();
     wireCopyButtons();
   }
 

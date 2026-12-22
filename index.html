@@ -98,6 +98,7 @@
       </div>
       <nav class="nav-links">
         <a href="#newcomer-primer" data-biotic-track="act_tab_select" data-surface="topnav" data-target="primer">60-Second Primer</a>
+        <a href="#act1-foundry" data-biotic-track="act_tab_select" data-surface="topnav" data-target="act1_foundry">Act I Foundry</a>
         <a href="#organ-explorer" data-biotic-track="act_tab_select" data-surface="topnav" data-target="organ_explorer">25-Node Graph</a>
         <a href="#three-acts" data-biotic-track="act_tab_select" data-surface="topnav" data-target="three_acts">3-Act Experiment</a>
         <a href="#claim-boundary" data-biotic-track="act_tab_select" data-surface="topnav" data-target="claim_boundary">Claim Boundary</a>
@@ -115,8 +116,8 @@
     <section class="hero">
       <div class="container">
         <div class="kicker-row">
-          <span class="pill pill-teal">TIER 1 · R0–R20 VERIFIED ON MAIN</span>
-          <span class="pill pill-amber">PROJECT BIOTIC GENESIS · 3-ACT EXPERIMENT LAUNCHING</span>
+          <span class="pill pill-teal">TIER 1 · R0–R21 VERIFIED ON MAIN</span>
+          <span class="pill pill-teal">ACT I (R21) FOUNDRY VERIFIED · ACTS II–III QUEUED</span>
         </div>
         <h1>What if AI agents and software evolved inside capability-sealed WebAssembly Components instead of patching code in place?</h1>
         <p class="hero-sub">
@@ -146,7 +147,7 @@
           </div>
           <div class="kpi-card">
             <div class="kpi-value">0 rustc / 0 wasm-tools</div>
-            <div class="kpi-label"><code>#![no_std]</code> <code>compiler-tool.wasm</code> compiles multi-interface WIT worlds inside Wasm (R20)</div>
+            <div class="kpi-label"><code>#![no_std]</code> <code>compiler-tool.wasm</code> compiles &amp; links 3-node custom <code>.wit</code> DAGs inside Wasm (R20–R21)</div>
           </div>
           <div class="kpi-card">
             <div class="kpi-value amber">16 / 16 CI Green</div>
@@ -246,6 +247,25 @@
 
         <div class="act-grid" id="act-grid"></div>
 
+        <!-- ACT I (R21) LIVE CEGIS FLIGHT RECORDER & 3-COMPONENT FOUNDRY INSPECTOR -->
+        <div id="act1-foundry" class="card" style="margin-top:28px;border-color:#14b8a6;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
+            <div>
+              <span class="pill pill-teal">TIER 1 · ACT I (R21) VERIFIED PROOF</span>
+              <h3 style="margin:8px 0 4px;font-size:1.25rem;">Act I Live CEGIS Flight Recorder — <code>package biotic:sentinel-grid@1.0.0</code></h3>
+              <p style="margin:0;color:#94a3b8;font-size:0.9rem;">
+                Inspect every live TLS 1.3 CA/CT OpenRouter synthesis turn, compiler-tool diagnostic, capability-walled <code>S3</code> holdout gate, and the composed <code>25,546</code>-byte 3-component binary (<code>sha256:9e1d8bee...</code>, <code>128</code> Wasmtime calls, <code>0</code> bytes linear-memory drift).
+              </p>
+            </div>
+            <a class="btn btn-ghost" href="https://github.com/jacobrsullivan/wasm-biotic/blob/main/artifacts/component-complete/r21-zero-toolchain-foundry/r21-foundry-evidence.json" target="_blank" rel="noopener"
+               data-biotic-track="github_artifact_click" data-surface="cegis_recorder" data-act="act_1_foundry" data-tier="tier_1_implemented" data-target="r21_foundry_evidence_json">
+              Inspect r21-foundry-evidence.json →
+            </a>
+          </div>
+          <div id="act1-foundry-tabs" class="gen-buttons" style="margin-bottom:14px;"></div>
+          <div id="act1-foundry-detail" aria-live="polite"></div>
+        </div>
+
         <h3 style="margin:32px 0 14px;font-size:1.2rem;">Serialized Milestone Dispatches (<code>BG-00</code> → <code>BG-09</code>)</h3>
         <div class="dispatch-list" id="dispatch-list"></div>
       </div>
@@ -272,12 +292,12 @@
             <tr>
               <td><span class="pill pill-teal">TIER 1 · VERIFIED PROOF</span></td>
               <td>Machine-verified in public repo &amp; CI</td>
-              <td>Signed 22-node/34-alias <code>R4</code> release (<code>arm64</code> + <code>x86_64</code>, 2-of-3 governance, <code>17/17</code> tamper controls); <code>R5</code> 2PC <code>tlsn</code> MPC-TLS + GHCR/GitHub Releases (<code>operational_decision: "closed"</code>); <code>R6</code>–<code>R19</code> 25-node self-hosting, CA+CT TLS 1.3 rotation, &amp; post-<code>G0</code> warrant self-certification (<code>18/18</code> negative controls); <code>R20</code> <code>#![no_std]</code> zero-<code>rustc</code> general multi-interface WIT compiler inside <code>compiler-tool.wasm</code>.</td>
+              <td>Signed 22-node/34-alias <code>R4</code> release (<code>arm64</code> + <code>x86_64</code>, 2-of-3 governance, <code>17/17</code> tamper controls); <code>R5</code> 2PC <code>tlsn</code> MPC-TLS + GHCR/GitHub Releases (<code>operational_decision: "closed"</code>); <code>R6</code>–<code>R19</code> 25-node self-hosting, CA+CT TLS 1.3 rotation, &amp; post-<code>G0</code> warrant self-certification (<code>18/18</code> negative controls); <code>R20</code> <code>#![no_std]</code> zero-<code>rustc</code> general multi-interface WIT compiler; <strong><code>R21</code> (Biotic Genesis Act I)</strong> <code>#![no_std]</code> custom-<code>.wit</code> multi-component DAG linker + live CA/CT OpenRouter multi-turn CEGIS synthesis &amp; 128-call execution of unseen 3-component <code>biotic:sentinel-grid@1.0.0</code> (<code>sha256:9e1d8bee...</code>, <code>0</code> bytes arena drift, <code>0</code>-network replay).</td>
             </tr>
             <tr>
               <td><span class="pill pill-amber">TIER 2 · ARCHITECTURE</span></td>
               <td>Active engineering design &amp; queued protocols</td>
-              <td><code>R21</code>–<code>R23</code> <strong>Project Biotic Genesis</strong> subplan (<a href="https://github.com/jacobrsullivan/wasm-biotic/blob/main/notes/SUBPLAN-BIOTIC-GENESIS-3ACT.md" target="_blank" rel="noopener"><code>notes/SUBPLAN-BIOTIC-GENESIS-3ACT.md</code></a>): custom <code>.wit</code> in-Wasm DAG linker, <code>13/25</code> multi-organ warrant-governed replacement, and air-gapped <code>x86_64</code> transfer—marked <strong>Queued</strong> until committed on <code>main</code>.</td>
+              <td><code>R22</code>–<code>R23</code> <strong>Project Biotic Genesis Acts II–III</strong> (<a href="https://github.com/jacobrsullivan/wasm-biotic/blob/main/notes/SUBPLAN-BIOTIC-GENESIS-3ACT.md" target="_blank" rel="noopener"><code>notes/SUBPLAN-BIOTIC-GENESIS-3ACT.md</code></a>): <code>13/25</code> multi-organ warrant-governed replacement ($G_0 \to G_6$) and cross-host 2PC <code>tlsn</code> → air-gapped <code>x86_64</code> transfer—marked <strong>Queued</strong> until committed on <code>main</code>.</td>
             </tr>
             <tr>
               <td><span class="pill pill-amber">TIER 3 · SELF-HOSTING</span></td>
@@ -312,10 +332,10 @@
         </div>
 
         <div class="cmd-box">
-          <code>python3 tools/test_r20_multi_interface_wit.py &amp;&amp; python3 tools/test_r16_r19_horizon_d.py</code>
-          <button type="button" class="btn btn-ghost" data-cmd-id="verify_r16_r20"
-                  data-copy-cmd="python3 tools/test_r20_multi_interface_wit.py && python3 tools/test_r16_r19_horizon_d.py">
-            Copy (R16–R20 Dossier Audit)
+          <code>python3 tools/test_r21_zero_toolchain_foundry.py &amp;&amp; python3 tools/test_r20_multi_interface_wit.py &amp;&amp; python3 tools/test_r16_r19_horizon_d.py</code>
+          <button type="button" class="btn btn-ghost" data-cmd-id="verify_r16_r21"
+                  data-copy-cmd="python3 tools/test_r21_zero_toolchain_foundry.py && python3 tools/test_r20_multi_interface_wit.py && python3 tools/test_r16_r19_horizon_d.py">
+            Copy (R16–R21 Dossier Audit)
           </button>
         </div>
 
