@@ -24,9 +24,11 @@ use wasm_biotic_service_policy_core::{
         compile_genome_ir_v2_to_component_wasm,
     },
     graph_composer::{
+        COMPOSE_CUSTOM_WIT_GRAPH_REQUEST_SCHEMA_V2, COMPOSE_CUSTOM_WIT_GRAPH_RESULT_SCHEMA_V2,
         COMPOSE_GRAPH_REQUEST_SCHEMA_V1, COMPOSE_GRAPH_RESULT_SCHEMA_V1, ComposerBindingProviderV1,
-        ComposerImportBindingV1, HostCapabilityV1, compose_authority_component_no_std,
-        derive_host_import_alias_v1, derive_principal_seed_v1,
+        ComposerImportBindingV1, CustomWitComponentWireV2, CustomWitGraphExportV2,
+        CustomWitNodeSpecV2, HostCapabilityV1, compose_authority_component_no_std,
+        compose_wit_component_dag_v2, derive_host_import_alias_v1, derive_principal_seed_v1,
         rewrite_component_host_imports_no_std,
     },
     multi_interface_wit_codegen::{
@@ -195,6 +197,39 @@ pub struct ComposeGraphInWasmResultV1 {
     pub total_unique_host_aliases: u32,
     pub principals: Vec<ScopedPrincipalSummaryV1>,
     pub composed_authorities: Vec<ComposedAuthoritySummaryV1>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CustomWitGraphNodeInputV2 {
+    pub node_id: String,
+    pub world_name: String,
+    pub component_blob: BlobDescriptorV1,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ComposeCustomWitGraphRequestV2 {
+    pub schema: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub wit_sources: Vec<String>,
+    pub nodes: Vec<CustomWitGraphNodeInputV2>,
+    pub wires: Vec<CustomWitComponentWireV2>,
+    pub allowed_outer_imports: Vec<String>,
+    pub exports: Vec<CustomWitGraphExportV2>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ComposeCustomWitGraphResultV2 {
+    pub schema: String,
+    pub node_count: u32,
+    pub wire_count: u32,
+    pub topological_instantiation_order: Vec<String>,
+    pub outer_type_only_imports: Vec<String>,
+    pub outer_callable_imports: Vec<String>,
+    pub outer_exports: Vec<String>,
+    pub composed_blob: BlobDescriptorV1,
 }
 
 #[derive(Deserialize)]
@@ -876,6 +911,44 @@ where
             serde_json::to_vec(&result)
                 .map_err(|e| PolicyError::new("composer-result-encode-failed", format!("{e}")))
         }
+        COMPOSE_CUSTOM_WIT_GRAPH_REQUEST_SCHEMA_V2 => {
+            let req: ComposeCustomWitGraphRequestV2 = serde_json::from_slice(request_bytes)
+                .map_err(|e| {
+                    PolicyError::new(
+                        "invalid-compose-custom-wit-graph-v2-request",
+                        format!("invalid ComposeCustomWitGraphRequestV2: {e}"),
+                    )
+                })?;
+            let mut specs = Vec::with_capacity(req.nodes.len());
+            for node in &req.nodes {
+                let wasm_bytes = get_blob(&node.component_blob)?;
+                specs.push(CustomWitNodeSpecV2 {
+                    node_id: node.node_id.clone(),
+                    world_name: node.world_name.clone(),
+                    component_wasm_bytes: wasm_bytes,
+                });
+            }
+            let composed = compose_wit_component_dag_v2(
+                &req.wit_sources,
+                &specs,
+                &req.wires,
+                &req.allowed_outer_imports,
+                &req.exports,
+            )?;
+            let stored = put_blob(WASM_COMPONENT_MEDIA_TYPE, &composed.composed_wasm_bytes)?;
+            let result = ComposeCustomWitGraphResultV2 {
+                schema: COMPOSE_CUSTOM_WIT_GRAPH_RESULT_SCHEMA_V2.to_string(),
+                node_count: req.nodes.len() as u32,
+                wire_count: req.wires.len() as u32,
+                topological_instantiation_order: composed.topological_instantiation_order,
+                outer_type_only_imports: composed.outer_type_only_imports,
+                outer_callable_imports: composed.outer_callable_imports,
+                outer_exports: composed.outer_exports,
+                composed_blob: stored,
+            };
+            serde_json::to_vec(&result)
+                .map_err(|e| PolicyError::new("composer-v2-result-encode-failed", format!("{e}")))
+        }
         other => Err(PolicyError::new(
             "unsupported-compiler-tool-schema",
             format!("compiler-tool does not accept schema {other}"),
@@ -1325,6 +1398,185 @@ mod tests {
                     String::from_utf8_lossy(&out.stderr)
                 );
             }
+        }
+    }
+
+    #[test]
+    fn r21_compiler_tool_composes_custom_wit_multi_component_dag_over_blob_store() {
+        use std::cell::RefCell;
+        use wasm_biotic_service_policy_core::{
+            hex_sha256,
+            multi_interface_wit_codegen::{
+                MULTI_INTERFACE_WIT_PROGRAM_SCHEMA_V3, MiExportFuncImplV3, MiExprV3,
+                MultiInterfaceProgramIrV3,
+            },
+        };
+
+        let wit_src = r#"
+package demo:chain@1.0.0;
+interface leaf-api {
+    compute: func(x: u32) -> u32;
+}
+interface root-api {
+    run-chain: func(x: u32) -> u32;
+}
+world leaf-comp {
+    export leaf-api;
+}
+world root-comp {
+    import leaf-api;
+    export root-api;
+}
+"#;
+
+        let store: RefCell<BTreeMap<String, Vec<u8>>> = RefCell::new(BTreeMap::new());
+        let compile_prog = |prog: MultiInterfaceProgramIrV3| -> BlobDescriptorV1 {
+            let req = CompileMultiInterfaceProgramRequestV3 {
+                schema: COMPILE_MULTI_INTERFACE_PROGRAM_IR_V3_REQUEST_SCHEMA.to_string(),
+                program: prog,
+            };
+            let res_bytes = execute_compiler_tool_request(
+                &serde_json::to_vec(&req).unwrap(),
+                |desc| Ok(store.borrow()[&desc.digest_hex].clone()),
+                |media, bytes| {
+                    let hex = hex_sha256(bytes);
+                    store.borrow_mut().insert(hex.clone(), bytes.to_vec());
+                    Ok(BlobDescriptorV1 {
+                        digest_hex: hex,
+                        size_bytes: bytes.len() as u64,
+                        media_type: media.to_string(),
+                    })
+                },
+            )
+            .unwrap();
+            let res: CompileMultiInterfaceProgramResultV3 =
+                serde_json::from_slice(&res_bytes).unwrap();
+            res.component_blob
+        };
+
+        let leaf_blob = compile_prog(MultiInterfaceProgramIrV3 {
+            schema: MULTI_INTERFACE_WIT_PROGRAM_SCHEMA_V3.to_string(),
+            species_id: "demo-leaf".to_string(),
+            world_name: "leaf-comp".to_string(),
+            custom_wit_sources: vec![wit_src.to_string()],
+            initial_memory_pages: 1,
+            max_memory_pages: 4,
+            functions: Vec::new(),
+            exports: vec![MiExportFuncImplV3 {
+                interface: "leaf-api".to_string(),
+                func: "compute".to_string(),
+                body: Vec::new(),
+                return_expr: Some(MiExprV3::AddI32 {
+                    lhs: Box::new(MiExprV3::Var {
+                        name: "x".to_string(),
+                    }),
+                    rhs: Box::new(MiExprV3::ConstI32 { value: 7 }),
+                }),
+            }],
+        });
+
+        let root_blob = compile_prog(MultiInterfaceProgramIrV3 {
+            schema: MULTI_INTERFACE_WIT_PROGRAM_SCHEMA_V3.to_string(),
+            species_id: "demo-root".to_string(),
+            world_name: "root-comp".to_string(),
+            custom_wit_sources: vec![wit_src.to_string()],
+            initial_memory_pages: 1,
+            max_memory_pages: 4,
+            functions: Vec::new(),
+            exports: vec![MiExportFuncImplV3 {
+                interface: "root-api".to_string(),
+                func: "run-chain".to_string(),
+                body: Vec::new(),
+                return_expr: Some(MiExprV3::CallWitImport {
+                    interface: "leaf-api".to_string(),
+                    func: "compute".to_string(),
+                    args: vec![MiExprV3::Var {
+                        name: "x".to_string(),
+                    }],
+                }),
+            }],
+        });
+
+        let compose_req = ComposeCustomWitGraphRequestV2 {
+            schema: COMPOSE_CUSTOM_WIT_GRAPH_REQUEST_SCHEMA_V2.to_string(),
+            wit_sources: vec![wit_src.to_string()],
+            nodes: vec![
+                CustomWitGraphNodeInputV2 {
+                    node_id: "root".to_string(),
+                    world_name: "root-comp".to_string(),
+                    component_blob: root_blob,
+                },
+                CustomWitGraphNodeInputV2 {
+                    node_id: "leaf".to_string(),
+                    world_name: "leaf-comp".to_string(),
+                    component_blob: leaf_blob,
+                },
+            ],
+            wires: vec![CustomWitComponentWireV2 {
+                consumer_node: "root".to_string(),
+                import_interface: "leaf-api".to_string(),
+                provider_node: "leaf".to_string(),
+                export_interface: None,
+            }],
+            allowed_outer_imports: Vec::new(),
+            exports: vec![CustomWitGraphExportV2 {
+                provider_node: "root".to_string(),
+                provider_export: "root-api".to_string(),
+                outer_export: None,
+            }],
+        };
+
+        let comp_res_bytes = execute_compiler_tool_request(
+            &serde_json::to_vec(&compose_req).unwrap(),
+            |desc| Ok(store.borrow()[&desc.digest_hex].clone()),
+            |media, bytes| {
+                let hex = hex_sha256(bytes);
+                store.borrow_mut().insert(hex.clone(), bytes.to_vec());
+                Ok(BlobDescriptorV1 {
+                    digest_hex: hex,
+                    size_bytes: bytes.len() as u64,
+                    media_type: media.to_string(),
+                })
+            },
+        )
+        .unwrap();
+        let comp_res: ComposeCustomWitGraphResultV2 =
+            serde_json::from_slice(&comp_res_bytes).unwrap();
+        assert_eq!(comp_res.node_count, 2);
+        assert_eq!(comp_res.wire_count, 1);
+        assert_eq!(
+            comp_res.topological_instantiation_order,
+            vec!["leaf".to_string(), "root".to_string()]
+        );
+        assert!(comp_res.outer_callable_imports.is_empty());
+        assert_eq!(
+            comp_res.outer_exports,
+            vec!["demo:chain/root-api@1.0.0".to_string()]
+        );
+
+        let composed_bytes = store.borrow()[&comp_res.composed_blob.digest_hex].clone();
+        assert!(composed_bytes.starts_with(b"\0asm\x0d\0\x01\0"));
+        let has_wasm_tools = std::process::Command::new("wasm-tools")
+            .arg("--version")
+            .output()
+            .is_ok_and(|o| o.status.success());
+        if has_wasm_tools {
+            let tmp = std::env::temp_dir().join(format!(
+                "wasm-biotic-r21-ct-composed-{}.wasm",
+                std::process::id()
+            ));
+            std::fs::write(&tmp, &composed_bytes).unwrap();
+            let out = std::process::Command::new("wasm-tools")
+                .args(["validate", "--features", "component-model"])
+                .arg(&tmp)
+                .output()
+                .unwrap();
+            let _ = std::fs::remove_file(&tmp);
+            assert!(
+                out.status.success(),
+                "wasm-tools validate failed on composed binary: {}",
+                String::from_utf8_lossy(&out.stderr)
+            );
         }
     }
 }

@@ -2,7 +2,7 @@
 
 **Governed software and AI-agent infrastructure where every supervisor, worker, compiler, and capability service runs as an isolated, content-addressed WebAssembly Component—never under ambient host authority.**
 
-[**Live Interactive Observatory →**](https://jacobrsullivan.github.io/wasm-biotic/?s=gh) · [**5-Minute Quickstart**](#5-minute-quickstart-clone--verify) · [**What Is Wasm-Biotic?**](#what-is-wasm-biotic-for-first-time-readers) · [**Milestone Map (`R1`–`R20`)**](#milestone-progression-at-a-glance) · [**Native Boundary**](#the-native-boundary) · [**Claim Boundary**](#claim-boundary) · [**Roadmap**](notes/ROADMAP.md)
+[**Live Interactive Observatory →**](https://jacobrsullivan.github.io/wasm-biotic/?s=gh) · [**5-Minute Quickstart**](#5-minute-quickstart-clone--verify) · [**What Is Wasm-Biotic?**](#what-is-wasm-biotic-for-first-time-readers) · [**Milestone Map (`R1`–`R21`)**](#milestone-progression-at-a-glance) · [**Native Boundary**](#the-native-boundary) · [**Claim Boundary**](#claim-boundary) · [**Roadmap**](notes/ROADMAP.md)
 
 Wasm-Biotic is a bounded, local-first factory whose production workload is a
 versioned, content-addressed graph of WebAssembly Component Model components.
@@ -94,7 +94,7 @@ Requires pinned **Rust `1.97.1`** (`rustup toolchain install 1.97.1 --target was
 
 ### 3. Explore interactively in the browser
 
-Visit the [**Wasm-Biotic Live Observatory**](https://jacobrsullivan.github.io/wasm-biotic/?s=gh) to inspect the 25-node component graph, WIT capability membranes, `R1`–`R20` proof digests, and live progress on the **3-Act Biotic Genesis Experiment** ([`notes/SUBPLAN-BIOTIC-GENESIS-3ACT.md`](notes/SUBPLAN-BIOTIC-GENESIS-3ACT.md)).
+Visit the [**Wasm-Biotic Live Observatory**](https://jacobrsullivan.github.io/wasm-biotic/?s=gh) to inspect the 25-node component graph, WIT capability membranes, `R1`–`R21` proof digests, and live progress on the **3-Act Biotic Genesis Experiment** ([`notes/SUBPLAN-BIOTIC-GENESIS-3ACT.md`](notes/SUBPLAN-BIOTIC-GENESIS-3ACT.md)).
 
 ---
 
@@ -108,7 +108,8 @@ Visit the [**Wasm-Biotic Live Observatory**](https://jacobrsullivan.github.io/wa
 | **`R11`–`R15` Horizon C** | `25` nodes / `39` aliases | Zero-`rustc` `#![no_std]` Canonical ABI linear-memory synthesis (`GenomeIrV2`), stateful control-plane synthesis (`StateMachineIrV1`), in-Wasm 25-node graph composition (`compiler-tool`), and capability-walled live OpenRouter CEGIS ($G_0 \to G_3$). | [`contracts/component-complete/R11_R15_LIVE_SYNTHESIS_HORIZON_C.md`](contracts/component-complete/R11_R15_LIVE_SYNTHESIS_HORIZON_C.md), [`artifacts/component-complete/horizon-c-r11-r15/`](artifacts/component-complete/horizon-c-r11-r15/README.md) |
 | **`R16`–`R19` Horizon D** | `25` nodes / `39→38` aliases | Multi-function imperative & `memory.grow` dynamic-heap (`Vec` + `HashMap`) synthesis (`ProgramIrV3`), CA-SPKI + RFC 6962 CT-SCT rotation-resilient egress, and warrant-attenuated in-Wasm self-certification after retiring the offline root key post-$G_0$. | [`contracts/component-complete/R16_R19_HORIZON_D_SYNTHESIS_EGRESS_DELEGATION.md`](contracts/component-complete/R16_R19_HORIZON_D_SYNTHESIS_EGRESS_DELEGATION.md), [`artifacts/component-complete/horizon-d-r16-r19/`](artifacts/component-complete/horizon-d-r16-r19/README.md) |
 | **`R20` General Multi-Interface WIT** | `25` nodes / `39` aliases | Pure `#![no_std]` WIT IDL parser, transitive `use` closure, recursive W3C Canonical ABI layout engine (`<= 16` direct & `> 16` indirect ABIs, `37` flat params), and multi-import/multi-export Component Model compiler inside `compiler-tool.wasm` (`0` `rustc`, `0` `wasm-tools`). | [`artifacts/component-complete/r20-multi-interface-wit/`](artifacts/component-complete/r20-multi-interface-wit/README.md) |
-| **`R21`–`R23` Biotic Genesis (Active Plan)** | `25` nodes + custom `.wit` DAGs | 3-Act flagship experiment: (I) Zero-toolchain multi-component custom-`.wit` foundry, (II) `13/25` warrant-governed *Ship of Theseus* organ replacement ($G_0 \to G_6$), (III) Cross-host `tlsn` → air-gapped `x86_64` Linux verification. | [`notes/SUBPLAN-BIOTIC-GENESIS-3ACT.md`](notes/SUBPLAN-BIOTIC-GENESIS-3ACT.md) |
+| **`R21` Biotic Genesis Act I (Foundry)** | `25` nodes + 3-node custom `.wit` DAG | `#![no_std]` general custom-`.wit` multi-component DAG linker (`compose_wit_component_dag_v2`) + live CA/CT TLS 1.3 OpenRouter multi-turn CEGIS synthesizing & composing unseen 3-component `biotic:sentinel-grid@1.0.0` (`sha256:9e1d8bee...`, `25,546` B, `128`-call `0`-byte arena drift, `0`-network replay, `0` `rustc`, `0` `wasm-tools compose`). | [`artifacts/component-complete/r21-zero-toolchain-foundry/`](artifacts/component-complete/r21-zero-toolchain-foundry/README.md) |
+| **`R22`–`R23` Biotic Genesis Acts II–III** | `25` nodes ($G_0 \to G_6$) + cross-host | Active flagship plan: (II) `13/25` warrant-governed *Ship of Theseus* organ replacement ($G_0 \to G_6$), (III) Cross-host `tlsn` → air-gapped `x86_64` Linux verification & `24/24` tamper matrix. | [`notes/SUBPLAN-BIOTIC-GENESIS-3ACT.md`](notes/SUBPLAN-BIOTIC-GENESIS-3ACT.md) |
 
 ---
 

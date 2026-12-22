@@ -6982,7 +6982,7 @@ where
     emit_def_type(d)
 }
 
-fn canonical_defining_type(
+pub(crate) fn canonical_defining_type(
     bundle: &WitPackageBundleV3,
     mut iface_name: String,
     mut ty_name: String,
@@ -7080,7 +7080,7 @@ fn collect_external_type_deps_topo(
     topo
 }
 
-fn encode_imported_interface_instance_type(
+pub(crate) fn encode_imported_interface_instance_type(
     bundle: &WitPackageBundleV3,
     iface_name: &str,
     include_funcs: bool,

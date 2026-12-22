@@ -29,6 +29,10 @@ use crate::{
         push_component_extern_name, push_i64_leb, push_name, push_section, push_u32_leb,
     },
     hex_sha256,
+    multi_interface_wit_codegen::{
+        FACTORY_WIT_SOURCES, WitPackageBundleV3, canonical_defining_type,
+        encode_imported_interface_instance_type, parse_wit_sources_v3, resolve_wit_world_v3,
+    },
     stateful_wit_codegen::{read_name_str, read_u32_leb},
 };
 
@@ -36,6 +40,10 @@ pub const PRINCIPAL_SEED_SCHEMA_V1: &str = "wasm-biotic.principal-seed.v1";
 pub const HOST_IMPORT_ALIAS_MATERIAL_SCHEMA_V1: &str = "wasm-biotic.host-import-alias-material.v1";
 pub const COMPOSE_GRAPH_REQUEST_SCHEMA_V1: &str = "wasm-biotic.compose-graph-in-wasm.v1";
 pub const COMPOSE_GRAPH_RESULT_SCHEMA_V1: &str = "wasm-biotic.compose-graph-in-wasm-result.v1";
+pub const COMPOSE_CUSTOM_WIT_GRAPH_REQUEST_SCHEMA_V2: &str =
+    "wasm-biotic.compose-custom-wit-graph.v2";
+pub const COMPOSE_CUSTOM_WIT_GRAPH_RESULT_SCHEMA_V2: &str =
+    "wasm-biotic.compose-custom-wit-graph-result.v2";
 
 const WIT_FOUNDATION: &str = "wasm-biotic:factory/foundation@0.1.0";
 const WIT_CAPABILITY_CONTRACT: &str = "wasm-biotic:factory/capability-contract@0.1.0";
@@ -1438,6 +1446,544 @@ pub fn compose_authority_component_no_std(
     Ok(out)
 }
 
+// ===========================================================================
+// 4. R21 General `#![no_std]` Custom-`.wit` Multi-Component DAG Composer (`v2`)
+// ===========================================================================
+
+/// Directed inter-component interface wire inside a general custom-`.wit` DAG.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CustomWitComponentWireV2 {
+    pub consumer_node: String,
+    /// Short or fully qualified WIT interface imported by `consumer_node`.
+    pub import_interface: String,
+    pub provider_node: String,
+    /// Optional short or fully qualified WIT interface exported by `provider_node`;
+    /// defaults to `import_interface` when omitted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub export_interface: Option<String>,
+}
+
+/// Outer exported interface binding from an internal DAG node to the composed boundary.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CustomWitGraphExportV2 {
+    pub provider_node: String,
+    /// Short or fully qualified WIT interface exported by `provider_node`.
+    pub provider_export: String,
+    /// Optional outer export name; defaults to the resolved `provider_export` full interface ID.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outer_export: Option<String>,
+}
+
+/// In-memory node descriptor for `compose_wit_component_dag_v2`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CustomWitNodeSpecV2 {
+    pub node_id: String,
+    pub world_name: String,
+    pub component_wasm_bytes: Vec<u8>,
+}
+
+/// Verified output of `#![no_std]` general custom-`.wit` multi-component DAG composition.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ComposedCustomWitGraphV2 {
+    pub topological_instantiation_order: Vec<String>,
+    pub outer_type_only_imports: Vec<String>,
+    pub outer_callable_imports: Vec<String>,
+    pub outer_exports: Vec<String>,
+    pub composed_wasm_bytes: Vec<u8>,
+    pub composed_sha256: String,
+}
+
+fn resolve_bundle_iface_name(
+    bundle: &WitPackageBundleV3,
+    raw: &str,
+) -> Result<String, PolicyError> {
+    if bundle.interfaces.contains_key(raw) {
+        return Ok(raw.to_string());
+    }
+    let mut matches: Vec<&String> = bundle
+        .interfaces
+        .values()
+        .filter(|i| i.short_name == raw)
+        .map(|i| &i.full_name)
+        .collect();
+    match matches.len() {
+        1 => Ok(matches.remove(0).clone()),
+        0 => Err(PolicyError::new(
+            "unknown-custom-wit-interface",
+            format!("WIT interface `{raw}` not found in package bundle"),
+        )),
+        _ => Err(PolicyError::new(
+            "ambiguous-custom-wit-interface",
+            format!("short WIT interface `{raw}` matches multiple packages; specify full ID"),
+        )),
+    }
+}
+
+/// Links `N` Component Model `.wasm` binaries across arbitrary custom `.wit` import/export
+/// edges into a single valid W3C Component Model binary (`\0asm\x0d\0\x01\0`) inside `#![no_std]`
+/// WebAssembly (`0` `wasm-tools compose`, `0` `rustc`).
+pub fn compose_wit_component_dag_v2(
+    wit_sources: &[String],
+    nodes: &[CustomWitNodeSpecV2],
+    wires: &[CustomWitComponentWireV2],
+    allowed_outer_imports: &[String],
+    exports: &[CustomWitGraphExportV2],
+) -> Result<ComposedCustomWitGraphV2, PolicyError> {
+    if nodes.is_empty() {
+        return Err(PolicyError::new(
+            "empty-custom-wit-graph",
+            "custom WIT composition requires at least 1 component node",
+        ));
+    }
+    if exports.is_empty() {
+        return Err(PolicyError::new(
+            "empty-custom-wit-exports",
+            "custom WIT composition requires at least 1 outer exported interface",
+        ));
+    }
+
+    let bundle = if wit_sources.is_empty() {
+        parse_wit_sources_v3(&FACTORY_WIT_SOURCES)?
+    } else {
+        let refs: Vec<&str> = wit_sources.iter().map(String::as_str).collect();
+        parse_wit_sources_v3(&refs)?
+    };
+
+    // 1. Index nodes and verify each child `.wasm` binary matches its declared WIT world surface.
+    let mut node_map: BTreeMap<String, &CustomWitNodeSpecV2> = BTreeMap::new();
+    let mut node_surfaces: BTreeMap<String, ComponentTopSurface> = BTreeMap::new();
+    let mut node_type_only_set: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let mut node_callable_set: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+
+    for node in nodes {
+        if node.node_id.trim().is_empty() {
+            return Err(PolicyError::new(
+                "blank-graph-node-id",
+                "component node_id must not be blank",
+            ));
+        }
+        if node_map.insert(node.node_id.clone(), node).is_some() {
+            return Err(PolicyError::new(
+                "duplicate-graph-node-id",
+                format!("duplicate component node_id `{}`", node.node_id),
+            ));
+        }
+        let model = resolve_wit_world_v3(&bundle, &node.world_name)?;
+        let surface = inspect_component_imports_exports_no_std(&node.component_wasm_bytes)?;
+
+        let type_only: BTreeSet<String> = model.type_only_imports.iter().cloned().collect();
+        let callable: BTreeSet<String> = model.callable_imports.iter().cloned().collect();
+        let expected_imports: BTreeSet<String> = type_only.union(&callable).cloned().collect();
+        let actual_imports: BTreeSet<String> = surface.imports.iter().cloned().collect();
+        let expected_exports: BTreeSet<String> = model.exports.iter().cloned().collect();
+        let actual_exports: BTreeSet<String> = surface.exports.iter().cloned().collect();
+
+        if actual_imports != expected_imports || actual_exports != expected_exports {
+            return Err(PolicyError::new(
+                "node-binary-world-surface-mismatch",
+                format!(
+                    "node `{}` (world `{}`) binary surface mismatch: imports {:?} vs {:?}, exports {:?} vs {:?}",
+                    node.node_id,
+                    node.world_name,
+                    actual_imports,
+                    expected_imports,
+                    actual_exports,
+                    expected_exports
+                ),
+            ));
+        }
+
+        node_surfaces.insert(node.node_id.clone(), surface);
+        node_type_only_set.insert(node.node_id.clone(), type_only);
+        node_callable_set.insert(node.node_id.clone(), callable);
+    }
+
+    // 2. Resolve `allowed_outer_imports` and validate all inter-component wires.
+    let mut allowed_outer_set = BTreeSet::new();
+    for raw_allow in allowed_outer_imports {
+        allowed_outer_set.insert(resolve_bundle_iface_name(&bundle, raw_allow)?);
+    }
+
+    let mut wire_map: BTreeMap<(String, String), (String, String)> = BTreeMap::new();
+    let mut deps_by_consumer: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for id in node_map.keys() {
+        deps_by_consumer.insert(id.clone(), BTreeSet::new());
+    }
+
+    for wire in wires {
+        if !node_map.contains_key(&wire.consumer_node) {
+            return Err(PolicyError::new(
+                "unknown-wire-node",
+                format!("wire consumer_node `{}` does not exist", wire.consumer_node),
+            ));
+        }
+        if !node_map.contains_key(&wire.provider_node) {
+            return Err(PolicyError::new(
+                "unknown-wire-node",
+                format!("wire provider_node `{}` does not exist", wire.provider_node),
+            ));
+        }
+        if wire.consumer_node == wire.provider_node {
+            return Err(PolicyError::new(
+                "cyclic-component-composition-graph",
+                format!("self-dependency wire on node `{}`", wire.consumer_node),
+            ));
+        }
+        let imp_full = resolve_bundle_iface_name(&bundle, &wire.import_interface)?;
+        let exp_raw = wire
+            .export_interface
+            .as_deref()
+            .unwrap_or(&wire.import_interface);
+        let exp_full = resolve_bundle_iface_name(&bundle, exp_raw)?;
+        if imp_full != exp_full {
+            return Err(PolicyError::new(
+                "incompatible-wire-interface",
+                format!(
+                    "wire `{}`:`{imp_full}` <- `{}`:`{exp_full}` connects incompatible WIT interfaces",
+                    wire.consumer_node, wire.provider_node
+                ),
+            ));
+        }
+        if !node_surfaces[&wire.consumer_node]
+            .imports
+            .iter()
+            .any(|i| i == &imp_full)
+        {
+            return Err(PolicyError::new(
+                "wire-consumer-missing-import",
+                format!(
+                    "consumer `{}` does not import `{imp_full}`",
+                    wire.consumer_node
+                ),
+            ));
+        }
+        if !node_surfaces[&wire.provider_node]
+            .exports
+            .iter()
+            .any(|e| e == &exp_full)
+        {
+            return Err(PolicyError::new(
+                "wire-provider-missing-export",
+                format!(
+                    "provider `{}` does not export `{exp_full}`",
+                    wire.provider_node
+                ),
+            ));
+        }
+        if wire_map
+            .insert(
+                (wire.consumer_node.clone(), imp_full.clone()),
+                (wire.provider_node.clone(), exp_full),
+            )
+            .is_some()
+        {
+            return Err(PolicyError::new(
+                "duplicate-wire-binding",
+                format!(
+                    "duplicate wire binding for `{}` import `{imp_full}`",
+                    wire.consumer_node
+                ),
+            ));
+        }
+        deps_by_consumer
+            .get_mut(&wire.consumer_node)
+            .unwrap()
+            .insert(wire.provider_node.clone());
+    }
+
+    // 3. Deterministic topological sort & cycle detection (`providers` strictly before `consumers`).
+    let mut visited = BTreeSet::new();
+    let mut visiting = BTreeSet::new();
+    let mut topo_nodes = Vec::with_capacity(node_map.len());
+
+    fn visit_node_topo(
+        node_id: &str,
+        deps_by_consumer: &BTreeMap<String, BTreeSet<String>>,
+        visiting: &mut BTreeSet<String>,
+        visited: &mut BTreeSet<String>,
+        topo: &mut Vec<String>,
+    ) -> Result<(), PolicyError> {
+        if visited.contains(node_id) {
+            return Ok(());
+        }
+        if !visiting.insert(node_id.to_string()) {
+            return Err(PolicyError::new(
+                "cyclic-component-composition-graph",
+                format!("cycle detected in component composition DAG involving `{node_id}`"),
+            ));
+        }
+        for prov in &deps_by_consumer[node_id] {
+            visit_node_topo(prov, deps_by_consumer, visiting, visited, topo)?;
+        }
+        visiting.remove(node_id);
+        visited.insert(node_id.to_string());
+        topo.push(node_id.to_string());
+        Ok(())
+    }
+
+    for node_id in node_map.keys() {
+        visit_node_topo(
+            node_id,
+            &deps_by_consumer,
+            &mut visiting,
+            &mut visited,
+            &mut topo_nodes,
+        )?;
+    }
+
+    // 4. Classify unwired imports into outer type-only vs outer callable imports (enforcing allowlist).
+    let mut outer_callable_set = BTreeSet::new();
+    let mut outer_type_only_candidates = BTreeSet::new();
+
+    for node_id in &topo_nodes {
+        let surf = &node_surfaces[node_id];
+        let callable_set = &node_callable_set[node_id];
+        let type_only_set = &node_type_only_set[node_id];
+        for imp_if in &surf.imports {
+            if wire_map.contains_key(&(node_id.clone(), imp_if.clone())) {
+                continue;
+            }
+            if callable_set.contains(imp_if) {
+                if !allowed_outer_set.contains(imp_if) {
+                    return Err(PolicyError::new(
+                        "unauthorized-outer-import",
+                        format!(
+                            "node `{node_id}` requires unwired callable outer import `{imp_if}` not permitted by allowed_outer_imports"
+                        ),
+                    ));
+                }
+                outer_callable_set.insert(imp_if.clone());
+            } else if type_only_set.contains(imp_if) {
+                outer_type_only_candidates.insert(imp_if.clone());
+            }
+        }
+    }
+
+    let mut ordered_outer_imports: Vec<(String, bool)> = Vec::new();
+    let mut visited_outer_if = BTreeSet::new();
+
+    fn visit_outer_iface_topo(
+        iface_name: &str,
+        bundle: &WitPackageBundleV3,
+        callable_set: &BTreeSet<String>,
+        visited: &mut BTreeSet<String>,
+        out: &mut Vec<(String, bool)>,
+    ) {
+        if !visited.insert(iface_name.to_string()) {
+            return;
+        }
+        let iface = &bundle.interfaces[iface_name];
+        for u in &iface.uses {
+            visit_outer_iface_topo(&u.from_interface, bundle, callable_set, visited, out);
+        }
+        out.push((iface_name.to_string(), callable_set.contains(iface_name)));
+    }
+
+    for if_name in outer_type_only_candidates.union(&outer_callable_set) {
+        visit_outer_iface_topo(
+            if_name,
+            &bundle,
+            &outer_callable_set,
+            &mut visited_outer_if,
+            &mut ordered_outer_imports,
+        );
+    }
+
+    let outer_type_only_imports: Vec<String> = ordered_outer_imports
+        .iter()
+        .filter(|(_, is_call)| !*is_call)
+        .map(|(n, _)| n.clone())
+        .collect();
+    let outer_callable_imports: Vec<String> = ordered_outer_imports
+        .iter()
+        .filter(|(_, is_call)| *is_call)
+        .map(|(n, _)| n.clone())
+        .collect();
+
+    // 5. Validate requested outer exports.
+    let mut resolved_exports: Vec<(String, String, String)> = Vec::with_capacity(exports.len());
+    let mut seen_outer_export_names = BTreeSet::new();
+    for exp in exports {
+        if !node_map.contains_key(&exp.provider_node) {
+            return Err(PolicyError::new(
+                "unknown-export-provider-node",
+                format!(
+                    "export provider_node `{}` does not exist",
+                    exp.provider_node
+                ),
+            ));
+        }
+        let prov_exp_full = resolve_bundle_iface_name(&bundle, &exp.provider_export)?;
+        if !node_surfaces[&exp.provider_node]
+            .exports
+            .iter()
+            .any(|e| e == &prov_exp_full)
+        {
+            return Err(PolicyError::new(
+                "missing-provider-export-interface",
+                format!(
+                    "export provider_node `{}` does not export `{prov_exp_full}`",
+                    exp.provider_node
+                ),
+            ));
+        }
+        let outer_name = match &exp.outer_export {
+            Some(raw_outer) => {
+                resolve_bundle_iface_name(&bundle, raw_outer).unwrap_or_else(|_| raw_outer.clone())
+            }
+            None => prov_exp_full.clone(),
+        };
+        if !seen_outer_export_names.insert(outer_name.clone()) {
+            return Err(PolicyError::new(
+                "duplicate-outer-export",
+                format!("duplicate outer export `{outer_name}`"),
+            ));
+        }
+        resolved_exports.push((exp.provider_node.clone(), prov_exp_full, outer_name));
+    }
+
+    // 6. Emit outer W3C Component Model binary (`\0asm\x0d\0\x01\0`).
+    let total_child_bytes: usize = nodes.iter().map(|n| n.component_wasm_bytes.len()).sum();
+    let mut out = Vec::with_capacity(total_child_bytes + 2048);
+    out.extend_from_slice(&[0x00, 0x61, 0x73, 0x6d, 0x0d, 0x00, 0x01, 0x00]);
+
+    let mut next_comp_type: u32 = 0;
+    let mut next_comp_inst: u32 = 0;
+    let mut next_nested_comp: u32 = 0;
+
+    let mut outer_nominal_types: BTreeMap<(String, String), u32> = BTreeMap::new();
+    let mut outer_import_inst_indices: BTreeMap<String, u32> = BTreeMap::new();
+
+    for (iface_name, include_funcs) in &ordered_outer_imports {
+        let inst_ty_bytes = encode_imported_interface_instance_type(
+            &bundle,
+            iface_name,
+            *include_funcs,
+            &outer_nominal_types,
+        );
+        let mut sec_ty = vec![0x01];
+        sec_ty.extend_from_slice(&inst_ty_bytes);
+        push_section(&mut out, 0x07, &sec_ty);
+        let inst_ty_idx = next_comp_type;
+        next_comp_type += 1;
+
+        let mut sec_imp = vec![0x01];
+        push_component_extern_name(&mut sec_imp, iface_name);
+        sec_imp.push(0x05);
+        push_u32_leb(&mut sec_imp, inst_ty_idx);
+        push_section(&mut out, 0x0a, &sec_imp);
+        let inst_idx = next_comp_inst;
+        next_comp_inst += 1;
+        outer_import_inst_indices.insert(iface_name.clone(), inst_idx);
+
+        let iface = &bundle.interfaces[iface_name];
+        let exported_ty_names: Vec<&str> = iface
+            .uses
+            .iter()
+            .map(|u| u.local_name.as_str())
+            .chain(iface.types.iter().map(|t| t.name.as_str()))
+            .collect();
+        if !exported_ty_names.is_empty() {
+            let mut al = Vec::new();
+            push_u32_leb(&mut al, exported_ty_names.len() as u32);
+            for tname in exported_ty_names {
+                al.extend_from_slice(&[0x03, 0x00]);
+                push_u32_leb(&mut al, inst_idx);
+                push_name(&mut al, tname);
+                let aliased_idx = next_comp_type;
+                next_comp_type += 1;
+                let canon = canonical_defining_type(&bundle, iface_name.clone(), tname.to_string());
+                outer_nominal_types.entry(canon).or_insert(aliased_idx);
+                outer_nominal_types.insert((iface_name.clone(), tname.to_string()), aliased_idx);
+            }
+            push_section(&mut out, 0x06, &al);
+        }
+    }
+
+    let mut child_comp_indices: BTreeMap<String, u32> = BTreeMap::new();
+    for node_id in &topo_nodes {
+        push_section(&mut out, 0x04, &node_map[node_id].component_wasm_bytes);
+        child_comp_indices.insert(node_id.clone(), next_nested_comp);
+        next_nested_comp += 1;
+    }
+
+    let mut node_inst_indices: BTreeMap<String, u32> = BTreeMap::new();
+    let mut exported_iface_cache: BTreeMap<(String, String), u32> = BTreeMap::new();
+
+    for node_id in &topo_nodes {
+        let imports = &node_surfaces[node_id].imports;
+        let mut inst_args: Vec<(String, u32)> = Vec::with_capacity(imports.len());
+        for imp_name in imports {
+            if let Some((prov_node, prov_exp)) = wire_map.get(&(node_id.clone(), imp_name.clone()))
+            {
+                let cache_key = (prov_node.clone(), prov_exp.clone());
+                let arg_inst = if let Some(&cached) = exported_iface_cache.get(&cache_key) {
+                    cached
+                } else {
+                    let prov_inst = node_inst_indices[prov_node];
+                    let mut al_exp = vec![0x01, 0x05, 0x00];
+                    push_u32_leb(&mut al_exp, prov_inst);
+                    push_name(&mut al_exp, prov_exp);
+                    push_section(&mut out, 0x06, &al_exp);
+                    let aliased = next_comp_inst;
+                    next_comp_inst += 1;
+                    exported_iface_cache.insert(cache_key, aliased);
+                    aliased
+                };
+                inst_args.push((imp_name.clone(), arg_inst));
+            } else {
+                let outer_inst = outer_import_inst_indices[imp_name];
+                inst_args.push((imp_name.clone(), outer_inst));
+            }
+        }
+
+        let mut inst_sec = vec![0x01, 0x00];
+        push_u32_leb(&mut inst_sec, child_comp_indices[node_id]);
+        push_u32_leb(&mut inst_sec, inst_args.len() as u32);
+        for (arg_name, arg_inst_idx) in inst_args {
+            push_name(&mut inst_sec, &arg_name);
+            inst_sec.push(0x05);
+            push_u32_leb(&mut inst_sec, arg_inst_idx);
+        }
+        push_section(&mut out, 0x05, &inst_sec);
+        let this_inst = next_comp_inst;
+        next_comp_inst += 1;
+        node_inst_indices.insert(node_id.clone(), this_inst);
+    }
+
+    let mut outer_exports = Vec::with_capacity(resolved_exports.len());
+    for (prov_node, prov_exp_full, outer_name) in resolved_exports {
+        let prov_inst = node_inst_indices[&prov_node];
+        let mut al_e = vec![0x01, 0x05, 0x00];
+        push_u32_leb(&mut al_e, prov_inst);
+        push_name(&mut al_e, &prov_exp_full);
+        push_section(&mut out, 0x06, &al_e);
+        let exp_inst_idx = next_comp_inst;
+        next_comp_inst += 1;
+
+        let mut exp_sec = vec![0x01];
+        push_component_extern_name(&mut exp_sec, &outer_name);
+        exp_sec.push(0x05);
+        push_u32_leb(&mut exp_sec, exp_inst_idx);
+        exp_sec.push(0x00);
+        push_section(&mut out, 0x0b, &exp_sec);
+        next_comp_inst += 1;
+        outer_exports.push(outer_name);
+    }
+
+    let composed_sha256 = hex_sha256(&out);
+    Ok(ComposedCustomWitGraphV2 {
+        topological_instantiation_order: topo_nodes,
+        outer_type_only_imports,
+        outer_callable_imports,
+        outer_exports,
+        composed_wasm_bytes: out,
+        composed_sha256,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1472,5 +2018,330 @@ mod tests {
             surf.exports,
             vec!["wasm-biotic:factory/component-task@0.1.0".to_string()]
         );
+    }
+
+    #[test]
+    fn r21_compose_wit_component_dag_v2_links_custom_3_component_dag_and_enforces_guards() {
+        use crate::multi_interface_wit_codegen::{
+            MULTI_INTERFACE_WIT_PROGRAM_SCHEMA_V3, MiExportFuncImplV3, MiExprV3, MiStmtV3,
+            MiValTypeV3, MultiInterfaceProgramIrV3, compile_multi_interface_program_ir_v3,
+        };
+
+        let custom_wit = r#"
+package demo:mesh@1.0.0;
+
+interface shared-types {
+    record packet {
+        source: string,
+        value: u32,
+    }
+    record receipt {
+        total: u64,
+        digest: string,
+    }
+}
+
+interface host-kv {
+    put-entry: func(key: string, val: string) -> u32;
+}
+
+interface scorer {
+    use shared-types.{packet};
+    score-packet: func(pkt: packet) -> u64;
+}
+
+interface ledger {
+    use shared-types.{receipt};
+    commit-total: func(tag: string, total: u64) -> receipt;
+}
+
+interface gateway {
+    use shared-types.{packet, receipt};
+    handle: func(pkt: packet) -> receipt;
+}
+
+world scorer-world {
+    export scorer;
+}
+
+world ledger-world {
+    import host-kv;
+    export ledger;
+}
+
+world gateway-world {
+    import scorer;
+    import ledger;
+    export gateway;
+}
+"#;
+
+        let scorer_ir = MultiInterfaceProgramIrV3 {
+            schema: MULTI_INTERFACE_WIT_PROGRAM_SCHEMA_V3.to_string(),
+            species_id: "test-scorer".to_string(),
+            world_name: "scorer-world".to_string(),
+            custom_wit_sources: vec![custom_wit.to_string()],
+            initial_memory_pages: 1,
+            max_memory_pages: 4,
+            functions: Vec::new(),
+            exports: vec![MiExportFuncImplV3 {
+                interface: "scorer".to_string(),
+                func: "score-packet".to_string(),
+                body: Vec::new(),
+                return_expr: Some(MiExprV3::I64FromU32 {
+                    arg: alloc::boxed::Box::new(MiExprV3::WitRecordGet {
+                        interface: "shared-types".to_string(),
+                        ty_name: "packet".to_string(),
+                        record: alloc::boxed::Box::new(MiExprV3::Var {
+                            name: "pkt".to_string(),
+                        }),
+                        field: "value".to_string(),
+                    }),
+                }),
+            }],
+        };
+        let ledger_ir = MultiInterfaceProgramIrV3 {
+            schema: MULTI_INTERFACE_WIT_PROGRAM_SCHEMA_V3.to_string(),
+            species_id: "test-ledger".to_string(),
+            world_name: "ledger-world".to_string(),
+            custom_wit_sources: vec![custom_wit.to_string()],
+            initial_memory_pages: 1,
+            max_memory_pages: 4,
+            functions: Vec::new(),
+            exports: vec![MiExportFuncImplV3 {
+                interface: "ledger".to_string(),
+                func: "commit-total".to_string(),
+                body: vec![
+                    MiStmtV3::Let {
+                        name: "d".to_string(),
+                        ty: MiValTypeV3::Slice,
+                        init: MiExprV3::Sha256Hex {
+                            src: alloc::boxed::Box::new(MiExprV3::Var {
+                                name: "tag".to_string(),
+                            }),
+                        },
+                    },
+                    MiStmtV3::Expr {
+                        expr: MiExprV3::CallWitImport {
+                            interface: "host-kv".to_string(),
+                            func: "put-entry".to_string(),
+                            args: vec![
+                                MiExprV3::Var {
+                                    name: "tag".to_string(),
+                                },
+                                MiExprV3::Var {
+                                    name: "d".to_string(),
+                                },
+                            ],
+                        },
+                    },
+                ],
+                return_expr: Some(MiExprV3::WitRecordNew {
+                    interface: "shared-types".to_string(),
+                    ty_name: "receipt".to_string(),
+                    fields: vec![
+                        (
+                            "total".to_string(),
+                            MiExprV3::Var {
+                                name: "total".to_string(),
+                            },
+                        ),
+                        (
+                            "digest".to_string(),
+                            MiExprV3::Var {
+                                name: "d".to_string(),
+                            },
+                        ),
+                    ],
+                }),
+            }],
+        };
+        let gateway_ir = MultiInterfaceProgramIrV3 {
+            schema: MULTI_INTERFACE_WIT_PROGRAM_SCHEMA_V3.to_string(),
+            species_id: "test-gateway".to_string(),
+            world_name: "gateway-world".to_string(),
+            custom_wit_sources: vec![custom_wit.to_string()],
+            initial_memory_pages: 1,
+            max_memory_pages: 4,
+            functions: Vec::new(),
+            exports: vec![MiExportFuncImplV3 {
+                interface: "gateway".to_string(),
+                func: "handle".to_string(),
+                body: vec![
+                    MiStmtV3::Let {
+                        name: "sc".to_string(),
+                        ty: MiValTypeV3::I64,
+                        init: MiExprV3::CallWitImport {
+                            interface: "scorer".to_string(),
+                            func: "score-packet".to_string(),
+                            args: vec![MiExprV3::Var {
+                                name: "pkt".to_string(),
+                            }],
+                        },
+                    },
+                    MiStmtV3::Let {
+                        name: "src".to_string(),
+                        ty: MiValTypeV3::Slice,
+                        init: MiExprV3::WitRecordGet {
+                            interface: "shared-types".to_string(),
+                            ty_name: "packet".to_string(),
+                            record: alloc::boxed::Box::new(MiExprV3::Var {
+                                name: "pkt".to_string(),
+                            }),
+                            field: "source".to_string(),
+                        },
+                    },
+                ],
+                return_expr: Some(MiExprV3::CallWitImport {
+                    interface: "ledger".to_string(),
+                    func: "commit-total".to_string(),
+                    args: vec![
+                        MiExprV3::Var {
+                            name: "src".to_string(),
+                        },
+                        MiExprV3::Var {
+                            name: "sc".to_string(),
+                        },
+                    ],
+                }),
+            }],
+        };
+
+        let scorer_c = compile_multi_interface_program_ir_v3(&scorer_ir).unwrap();
+        let ledger_c = compile_multi_interface_program_ir_v3(&ledger_ir).unwrap();
+        let gateway_c = compile_multi_interface_program_ir_v3(&gateway_ir).unwrap();
+
+        let nodes = vec![
+            CustomWitNodeSpecV2 {
+                node_id: "gateway".to_string(),
+                world_name: "gateway-world".to_string(),
+                component_wasm_bytes: gateway_c.component_wasm_bytes,
+            },
+            CustomWitNodeSpecV2 {
+                node_id: "scorer".to_string(),
+                world_name: "scorer-world".to_string(),
+                component_wasm_bytes: scorer_c.component_wasm_bytes,
+            },
+            CustomWitNodeSpecV2 {
+                node_id: "ledger".to_string(),
+                world_name: "ledger-world".to_string(),
+                component_wasm_bytes: ledger_c.component_wasm_bytes,
+            },
+        ];
+        let wires = vec![
+            CustomWitComponentWireV2 {
+                consumer_node: "gateway".to_string(),
+                import_interface: "scorer".to_string(),
+                provider_node: "scorer".to_string(),
+                export_interface: None,
+            },
+            CustomWitComponentWireV2 {
+                consumer_node: "gateway".to_string(),
+                import_interface: "ledger".to_string(),
+                provider_node: "ledger".to_string(),
+                export_interface: None,
+            },
+        ];
+        let exports = vec![CustomWitGraphExportV2 {
+            provider_node: "gateway".to_string(),
+            provider_export: "gateway".to_string(),
+            outer_export: None,
+        }];
+
+        // Negative control 1: Omitting `host-kv` from `allowed_outer_imports` fails closed!
+        let err_unauth =
+            compose_wit_component_dag_v2(&[custom_wit.to_string()], &nodes, &wires, &[], &exports)
+                .unwrap_err();
+        assert_eq!(err_unauth.code, "unauthorized-outer-import");
+
+        // Negative control 2: Cycle detection fails closed!
+        let cyclic_wires = vec![CustomWitComponentWireV2 {
+            consumer_node: "gateway".to_string(),
+            import_interface: "scorer".to_string(),
+            provider_node: "gateway".to_string(),
+            export_interface: Some("gateway".to_string()),
+        }];
+        let err_cycle = compose_wit_component_dag_v2(
+            &[custom_wit.to_string()],
+            &nodes,
+            &cyclic_wires,
+            &["host-kv".to_string()],
+            &exports,
+        )
+        .unwrap_err();
+        assert_eq!(err_cycle.code, "cyclic-component-composition-graph");
+
+        // Negative control 3: Incompatible wire interface fails closed!
+        let bad_wires = vec![CustomWitComponentWireV2 {
+            consumer_node: "gateway".to_string(),
+            import_interface: "scorer".to_string(),
+            provider_node: "ledger".to_string(),
+            export_interface: Some("ledger".to_string()),
+        }];
+        let err_incompat = compose_wit_component_dag_v2(
+            &[custom_wit.to_string()],
+            &nodes,
+            &bad_wires,
+            &["host-kv".to_string()],
+            &exports,
+        )
+        .unwrap_err();
+        assert_eq!(err_incompat.code, "incompatible-wire-interface");
+
+        // Positive composition: providers (`ledger`, `scorer`) automatically ordered before `gateway`!
+        let composed = compose_wit_component_dag_v2(
+            &[custom_wit.to_string()],
+            &nodes,
+            &wires,
+            &["host-kv".to_string()],
+            &exports,
+        )
+        .expect("compose 3-component custom WIT DAG");
+        assert_eq!(
+            composed.topological_instantiation_order,
+            vec![
+                "ledger".to_string(),
+                "scorer".to_string(),
+                "gateway".to_string()
+            ]
+        );
+        assert_eq!(
+            composed.outer_type_only_imports,
+            vec!["demo:mesh/shared-types@1.0.0".to_string()]
+        );
+        assert_eq!(
+            composed.outer_callable_imports,
+            vec!["demo:mesh/host-kv@1.0.0".to_string()]
+        );
+        assert_eq!(
+            composed.outer_exports,
+            vec!["demo:mesh/gateway@1.0.0".to_string()]
+        );
+
+        let has_wasm_tools = std::process::Command::new("wasm-tools")
+            .arg("--version")
+            .output()
+            .is_ok_and(|o| o.status.success());
+        if has_wasm_tools {
+            use std::io::Write as _;
+            let mut child = std::process::Command::new("wasm-tools")
+                .args(["validate", "--features", "component-model", "-"])
+                .stdin(std::process::Stdio::piped())
+                .stderr(std::process::Stdio::piped())
+                .spawn()
+                .unwrap();
+            child
+                .stdin
+                .as_mut()
+                .unwrap()
+                .write_all(&composed.composed_wasm_bytes)
+                .unwrap();
+            let res = child.wait_with_output().unwrap();
+            assert!(
+                res.status.success(),
+                "wasm-tools validate failed on composed 3-component DAG:\n{}",
+                String::from_utf8_lossy(&res.stderr)
+            );
+        }
     }
 }

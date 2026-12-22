@@ -18,13 +18,13 @@
 
 ## 2. Work Breakdown Across Three Acts
 
-### Act I (`R21`): Zero-Toolchain Multi-Component Software Foundry
+### Act I (`R21`): Zero-Toolchain Multi-Component Software Foundry — **CLOSED (`2026-12-22`)**
 - **`#![no_std]` Custom-`.wit` Multi-Component DAG Composer (`components/service-policy-core/src/graph_composer.rs` & `components/compiler-tool/src/lib.rs`):**
-  - Implement `ComposeCustomWitGraphRequestV2` / `compose_wit_component_dag_v2`: links `N` `R20`-compiled Component Model binaries across arbitrary custom `.wit` import/export edges into one outer Component Model binary (`\0asm\x0d\0\x01\0`), enforcing DAG acyclicity and interface type compatibility inside `#![no_std]` Wasm (`0` `wasm-tools compose`).
+  - Implemented `ComposeCustomWitGraphRequestV2` (`wasm-biotic.compose-custom-wit-graph.v2`) / `compose_wit_component_dag_v2` inside `#![no_std]` `compiler-tool.wasm` (`sha256:1ef23da52d41c3e15e2435bf23eb0855048890e3e62313a5604180eec99f2bc4`), enforcing DAG acyclicity, outer-import allowlist confinement, and interface compatibility (`0` `wasm-tools compose`, `0` `rustc`).
 - **3-Component Target Ecosystem (`package biotic:sentinel-grid@1.0.0`) & Live Multi-Turn CEGIS (`tools/component-graph-package/src/biotic_genesis_r21_foundry.rs`):**
-  - Synthesize 3 interacting components (`anomaly-policy` zero-import pure classifier using `Vec<i32>` + FNV-1a `HashMap<Slice, i32>`, `audit-vault` FIPS 180-4 `Sha256Hex` hash-chain organelle, and `ingest-gateway` dual-export orchestrator) via live TLS 1.3 provider synthesis under `HttpTransportConstraintsV2` (`0` leaf SPKI pins, Intermediate CA SPKI + RFC 6962 CT-SCTs).
-  - Record full turn-by-turn compiler diagnostics and capability-walled `S3` holdout counterexamples (`0` holdout bytes exposed in prompts), verify 128-call `cabi_post_*` arena reset, and prove `0`-network credential-free replay.
-- **Retained Artifact:** `artifacts/component-complete/r21-zero-toolchain-foundry/r21-foundry-evidence.json`.
+  - Synthesized all 3 interacting components (`anomaly-policy` `sha256:fefd9c47...` [`6,380` B, 4 CEGIS turns vs `0/4` on `gpt-4o-mini`], `audit-vault` `sha256:fed5663f...` [`7,720` B, 1 turn], and `ingest-gateway` `sha256:8b4ccf77...` [`10,203` B, 1 turn]) via live TLS 1.3 OpenRouter synthesis under `HttpTransportConstraintsV2` (`0` leaf SPKI pins, Intermediate CA SPKI `sha256:908769e8...` + `2` embedded RFC 6962 CT-SCT logs).
+  - Composed all 3 synthesized components inside `#![no_std]` `compiler-tool.wasm` into `sentinel-grid-composed.wasm` (`sha256:9e1d8bee619d9973788a26341f0fbe5c6afc9252e893c7f9150e90271a366d77`, `25,546` B), verified `128` consecutive Wasmtime v43.0.1 calls with `0` bytes linear-memory growth (`786,432` → `786,432` B) and `128/128` SHA-256 Merkle chain links, and proved `0`-network credential-free cold-boot replay (`0` secret or holdout bytes leaked).
+- **Retained Artifact:** `artifacts/component-complete/r21-zero-toolchain-foundry/r21-foundry-evidence.json` (`sha256:205eedd80dd6ce1f526c6167ce4953fbe3781aafb3934094ebfe437cfbbf2746`).
 
 ### Act II (`R22`): *"Ship of Theseus"* Warrant-Governed Multi-Organ Self-Replacement ($G_0 \to G_6$)
 - **Multi-Epoch Self-Replacement Harness (`tools/component-graph-package/src/biotic_genesis_r22_theseus.rs`):**

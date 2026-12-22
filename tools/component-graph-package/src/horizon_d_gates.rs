@@ -98,10 +98,10 @@ struct NegativeControlMatrixReport {
     cases: Vec<NegativeControlCaseReport>,
 }
 
-struct EphemeralDir(PathBuf);
+pub(crate) struct EphemeralDir(pub(crate) PathBuf);
 
 impl EphemeralDir {
-    fn create(prefix: &str) -> Result<Self> {
+    pub(crate) fn create(prefix: &str) -> Result<Self> {
         let nonce = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)?
             .as_nanos();
@@ -130,7 +130,7 @@ fn perr(err: wasm_biotic_service_policy_core::PolicyError) -> String {
     format!("{}: {}", err.code, err.message)
 }
 
-fn contains_bytes(root: &Path, needle: &[u8]) -> Result<bool> {
+pub(crate) fn contains_bytes(root: &Path, needle: &[u8]) -> Result<bool> {
     if needle.is_empty() {
         return Ok(false);
     }
@@ -154,7 +154,11 @@ fn contains_bytes(root: &Path, needle: &[u8]) -> Result<bool> {
     Ok(false)
 }
 
-fn validate_wasm_component_bytes(wasm_tools: &Path, bytes: &[u8], label: &str) -> Result<bool> {
+pub(crate) fn validate_wasm_component_bytes(
+    wasm_tools: &Path,
+    bytes: &[u8],
+    label: &str,
+) -> Result<bool> {
     let tmp = std::env::temp_dir().join(format!(
         "wasm-biotic-hd-val-{}-{}.wasm",
         std::process::id(),
@@ -312,7 +316,7 @@ fn count_distinct_embedded_sct_logs(leaf_der: &[u8]) -> Result<u32> {
 
 /// Inspects live `openrouter.ai:443` TLS 1.3 chain, returning
 /// `(intermediate_ca_spki_hex, distinct_embedded_sct_log_count)`.
-fn inspect_live_openrouter_ca_and_scts(openssl: &Path) -> Result<(String, u32)> {
+pub(crate) fn inspect_live_openrouter_ca_and_scts(openssl: &Path) -> Result<(String, u32)> {
     let s_client = Command::new(openssl)
         .args([
             "s_client",
@@ -347,7 +351,7 @@ fn inspect_live_openrouter_ca_and_scts(openssl: &Path) -> Result<(String, u32)> 
     Ok((issuer_spki_hex, distinct_sct_logs))
 }
 
-fn build_openrouter_http_constraints_v2(
+pub(crate) fn build_openrouter_http_constraints_v2(
     issuer_spki_hex: &str,
     min_distinct_logs: u32,
 ) -> Result<HttpTransportConstraintsV2> {
@@ -412,7 +416,7 @@ fn build_openrouter_http_constraints_v2(
     Ok(constraints)
 }
 
-fn openrouter_operator_local_config(base_ceiling: LocalConfig) -> Result<LocalConfig> {
+pub(crate) fn openrouter_operator_local_config(base_ceiling: LocalConfig) -> Result<LocalConfig> {
     let mut val = serde_json::to_value(&base_ceiling)?;
     val["http_transport"] = serde_json::json!({
         "enabled": true,
@@ -605,7 +609,7 @@ fn spawn_oneshot_rustls_tls13_server(
     Ok(child)
 }
 
-fn count_http_audit_entries(mechanisms: &LocalMechanisms) -> Result<u64> {
+pub(crate) fn count_http_audit_entries(mechanisms: &LocalMechanisms) -> Result<u64> {
     let trace = mechanisms.authority_trace()?;
     Ok(trace
         .iter()
@@ -613,7 +617,7 @@ fn count_http_audit_entries(mechanisms: &LocalMechanisms) -> Result<u64> {
         .count() as u64)
 }
 
-fn call_exchange_envelopes_polling(
+pub(crate) fn call_exchange_envelopes_polling(
     manager: &mut OpaqueRootManager,
     mechanisms: &LocalMechanisms,
     request_id: &str,
@@ -666,7 +670,7 @@ fn call_exchange_envelopes_polling(
     mechanisms.get_blob(envelope_ref).map_err(failure_message)
 }
 
-fn read_blob_by_hex_from_state(
+pub(crate) fn read_blob_by_hex_from_state(
     mechanisms: &LocalMechanisms,
     state_dir: &Path,
     digest_hex: &str,
@@ -693,7 +697,7 @@ fn read_blob_by_hex_from_state(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn invoke_admitted_tool_via_shadow_custom(
+pub(crate) fn invoke_admitted_tool_via_shadow_custom(
     manager: &mut OpaqueRootManager,
     mechanisms: &LocalMechanisms,
     state_dir: &Path,
@@ -742,7 +746,7 @@ fn invoke_admitted_tool_via_shadow_custom(
     read_blob_by_hex_from_state(mechanisms, state_dir, actual_hex, JSON_MEDIA_TYPE)
 }
 
-fn dispatch_simplex_sentinel(
+pub(crate) fn dispatch_simplex_sentinel(
     manager: &mut OpaqueRootManager,
     mechanisms: &LocalMechanisms,
     run_id: &str,
@@ -800,7 +804,10 @@ fn dispatch_simplex_sentinel(
     serde_json::from_slice(&out_bytes).map_err(|e| format!("decode verdict: {e}"))
 }
 
-fn initial_supervisor_state_bytes(pkg: &ReleasePackage, graph_hex: &str) -> Result<Vec<u8>> {
+pub(crate) fn initial_supervisor_state_bytes(
+    pkg: &ReleasePackage,
+    graph_hex: &str,
+) -> Result<Vec<u8>> {
     let node_hex = |id: &str| -> Result<serde_json::Value> {
         let node = pkg
             .graph

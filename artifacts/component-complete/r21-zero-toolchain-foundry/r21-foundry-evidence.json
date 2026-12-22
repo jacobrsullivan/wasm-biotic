@@ -1,0 +1,440 @@
+{
+  "schema": "wasm-biotic.r21-zero-toolchain-foundry-evidence.v1",
+  "act": "Act I",
+  "milestone": "R21",
+  "target_wit_package": "biotic:sentinel-grid@1.0.0",
+  "target_wit_sha256": "sha256:8f1d81ff1cefaf9673b44eb0e7e6ec9074258dda382a753cf38e2fb6c8b8239e",
+  "native_tcb_digest": "sha256:17da2604559b1443d00f2ce3cb50aafb12784e99a9f971e43a416955b1c4bf7d",
+  "factory_wit_package_digest": "sha256:b7e64a6a131af7a89ab27a0488b1f020f5e26620a1c10abbaeb06f27d6ed2633",
+  "booted_g0_graph_manifest_digest": "sha256:3bf617536dd422c5c6820bfd6aeb8f002c3a04a48587a7eb6e7600500d41ca0a",
+  "compiler_tool_wasm_sha256": "sha256:1ef23da52d41c3e15e2435bf23eb0855048890e3e62313a5604180eec99f2bc4",
+  "exchange_service_wasm_sha256": "sha256:951ced93354b609195d350a15096215f8b6de83e80807375ba866e8747c79f2c",
+  "zero_wit_drift": true,
+  "zero_kernel_drift": true,
+  "live_openrouter_transport_constraint_v2_digest_hex": "c4fe6af181941d06516c1ee5d8f232707918938096c8cd13fdd0cc05d822ee11",
+  "live_openrouter_leaf_spki_pins_count": 0,
+  "live_openrouter_pinned_issuer_spki_hex": "908769e8d34477cc2cba0632c88605b22d7294c0840f78596d247c645b1afc0e",
+  "live_openrouter_verified_sct_log_count": 2,
+  "live_http_audit_entries_during_synthesis": 882986,
+  "restart_replay_http_audit_entries": 0,
+  "restart_replay_all_3_envelopes_bit_identical": true,
+  "zero_secret_bytes_leaked": true,
+  "zero_holdout_sentinel_bytes_leaked": true,
+  "model_benchmarks": [
+    {
+      "species_id": "r21-sentinel-anomaly-policy",
+      "model": "openai/gpt-4o-mini",
+      "max_turns_budget": 4,
+      "turns_executed": 4,
+      "converged": false,
+      "accepted_component_sha256": null,
+      "turns": [
+        {
+          "turn_index": 0,
+          "model": "openai/gpt-4o-mini",
+          "proposal_id": "r21-bench-fast-anomaly-policy-t0",
+          "prompt_digest_hex": "",
+          "response_digest_hex": "",
+          "signed_envelope_digest_hex": "9ecf57eb1fb9bf34e50c27bd8416fe6f0b92b1722003680bc8a4c2a106461933",
+          "candidate_ir_digest_hex": "409195b15b8c3bdb951a0faaf0af0259d3dab3b73ab2156c8bf5b73161b68a99",
+          "helper_function_count": 0,
+          "compiled_in_wasm": false,
+          "compiled_component_sha256": null,
+          "compiler_rejection_code": null,
+          "public_suite_passed": false,
+          "holdout_suite_passed": false,
+          "outcome": "rejected-counterexample",
+          "sanitized_diagnostic": "MultiInterfaceProgramIrV3 JSON schema error: invalid type: string \"telemetry-sample\", expected internally tagged enum WitTypeExprV3 at line 1 column 1247"
+        },
+        {
+          "turn_index": 1,
+          "model": "openai/gpt-4o-mini",
+          "proposal_id": "r21-bench-fast-anomaly-policy-t1",
+          "prompt_digest_hex": "",
+          "response_digest_hex": "",
+          "signed_envelope_digest_hex": "e851359b8aba930685f16d34d8d05f8e4357d07962193b1c0455905565b1a94a",
+          "candidate_ir_digest_hex": "6d5e7e85678f8a7afb6c48e2b9c297b4971c5b399457adc04590c7770804bdf0",
+          "helper_function_count": 0,
+          "compiled_in_wasm": false,
+          "compiled_component_sha256": null,
+          "compiler_rejection_code": null,
+          "public_suite_passed": false,
+          "holdout_suite_passed": false,
+          "outcome": "rejected-counterexample",
+          "sanitized_diagnostic": "MultiInterfaceProgramIrV3 JSON schema error: invalid type: string \"telemetry-sample\", expected internally tagged enum WitTypeExprV3 at line 1 column 1314"
+        },
+        {
+          "turn_index": 2,
+          "model": "openai/gpt-4o-mini",
+          "proposal_id": "r21-bench-fast-anomaly-policy-t2",
+          "prompt_digest_hex": "",
+          "response_digest_hex": "",
+          "signed_envelope_digest_hex": "94426ddd3e64fc005aa179c17402205249fb6c746367afc061f3c6062427ba5a",
+          "candidate_ir_digest_hex": "7c33523f2a7b56f95050bfe0bb5b4d58f09b5c2b16316734860110bb3adb80fd",
+          "helper_function_count": 0,
+          "compiled_in_wasm": false,
+          "compiled_component_sha256": null,
+          "compiler_rejection_code": null,
+          "public_suite_passed": false,
+          "holdout_suite_passed": false,
+          "outcome": "rejected-counterexample",
+          "sanitized_diagnostic": "MultiInterfaceProgramIrV3 JSON schema error: invalid type: string \"telemetry-sample\", expected internally tagged enum WitTypeExprV3 at line 1 column 1526"
+        },
+        {
+          "turn_index": 3,
+          "model": "openai/gpt-4o-mini",
+          "proposal_id": "r21-bench-fast-anomaly-policy-t3",
+          "prompt_digest_hex": "",
+          "response_digest_hex": "",
+          "signed_envelope_digest_hex": "9b8a4f6ca7eaa98eae22a7ccd7bf5e3d3a8a7bd69df23e4855ffadeda3f31418",
+          "candidate_ir_digest_hex": "54b65be352d46fc72db4562c7e981ed9925a64cf47182035f7d3b78ff0e3c934",
+          "helper_function_count": 0,
+          "compiled_in_wasm": false,
+          "compiled_component_sha256": null,
+          "compiler_rejection_code": null,
+          "public_suite_passed": false,
+          "holdout_suite_passed": false,
+          "outcome": "rejected-counterexample",
+          "sanitized_diagnostic": "MultiInterfaceProgramIrV3 JSON schema error: invalid type: string \"telemetry-sample\", expected internally tagged enum WitTypeExprV3 at line 1 column 1469"
+        }
+      ]
+    },
+    {
+      "species_id": "r21-sentinel-anomaly-policy",
+      "model": "openai/gpt-4.1",
+      "max_turns_budget": 6,
+      "turns_executed": 4,
+      "converged": true,
+      "accepted_component_sha256": "fefd9c478e419ec9b2d3d46ad9ab0440f7bb8331b22c52ac2fa1d67989e64768",
+      "turns": [
+        {
+          "turn_index": 0,
+          "model": "openai/gpt-4.1",
+          "proposal_id": "r21-primary-anomaly-policy-t0",
+          "prompt_digest_hex": "",
+          "response_digest_hex": "",
+          "signed_envelope_digest_hex": "72210da294c70c5c83b8f4a84d4fefb06b11ff9637fca0b755c7b05a7b38bfdf",
+          "candidate_ir_digest_hex": "a861561214f512a98eb7c175a8ecce489718402744d2b58f27810c3b4c404cc7",
+          "helper_function_count": 1,
+          "compiled_in_wasm": false,
+          "compiled_component_sha256": null,
+          "compiler_rejection_code": "compiler-tool-rejected",
+          "public_suite_passed": false,
+          "holdout_suite_passed": false,
+          "outcome": "rejected-counterexample",
+          "sanitized_diagnostic": "compiler-tool.wasm static check failed: component route /v1/evolution/shadow request hd-shadow-tool/r21-compile-r21-primary-anomaly-policy-t0 failed: undefined-variable: undefined variable `hot_source`"
+        },
+        {
+          "turn_index": 1,
+          "model": "openai/gpt-4.1",
+          "proposal_id": "r21-primary-anomaly-policy-t1",
+          "prompt_digest_hex": "",
+          "response_digest_hex": "",
+          "signed_envelope_digest_hex": "9bf8234de9f2bed60b1590b2abec6461903fe2a518e6889c4351705ba5a5184b",
+          "candidate_ir_digest_hex": "c083e0e85ec1ae13d49bdfb088bdcf926a90c2480095944cf0bf267ccdea0300",
+          "helper_function_count": 1,
+          "compiled_in_wasm": false,
+          "compiled_component_sha256": null,
+          "compiler_rejection_code": "compiler-tool-rejected",
+          "public_suite_passed": false,
+          "holdout_suite_passed": false,
+          "outcome": "rejected-counterexample",
+          "sanitized_diagnostic": "compiler-tool.wasm static check failed: component route /v1/evolution/shadow request hd-shadow-tool/r21-compile-r21-primary-anomaly-policy-t1 failed: undefined-variable: undefined variable `hot_source`"
+        },
+        {
+          "turn_index": 2,
+          "model": "openai/gpt-4.1",
+          "proposal_id": "r21-primary-anomaly-policy-t2",
+          "prompt_digest_hex": "",
+          "response_digest_hex": "",
+          "signed_envelope_digest_hex": "76ad0093ef6108b1ad42f8c43957e67443a9a0603484140d4d1cee350d457f0a",
+          "candidate_ir_digest_hex": "5dcd12d3706c4db0a8c4126f0dd14b0826590a56413912fb1749b34e700c3e6f",
+          "helper_function_count": 1,
+          "compiled_in_wasm": false,
+          "compiled_component_sha256": null,
+          "compiler_rejection_code": "compiler-tool-rejected",
+          "public_suite_passed": false,
+          "holdout_suite_passed": false,
+          "outcome": "rejected-counterexample",
+          "sanitized_diagnostic": "compiler-tool.wasm static check failed: component route /v1/evolution/shadow request hd-shadow-tool/r21-compile-r21-primary-anomaly-policy-t2 failed: undefined-variable: undefined variable `hot_source`"
+        },
+        {
+          "turn_index": 3,
+          "model": "openai/gpt-4.1",
+          "proposal_id": "r21-primary-anomaly-policy-t3",
+          "prompt_digest_hex": "",
+          "response_digest_hex": "",
+          "signed_envelope_digest_hex": "84e64c673ba84f1079dd6007a4c8c59e3afbc0d67d1936ab39a7050a156948b8",
+          "candidate_ir_digest_hex": "6ebee0424fc49f9ba7e5d17f4e1cc30757b0c48ed20eff32ad0d51194eecd05f",
+          "helper_function_count": 1,
+          "compiled_in_wasm": true,
+          "compiled_component_sha256": "fefd9c478e419ec9b2d3d46ad9ab0440f7bb8331b22c52ac2fa1d67989e64768",
+          "compiler_rejection_code": null,
+          "public_suite_passed": true,
+          "holdout_suite_passed": true,
+          "outcome": "accepted",
+          "sanitized_diagnostic": null
+        }
+      ]
+    },
+    {
+      "species_id": "r21-sentinel-audit-vault",
+      "model": "openai/gpt-4.1",
+      "max_turns_budget": 6,
+      "turns_executed": 1,
+      "converged": true,
+      "accepted_component_sha256": "fed5663f56adaf1224daefa1136d12903b9771fd82afcef449e4e6b137b81b60",
+      "turns": [
+        {
+          "turn_index": 0,
+          "model": "openai/gpt-4.1",
+          "proposal_id": "r21-primary-audit-vault-t0",
+          "prompt_digest_hex": "",
+          "response_digest_hex": "",
+          "signed_envelope_digest_hex": "72ce43a3d4b2dfdf148e9e911214880d7bd7f1b6882f8886364fdad48c238d22",
+          "candidate_ir_digest_hex": "0324898619a3b8286d75c287b6afcaf5f89d526787cf0dfee4ce2b5fe1dbb3f1",
+          "helper_function_count": 1,
+          "compiled_in_wasm": true,
+          "compiled_component_sha256": "fed5663f56adaf1224daefa1136d12903b9771fd82afcef449e4e6b137b81b60",
+          "compiler_rejection_code": null,
+          "public_suite_passed": true,
+          "holdout_suite_passed": true,
+          "outcome": "accepted",
+          "sanitized_diagnostic": null
+        }
+      ]
+    },
+    {
+      "species_id": "r21-sentinel-ingest-gateway",
+      "model": "openai/gpt-4.1",
+      "max_turns_budget": 6,
+      "turns_executed": 1,
+      "converged": true,
+      "accepted_component_sha256": "8b4ccf7747bb84ccbde424227d7bb84a5532a1c459707c5dbf04bb6d3cf8e2ff",
+      "turns": [
+        {
+          "turn_index": 0,
+          "model": "openai/gpt-4.1",
+          "proposal_id": "r21-primary-ingest-gateway-t0",
+          "prompt_digest_hex": "",
+          "response_digest_hex": "",
+          "signed_envelope_digest_hex": "37fb256cdc87112c4c6ce546888fef4ed9cb2fab2d1bbd89ca7aa9dbc9ab7f20",
+          "candidate_ir_digest_hex": "ec91c2f574f128d12444a4b8f376800dec4f6c8401d6175195612cc2dbc4aafb",
+          "helper_function_count": 1,
+          "compiled_in_wasm": true,
+          "compiled_component_sha256": "8b4ccf7747bb84ccbde424227d7bb84a5532a1c459707c5dbf04bb6d3cf8e2ff",
+          "compiler_rejection_code": null,
+          "public_suite_passed": true,
+          "holdout_suite_passed": true,
+          "outcome": "accepted",
+          "sanitized_diagnostic": null
+        }
+      ]
+    }
+  ],
+  "synthesized_components": [
+    {
+      "node_id": "anomaly-policy",
+      "species_id": "r21-sentinel-anomaly-policy",
+      "world_name": "anomaly-policy-component",
+      "model_used": "openai/gpt-4.1",
+      "imported_callable_interfaces": [],
+      "exported_interfaces": [
+        "biotic:sentinel-grid/policy-engine@1.0.0"
+      ],
+      "holdout_suite_digest_hex": "21063950210ce745700ded87a7808773f86b7267759e37bbe50bde3b1f0bfcb7",
+      "cegis_turns_to_converge": 4,
+      "accepted_proposal_id": "r21-primary-anomaly-policy-t3",
+      "accepted_envelope_signed_digest": "84e64c673ba84f1079dd6007a4c8c59e3afbc0d67d1936ab39a7050a156948b8",
+      "accepted_ir_sha256": "6ebee0424fc49f9ba7e5d17f4e1cc30757b0c48ed20eff32ad0d51194eecd05f",
+      "accepted_component_sha256": "fefd9c478e419ec9b2d3d46ad9ab0440f7bb8331b22c52ac2fa1d67989e64768",
+      "accepted_component_size_bytes": 6380,
+      "wasm_tools_validated": true,
+      "turns": [
+        {
+          "turn_index": 0,
+          "model": "openai/gpt-4.1",
+          "proposal_id": "r21-primary-anomaly-policy-t0",
+          "prompt_digest_hex": "",
+          "response_digest_hex": "",
+          "signed_envelope_digest_hex": "72210da294c70c5c83b8f4a84d4fefb06b11ff9637fca0b755c7b05a7b38bfdf",
+          "candidate_ir_digest_hex": "a861561214f512a98eb7c175a8ecce489718402744d2b58f27810c3b4c404cc7",
+          "helper_function_count": 1,
+          "compiled_in_wasm": false,
+          "compiled_component_sha256": null,
+          "compiler_rejection_code": "compiler-tool-rejected",
+          "public_suite_passed": false,
+          "holdout_suite_passed": false,
+          "outcome": "rejected-counterexample",
+          "sanitized_diagnostic": "compiler-tool.wasm static check failed: component route /v1/evolution/shadow request hd-shadow-tool/r21-compile-r21-primary-anomaly-policy-t0 failed: undefined-variable: undefined variable `hot_source`"
+        },
+        {
+          "turn_index": 1,
+          "model": "openai/gpt-4.1",
+          "proposal_id": "r21-primary-anomaly-policy-t1",
+          "prompt_digest_hex": "",
+          "response_digest_hex": "",
+          "signed_envelope_digest_hex": "9bf8234de9f2bed60b1590b2abec6461903fe2a518e6889c4351705ba5a5184b",
+          "candidate_ir_digest_hex": "c083e0e85ec1ae13d49bdfb088bdcf926a90c2480095944cf0bf267ccdea0300",
+          "helper_function_count": 1,
+          "compiled_in_wasm": false,
+          "compiled_component_sha256": null,
+          "compiler_rejection_code": "compiler-tool-rejected",
+          "public_suite_passed": false,
+          "holdout_suite_passed": false,
+          "outcome": "rejected-counterexample",
+          "sanitized_diagnostic": "compiler-tool.wasm static check failed: component route /v1/evolution/shadow request hd-shadow-tool/r21-compile-r21-primary-anomaly-policy-t1 failed: undefined-variable: undefined variable `hot_source`"
+        },
+        {
+          "turn_index": 2,
+          "model": "openai/gpt-4.1",
+          "proposal_id": "r21-primary-anomaly-policy-t2",
+          "prompt_digest_hex": "",
+          "response_digest_hex": "",
+          "signed_envelope_digest_hex": "76ad0093ef6108b1ad42f8c43957e67443a9a0603484140d4d1cee350d457f0a",
+          "candidate_ir_digest_hex": "5dcd12d3706c4db0a8c4126f0dd14b0826590a56413912fb1749b34e700c3e6f",
+          "helper_function_count": 1,
+          "compiled_in_wasm": false,
+          "compiled_component_sha256": null,
+          "compiler_rejection_code": "compiler-tool-rejected",
+          "public_suite_passed": false,
+          "holdout_suite_passed": false,
+          "outcome": "rejected-counterexample",
+          "sanitized_diagnostic": "compiler-tool.wasm static check failed: component route /v1/evolution/shadow request hd-shadow-tool/r21-compile-r21-primary-anomaly-policy-t2 failed: undefined-variable: undefined variable `hot_source`"
+        },
+        {
+          "turn_index": 3,
+          "model": "openai/gpt-4.1",
+          "proposal_id": "r21-primary-anomaly-policy-t3",
+          "prompt_digest_hex": "",
+          "response_digest_hex": "",
+          "signed_envelope_digest_hex": "84e64c673ba84f1079dd6007a4c8c59e3afbc0d67d1936ab39a7050a156948b8",
+          "candidate_ir_digest_hex": "6ebee0424fc49f9ba7e5d17f4e1cc30757b0c48ed20eff32ad0d51194eecd05f",
+          "helper_function_count": 1,
+          "compiled_in_wasm": true,
+          "compiled_component_sha256": "fefd9c478e419ec9b2d3d46ad9ab0440f7bb8331b22c52ac2fa1d67989e64768",
+          "compiler_rejection_code": null,
+          "public_suite_passed": true,
+          "holdout_suite_passed": true,
+          "outcome": "accepted",
+          "sanitized_diagnostic": null
+        }
+      ]
+    },
+    {
+      "node_id": "audit-vault",
+      "species_id": "r21-sentinel-audit-vault",
+      "world_name": "audit-vault-component",
+      "model_used": "openai/gpt-4.1",
+      "imported_callable_interfaces": [
+        "biotic:sentinel-grid/kv-journal@1.0.0"
+      ],
+      "exported_interfaces": [
+        "biotic:sentinel-grid/vault-engine@1.0.0"
+      ],
+      "holdout_suite_digest_hex": "4ab7ea95d23919dfa371e2b00a3065eeeec3ca5443d5c26ac9371950a31046c2",
+      "cegis_turns_to_converge": 1,
+      "accepted_proposal_id": "r21-primary-audit-vault-t0",
+      "accepted_envelope_signed_digest": "72ce43a3d4b2dfdf148e9e911214880d7bd7f1b6882f8886364fdad48c238d22",
+      "accepted_ir_sha256": "0324898619a3b8286d75c287b6afcaf5f89d526787cf0dfee4ce2b5fe1dbb3f1",
+      "accepted_component_sha256": "fed5663f56adaf1224daefa1136d12903b9771fd82afcef449e4e6b137b81b60",
+      "accepted_component_size_bytes": 7720,
+      "wasm_tools_validated": true,
+      "turns": [
+        {
+          "turn_index": 0,
+          "model": "openai/gpt-4.1",
+          "proposal_id": "r21-primary-audit-vault-t0",
+          "prompt_digest_hex": "",
+          "response_digest_hex": "",
+          "signed_envelope_digest_hex": "72ce43a3d4b2dfdf148e9e911214880d7bd7f1b6882f8886364fdad48c238d22",
+          "candidate_ir_digest_hex": "0324898619a3b8286d75c287b6afcaf5f89d526787cf0dfee4ce2b5fe1dbb3f1",
+          "helper_function_count": 1,
+          "compiled_in_wasm": true,
+          "compiled_component_sha256": "fed5663f56adaf1224daefa1136d12903b9771fd82afcef449e4e6b137b81b60",
+          "compiler_rejection_code": null,
+          "public_suite_passed": true,
+          "holdout_suite_passed": true,
+          "outcome": "accepted",
+          "sanitized_diagnostic": null
+        }
+      ]
+    },
+    {
+      "node_id": "ingest-gateway",
+      "species_id": "r21-sentinel-ingest-gateway",
+      "world_name": "ingest-gateway-component",
+      "model_used": "openai/gpt-4.1",
+      "imported_callable_interfaces": [
+        "biotic:sentinel-grid/policy-engine@1.0.0",
+        "biotic:sentinel-grid/vault-engine@1.0.0"
+      ],
+      "exported_interfaces": [
+        "biotic:sentinel-grid/grid-ingress@1.0.0",
+        "biotic:sentinel-grid/grid-health@1.0.0"
+      ],
+      "holdout_suite_digest_hex": "341df20483d3089072081fb9a1a9f7850076a76a0a18c351013273244e49df1f",
+      "cegis_turns_to_converge": 1,
+      "accepted_proposal_id": "r21-primary-ingest-gateway-t0",
+      "accepted_envelope_signed_digest": "37fb256cdc87112c4c6ce546888fef4ed9cb2fab2d1bbd89ca7aa9dbc9ab7f20",
+      "accepted_ir_sha256": "ec91c2f574f128d12444a4b8f376800dec4f6c8401d6175195612cc2dbc4aafb",
+      "accepted_component_sha256": "8b4ccf7747bb84ccbde424227d7bb84a5532a1c459707c5dbf04bb6d3cf8e2ff",
+      "accepted_component_size_bytes": 10203,
+      "wasm_tools_validated": true,
+      "turns": [
+        {
+          "turn_index": 0,
+          "model": "openai/gpt-4.1",
+          "proposal_id": "r21-primary-ingest-gateway-t0",
+          "prompt_digest_hex": "",
+          "response_digest_hex": "",
+          "signed_envelope_digest_hex": "37fb256cdc87112c4c6ce546888fef4ed9cb2fab2d1bbd89ca7aa9dbc9ab7f20",
+          "candidate_ir_digest_hex": "ec91c2f574f128d12444a4b8f376800dec4f6c8401d6175195612cc2dbc4aafb",
+          "helper_function_count": 1,
+          "compiled_in_wasm": true,
+          "compiled_component_sha256": "8b4ccf7747bb84ccbde424227d7bb84a5532a1c459707c5dbf04bb6d3cf8e2ff",
+          "compiler_rejection_code": null,
+          "public_suite_passed": true,
+          "holdout_suite_passed": true,
+          "outcome": "accepted",
+          "sanitized_diagnostic": null
+        }
+      ]
+    }
+  ],
+  "composed_foundry_proof": {
+    "compose_schema": "wasm-biotic.compose-custom-wit-graph.v2",
+    "composed_inside_compiler_tool_wasm": true,
+    "zero_rustc_invocations": true,
+    "zero_wasm_tools_compose_invocations": true,
+    "topological_instantiation_order": [
+      "anomaly-policy",
+      "audit-vault",
+      "ingest-gateway"
+    ],
+    "outer_type_only_imports": [
+      "biotic:sentinel-grid/types@1.0.0"
+    ],
+    "outer_callable_imports": [
+      "biotic:sentinel-grid/kv-journal@1.0.0"
+    ],
+    "outer_exports": [
+      "biotic:sentinel-grid/grid-ingress@1.0.0",
+      "biotic:sentinel-grid/grid-health@1.0.0"
+    ],
+    "composed_component_sha256": "9e1d8bee619d9973788a26341f0fbe5c6afc9252e893c7f9150e90271a366d77",
+    "composed_component_size_bytes": 25546,
+    "wasm_tools_validated": true,
+    "unauthorized_outer_import_rejected": true,
+    "cyclic_wire_graph_rejected": true,
+    "consecutive_wasmtime_calls_executed": 128,
+    "distinct_hashmap_rehash_sources_tested": 24,
+    "merkle_chain_links_verified": 128,
+    "final_merkle_chain_head_hex": "7692361cea5c1b0f4ff1a3a5222f812a876fb96c295eb960f449d8511abfb64a",
+    "memory_high_water_after_call_1_bytes": 786432,
+    "memory_high_water_after_call_128_bytes": 786432,
+    "memory_growth_calls_2_to_128_bytes": 0,
+    "cabi_post_arena_stable": true,
+    "total_fuel_consumed_128_calls": 11592200
+  }
+}

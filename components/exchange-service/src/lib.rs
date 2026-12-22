@@ -35,6 +35,7 @@ pub const RELEASE_CERTIFICATION_V2_SCHEMA: &str = "wasm-biotic.release-certifica
 pub const RELEASE_CERTIFICATION_V2_PAYLOAD_SCHEMA: &str =
     "wasm-biotic.release-certification-signing-payload.v2";
 pub const PROGRAM_IR_V3_SCHEMA: &str = "wasm-biotic.program-ir.v3";
+pub const MULTI_INTERFACE_PROGRAM_IR_V3_SCHEMA: &str = "wasm-biotic.multi-interface-program-ir.v3";
 pub const JSON_MEDIA_TYPE: &str = "application/json";
 pub const TRANSPORT_AUTHORIZATION_HEADER: &str = "authorization";
 pub const TRANSPORT_AUTHORIZATION_PREFIX: &[u8] = b"Bearer ";
@@ -769,7 +770,20 @@ pub fn decode_provider_synthesis_v2_policy(
             ));
         }
     }
-    if req.target_world != "admitted-tool-component"
+    let wants_multi_interface_v3 =
+        req.target_ir_schema.as_deref() == Some(MULTI_INTERFACE_PROGRAM_IR_V3_SCHEMA);
+    if wants_multi_interface_v3 {
+        if !req
+            .target_world
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-')
+        {
+            return Err(ExchangeError::new(
+                "unsupported-synthesis-target-world",
+                "multi-interface target_world must be a valid kebab-case WIT world identifier",
+            ));
+        }
+    } else if req.target_world != "admitted-tool-component"
         && req.target_world != "pure-zero-import-task-component"
     {
         return Err(ExchangeError::new(
@@ -780,10 +794,11 @@ pub fn decode_provider_synthesis_v2_policy(
     if let Some(ir_schema) = &req.target_ir_schema
         && ir_schema != "wasm-biotic.genome-ir.v2"
         && ir_schema != PROGRAM_IR_V3_SCHEMA
+        && ir_schema != MULTI_INTERFACE_PROGRAM_IR_V3_SCHEMA
     {
         return Err(ExchangeError::new(
             "unsupported-synthesis-ir-schema",
-            "target_ir_schema must be wasm-biotic.genome-ir.v2 or wasm-biotic.program-ir.v3",
+            "target_ir_schema must be wasm-biotic.genome-ir.v2, wasm-biotic.program-ir.v3, or wasm-biotic.multi-interface-program-ir.v3",
         ));
     }
     if !(req.destination_url.starts_with("https://")
@@ -826,8 +841,12 @@ pub fn decode_provider_synthesis_v2_policy(
 pub fn build_openrouter_synthesis_v2_request_body(
     req: &ProviderSynthesisRequestV2,
 ) -> Result<Vec<u8>, ExchangeError> {
+    let wants_multi_interface_v3 =
+        req.target_ir_schema.as_deref() == Some(MULTI_INTERFACE_PROGRAM_IR_V3_SCHEMA);
     let wants_program_v3 = req.target_ir_schema.as_deref() == Some(PROGRAM_IR_V3_SCHEMA);
-    let sys = if wants_program_v3 {
+    let sys = if wants_multi_interface_v3 {
+        "You are a total-IR Multi-Interface WIT Component Model synthesis oracle for Wasm-Biotic. Reply ONLY with one valid JSON object matching schema \"wasm-biotic.openrouter-synthesis-turn.v2\": {\"schema\":\"wasm-biotic.openrouter-synthesis-turn.v2\",\"species_id\":\"...\",\"rationale\":\"...\",\"candidate_genome\":{\"schema\":\"wasm-biotic.multi-interface-program-ir.v3\",\"species_id\":\"...\",\"world_name\":\"...\",\"initial_memory_pages\":2,\"max_memory_pages\":8,\"functions\":[{\"name\":\"helper_fn\",\"params\":[{\"name\":\"p\",\"ty\":MI_TYPE}],\"return_type\":MI_TYPE,\"body\":[STMT,...]}],\"exports\":[{\"interface\":\"iface-short-name\",\"func\":\"kebab-func-name\",\"body\":[STMT,...],\"return_expr\":EXPR_OR_NULL}]}}. Omit custom_wit_sources (the compiler harness attaches the locked package WIT specification). Declare callee helper functions before callers, and end every helper function with an unconditional return statement. CRITICAL RULES: (1) MI_TYPE \"kind\" has ONLY 6 valid tags: \"i32\", \"i64\", \"slice\", \"vec-i32\", \"map-str-i32\", \"wit-box\" (NEVER \"u32\", \"u64\", \"bool\", or \"string\"); (2) side-effect expressions (vec-push, vec-sort-asc, map-add, map-put, call-wit-import) in a statement list MUST be wrapped in {\"stmt\":\"expr\",\"expr\":EXPR}; (3) \"if-else\" is ONLY a STMT (NEVER inside an EXPR — use {\"op\":\"select\",\"cond\":E,\"when_true\":E,\"when_false\":E} for conditional expressions), and there is NO \"continue\" statement (use if-else inside while-bounded). MI_TYPE (\"kind\" tag): {\"kind\":\"i32\"} (bool/u8/s8/u16/s16/u32/s32/char/enum/<=32-bit flags), {\"kind\":\"i64\"} (u64/s64), {\"kind\":\"slice\"} (string/list<u8>), {\"kind\":\"vec-i32\"}, {\"kind\":\"map-str-i32\"}, {\"kind\":\"wit-box\",\"interface\":\"iface-defining-or-using-type\",\"wit_type\":WIT_TYPE} (record/variant/option/result/tuple/non-u8 list). WIT_TYPE (\"kind\" tag): {\"kind\":\"prim\",\"prim\":\"bool\"|\"u8\"|\"s8\"|\"u16\"|\"s16\"|\"u32\"|\"s32\"|\"u64\"|\"s64\"|\"char\"|\"string\"}, {\"kind\":\"named\",\"name\":\"kebab-type\"}, {\"kind\":\"list\",\"elem\":WIT_TYPE}, {\"kind\":\"option\",\"inner\":WIT_TYPE}, {\"kind\":\"result\",\"ok\":WIT_TYPE_OR_NULL,\"err\":WIT_TYPE_OR_NULL}, {\"kind\":\"tuple\",\"items\":[WIT_TYPE,...]}. STMT (\"stmt\" tag, deny_unknown_fields): {\"stmt\":\"let\",\"name\":\"x\",\"ty\":MI_TYPE,\"init\":EXPR}, {\"stmt\":\"set-local\",\"name\":\"x\",\"value\":EXPR}, {\"stmt\":\"expr\",\"expr\":EXPR}, {\"stmt\":\"if-else\",\"cond\":EXPR,\"then_body\":[...],\"else_body\":[...]}, {\"stmt\":\"while-bounded\",\"max_iters\":1024,\"cond\":EXPR,\"body\":[...]}, {\"stmt\":\"break\"}, {\"stmt\":\"return\",\"value\":EXPR}. EXPR (\"op\" tag, deny_unknown_fields; WIT export parameters are bound under their exact WIT kebab-case names): {\"op\":\"var\",\"name\":\"x\"}, {\"op\":\"const-i32\",\"value\":N}, {\"op\":\"const-i64\",\"value\":N}, {\"op\":\"const-bool\",\"value\":true}, {\"op\":\"const-str\",\"value\":\"S\"}, {\"op\":\"const-bytes\",\"bytes\":[...]}, {\"op\":\"add-i32\"|\"sub-i32\"|\"mul-i32\"|\"safe-div-i32\"|\"safe-mod-i32\"|\"bit-and-i32\"|\"bit-or-i32\"|\"bit-xor-i32\"|\"eq-i32\"|\"ne-i32\"|\"lt-i32\"|\"le-i32\"|\"add-i64\"|\"sub-i64\"|\"mul-i64\"|\"eq-i64\"|\"lt-u64\"|\"logic-and\"|\"logic-or\",\"lhs\":E,\"rhs\":E}, {\"op\":\"i64-from-u32\"|\"i32-wrap-i64\"|\"logic-not\",\"arg\":E}, {\"op\":\"select\",\"cond\":E,\"when_true\":E,\"when_false\":E}, {\"op\":\"slice-len\"|\"sha256-hex\",\"src\":E}, {\"op\":\"slice-byte-at\",\"src\":E,\"index\":E}, {\"op\":\"slice-eq\",\"lhs\":E,\"rhs\":E}, {\"op\":\"slice-contains\",\"haystack\":E,\"needle\":E}, {\"op\":\"slice-sub\",\"src\":E,\"start\":E,\"len\":E}, {\"op\":\"concat-slices\",\"parts\":[E,...]}, {\"op\":\"format-i32-dec\"|\"format-u64-dec\",\"value\":E}, {\"op\":\"json-get-str\",\"src\":E,\"key\":\"K\"}, {\"op\":\"json-get-i32\",\"src\":E,\"key\":\"K\",\"default_value\":0}, {\"op\":\"vec-new\"}, {\"op\":\"vec-push\",\"vec\":E,\"value\":E}, {\"op\":\"vec-get\",\"vec\":E,\"index\":E}, {\"op\":\"vec-set\",\"vec\":E,\"index\":E,\"value\":E}, {\"op\":\"vec-len\"|\"vec-sort-asc\",\"vec\":E}, {\"op\":\"map-new\"}, {\"op\":\"map-put\",\"map\":E,\"key\":E,\"value\":E}, {\"op\":\"map-add\",\"map\":E,\"key\":E,\"delta\":E}, {\"op\":\"map-get\",\"map\":E,\"key\":E,\"default_value\":E}, {\"op\":\"map-contains\",\"map\":E,\"key\":E}, {\"op\":\"map-len\",\"map\":E}, {\"op\":\"call-fn\",\"name\":\"helper_fn\",\"args\":[E,...]}, {\"op\":\"call-wit-import\",\"interface\":\"iface\",\"func\":\"kebab-fn\",\"args\":[E,...]}, {\"op\":\"wit-enum\",\"interface\":\"IF\",\"ty_name\":\"TY\",\"case_name\":\"CASE\"}, {\"op\":\"wit-flags\",\"interface\":\"IF\",\"ty_name\":\"TY\",\"active_flags\":[\"f1\"]}, {\"op\":\"wit-record-new\",\"interface\":\"IF\",\"ty_name\":\"TY\",\"fields\":[[\"kebab-field\",E],...]}, {\"op\":\"wit-record-get\",\"interface\":\"IF\",\"ty_name\":\"TY\",\"record\":E,\"field\":\"kebab-field\"}, {\"op\":\"wit-tuple-new\",\"interface\":\"IF\",\"elem_types\":[WT,...],\"items\":[E,...]}, {\"op\":\"wit-tuple-get\",\"interface\":\"IF\",\"elem_types\":[WT,...],\"tuple\":E,\"index\":0}, {\"op\":\"wit-option-none\",\"interface\":\"IF\",\"inner_ty\":WT}, {\"op\":\"wit-option-some\",\"interface\":\"IF\",\"inner_ty\":WT,\"value\":E}, {\"op\":\"wit-option-is-some\"|\"wit-option-unwrap\",\"interface\":\"IF\",\"inner_ty\":WT,\"option\":E}, {\"op\":\"wit-result-ok\"|\"wit-result-err\",\"interface\":\"IF\",\"result_ty\":WT,\"value\":E}, {\"op\":\"wit-result-is-ok\"|\"wit-result-unwrap-ok\"|\"wit-result-unwrap-err\",\"interface\":\"IF\",\"result_ty\":WT,\"result\":E}, {\"op\":\"wit-variant-new\",\"interface\":\"IF\",\"ty_name\":\"TY\",\"case_name\":\"CASE\",\"payload\":E}, {\"op\":\"wit-variant-is-case\"|\"wit-variant-payload\",\"interface\":\"IF\",\"ty_name\":\"TY\",\"variant\":E,\"case_name\":\"CASE\"}, {\"op\":\"wit-list-new\",\"interface\":\"IF\",\"elem_ty\":WT}, {\"op\":\"wit-list-push\",\"interface\":\"IF\",\"elem_ty\":WT,\"list\":E,\"item\":E}, {\"op\":\"wit-list-len\",\"list\":E}, {\"op\":\"wit-list-get\",\"interface\":\"IF\",\"elem_ty\":WT,\"list\":E,\"index\":E}."
+    } else if wants_program_v3 {
         "You are a total-IR multi-function compiler synthesis oracle for Wasm-Biotic. Reply ONLY with one valid JSON object matching schema \"wasm-biotic.openrouter-synthesis-turn.v2\": {\"schema\":\"wasm-biotic.openrouter-synthesis-turn.v2\",\"species_id\":\"...\",\"rationale\":\"...\",\"candidate_genome\":{\"schema\":\"wasm-biotic.program-ir.v3\",\"species_id\":\"...\",\"target_world\":\"admitted-tool-component\"|\"pure-zero-import-task-component\",\"initial_memory_pages\":1,\"max_memory_pages\":8,\"functions\":[{\"name\":\"fn_name\",\"params\":[{\"name\":\"p\",\"ty\":\"i32\"|\"slice\"|\"vec-i32\"|\"map-str-i32\"}],\"return_type\":\"i32\"|\"slice\",\"body\":[...]}],\"main_body\":[...],\"output\":{...}}}. Statements (\"stmt\" tag, strict deny_unknown_fields): {\"stmt\":\"let\",\"name\":\"x\",\"ty\":\"i32\"|\"slice\"|\"vec-i32\"|\"map-str-i32\",\"init\":EXPR}, {\"stmt\":\"set-local\",\"name\":\"x\",\"value\":EXPR}, {\"stmt\":\"expr\",\"expr\":EXPR}, {\"stmt\":\"if-else\",\"cond\":EXPR,\"then_body\":[...],\"else_body\":[...]}, {\"stmt\":\"while-bounded\",\"max_iters\":4096,\"cond\":EXPR,\"body\":[...]}, {\"stmt\":\"break\"}, {\"stmt\":\"guard\",\"cond\":EXPR,\"error_code\":\"kebab-code\",\"error_message\":\"msg\"}, {\"stmt\":\"return\",\"value\":EXPR} (every helper function MUST end with an unconditional return). Expressions (\"op\" tag): {\"op\":\"input-payload\"}->slice, {\"op\":\"input-digest-hex\"}->slice, {\"op\":\"input-media-type\"}->slice, {\"op\":\"input-size-i32\"}->i32, {\"op\":\"var\",\"name\":\"x\"}, {\"op\":\"const-i32\",\"value\":N}->i32, {\"op\":\"const-str\",\"value\":\"S\"}->slice, {\"op\":\"add-i32\"|\"sub-i32\"|\"mul-i32\"|\"safe-div-i32\"|\"safe-mod-i32\"|\"bit-and-i32\"|\"bit-or-i32\"|\"bit-xor-i32\"|\"eq-i32\"|\"ne-i32\"|\"lt-i32\"|\"le-i32\"|\"logic-and\"|\"logic-or\",\"lhs\":E,\"rhs\":E}->i32, {\"op\":\"logic-not\",\"arg\":E}->i32, {\"op\":\"select-i32\",\"cond\":E,\"when_true\":E,\"when_false\":E}->i32, {\"op\":\"is-valid-utf8\"|\"byte-len\",\"src\":E}->i32, {\"op\":\"byte-at\",\"src\":E,\"index\":E,\"default_byte\":E}->i32, {\"op\":\"slice-sub\",\"src\":E,\"start\":E,\"end\":E}->slice, {\"op\":\"slice-eq\",\"lhs\":E,\"rhs\":E}->i32, {\"op\":\"trim-ascii\",\"src\":E}->slice, {\"op\":\"parse-ascii-i32\",\"src\":E,\"default_value\":E}->i32, {\"op\":\"format-i32\",\"val\":E}->slice, {\"op\":\"concat-slices\",\"parts\":[E,...]}->slice, {\"op\":\"vec-new\",\"init_cap\":E}->vec-i32, {\"op\":\"vec-push\",\"vec\":E,\"val\":E}->i32, {\"op\":\"vec-get\",\"vec\":E,\"index\":E,\"default_value\":E}->i32, {\"op\":\"vec-set\",\"vec\":E,\"index\":E,\"val\":E}->i32, {\"op\":\"vec-len\",\"vec\":E}->i32, {\"op\":\"vec-sort-asc\",\"vec\":E,\"max_len\":E}->i32, {\"op\":\"map-new\",\"init_cap\":E}->map-str-i32, {\"op\":\"map-put\",\"map\":E,\"key\":E,\"val\":E}->i32, {\"op\":\"map-add\",\"map\":E,\"key\":E,\"delta\":E}->i32, {\"op\":\"map-get\",\"map\":E,\"key\":E,\"default_value\":E}->i32, {\"op\":\"map-contains\",\"map\":E,\"key\":E}->i32, {\"op\":\"map-len\",\"map\":E}->i32, {\"op\":\"call-fn\",\"func\":\"fn_name\",\"args\":[E,...]}. Output (\"kind\" tag): {\"kind\":\"put-blob\",\"media_type\":E,\"payload\":E} (for admitted-tool-component) or {\"kind\":\"pure-blob-ref\",\"digest_hex\":E,\"size_bytes\":E,\"media_type\":E} (for pure-zero-import-task-component, which MUST NOT use input-payload)."
     } else {
         "You are a total-IR compiler synthesis oracle for Wasm-Biotic. Reply ONLY with one valid JSON object matching schema \"wasm-biotic.openrouter-synthesis-turn.v2\": {\"schema\":\"wasm-biotic.openrouter-synthesis-turn.v2\",\"species_id\":\"...\",\"rationale\":\"...\",\"candidate_genome\":{\"schema\":\"wasm-biotic.genome-ir.v2\",\"species_id\":\"...\",\"target_world\":\"...\",\"nodes\":[...],\"guards\":[...],\"output\":{...}}}. Node ops (0-indexed topological SSA, Slice vs I32 sorts, strict deny_unknown_fields): {\"op\":\"input-payload\"}->Slice, {\"op\":\"input-digest-hex\"}->Slice, {\"op\":\"input-media-type\"}->Slice, {\"op\":\"input-size-i32\"}->I32, {\"op\":\"const-i32\",\"value\":N}->I32, {\"op\":\"const-str\",\"value\":\"S\"}->Slice, {\"op\":\"byte-len\",\"src\":idx}->I32, {\"op\":\"is-valid-utf8\",\"src\":idx}->I32, {\"op\":\"trim-ascii\",\"src\":idx}->Slice, {\"op\":\"slice-bounded\",\"src\":idx,\"offset\":idx,\"max_len\":idx}->Slice, {\"op\":\"slice-eq\",\"lhs\":idx,\"rhs\":idx}->I32, {\"op\":\"contains-subslice\",\"haystack\":idx,\"needle\":idx}->I32, {\"op\":\"count-byte-bounded\",\"src\":idx,\"target\":10,\"max_steps\":2048}->I32, {\"op\":\"fold-bytes-bounded\",\"src\":idx,\"init\":0,\"max_steps\":2048,\"mode\":\"json-brace-balance\"|\"fnv1a32\"|\"ascii-digit-sum\"|\"printable-ascii-all\"}->I32, {\"op\":\"json-get-str\",\"src\":idx,\"key\":\"K\"}->Slice, {\"op\":\"json-get-i32\",\"src\":idx,\"key\":\"K\",\"default_value\":D}->I32, {\"op\":\"format-i32\",\"val\":idx}->Slice, {\"op\":\"concat-slices\",\"parts\":[idx,...]}->Slice, {\"op\":\"add-i32\"|\"sub-i32\"|\"mul-i32\"|\"safe-div-i32\"|\"bit-and-i32\"|\"bit-or-i32\"|\"bit-xor-i32\"|\"eq-i32\"|\"lt-i32\"|\"le-i32\"|\"logic-and\"|\"logic-or\",\"lhs\":idx,\"rhs\":idx}->I32, {\"op\":\"logic-not\",\"arg\":idx}->I32, {\"op\":\"clamp-i32\",\"val\":idx,\"lo\":idx,\"hi\":idx}->I32, {\"op\":\"select-i32\"|\"select-slice\",\"cond\":idx,\"when_true\":idx,\"when_false\":idx}, {\"op\":\"macro-call-v2\",\"macro_id\":\"ID\",\"args\":[idx,...]}. Guards (each cond_node MUST evaluate to 1 for valid inputs, or fail with error_code when 0): [{\"cond_node\":idx,\"error_code\":\"kebab-code\",\"error_message\":\"msg\"}]. Output: {\"kind\":\"put-blob\",\"media_type_node\":idx,\"payload_node\":idx} (for admitted-tool-component) or {\"kind\":\"pure-blob-ref\",\"digest_hex_node\":idx,\"size_node\":idx,\"media_type_node\":idx} (for pure-zero-import-task-component, which MUST NOT use input-payload)."
@@ -841,7 +860,9 @@ pub fn build_openrouter_synthesis_v2_request_body(
         .sanitized_feedback
         .as_deref()
         .unwrap_or("initial synthesis turn (no prior counterexample)");
-    let ir_label = if wants_program_v3 {
+    let ir_label = if wants_multi_interface_v3 {
+        "MultiInterfaceProgramIrV3"
+    } else if wants_program_v3 {
         "ProgramIrV3"
     } else {
         "GenomeIrV2"
@@ -857,7 +878,13 @@ pub fn build_openrouter_synthesis_v2_request_body(
         lib_text,
         fb_text
     );
-    let max_tokens = if wants_program_v3 { 4096 } else { 2048 };
+    let max_tokens = if wants_multi_interface_v3 {
+        8192
+    } else if wants_program_v3 {
+        4096
+    } else {
+        2048
+    };
 
     let payload = OpenrouterChatRequest {
         model: req.model.clone(),
@@ -3328,5 +3355,19 @@ mod tests {
                 .unwrap()
                 .contains("wasm-biotic.program-ir.v3")
         );
+
+        let mut mi_req = v3_req;
+        mi_req.target_ir_schema = Some(MULTI_INTERFACE_PROGRAM_IR_V3_SCHEMA.to_string());
+        mi_req.target_world = "anomaly-policy-component".to_string();
+        assert_eq!(
+            decode_provider_synthesis_v2_policy(&serde_json::to_vec(&mi_req).unwrap(), 1_000)
+                .unwrap()
+                .target_world,
+            "anomaly-policy-component"
+        );
+        let mi_body = build_openrouter_synthesis_v2_request_body(&mi_req).unwrap();
+        let mi_body_str = core::str::from_utf8(&mi_body).unwrap();
+        assert!(mi_body_str.contains("wasm-biotic.multi-interface-program-ir.v3"));
+        assert!(mi_body_str.contains("wit-record-new"));
     }
 }
