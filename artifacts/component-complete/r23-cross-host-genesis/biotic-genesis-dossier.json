@@ -1,0 +1,35 @@
+{
+  "act1_foundry": {
+    "digest": "b9789628245b11536027bb4e066ae0da86a9ce4f32765aeb4740e5b45cb64a6d",
+    "media_type": "application/json",
+    "size_bytes": 1177
+  },
+  "act2_theseus": {
+    "digest": "0d8f2b374ad8d8e8d9458141dd5fc8c735a46e7a3485876df84d1fedad80e7a9",
+    "media_type": "application/json",
+    "size_bytes": 3950
+  },
+  "act3_cross_host": {
+    "digest": "a541c9f8d4ce875e619659f9a4c7e6c7c4b6c188f3a012ff7ea60075b1c51fbe",
+    "media_type": "application/json",
+    "size_bytes": 3424
+  },
+  "compiler_tool_component_digest": "1ef23da52d41c3e15e2435bf23eb0855048890e3e62313a5604180eec99f2bc4",
+  "delegated_certifier_public_key_hex": "13f070223c98a52845b0c41c43ebe63fcf65307d0a2e6a494c88a394bf7aae13",
+  "g0_graph_manifest_digest": "5470ae2b3f6b068feeb1f5689a833e11eae798d99055ac47d118362fd43782ff",
+  "g1_graph_manifest_digest": "579df00bc510fdadbc72a799b94dc2530afe570eaf7f684c806845420e702f95",
+  "g2_graph_manifest_digest": "8644a1897c0d3a7f357b33d91b11b072710e1b48c9eec65b4594cfec6cd7f40e",
+  "g3_graph_manifest_digest": "b50f7b2c6ec3a908963f53bb8d3eea9b5972990c67e3e83b006c61c87703cb45",
+  "g5_graph_manifest_digest": "a6e729ad622b3f6e093e7e174d775d9f31553d3d59d64240e84645c41a752350",
+  "g6_graph_manifest_digest": "c4be7eb2ee86bdb424742c2c44c8bef70e75c7a5759f5634380b9a2e113d26b6",
+  "g_fault_graph_manifest_digest": "b76c4442c234c469e9368587c7368664989396f31701a40f75854c8221053c57",
+  "graph_manifest_digest": "c4be7eb2ee86bdb424742c2c44c8bef70e75c7a5759f5634380b9a2e113d26b6",
+  "native_tcb_digest": "17da2604559b1443d00f2ce3cb50aafb12784e99a9f971e43a416955b1c4bf7d",
+  "pinned_closure_evaluator_component_digest": "28550fbd20bf55de798f7b7d376deeb732ff24598edc20d7e073ad7536e1341f",
+  "pinned_sentinel_component_digest": "90c98f04cd6c080629b5924eeb1e03b2d2bec8ecd1a6a32b542b55985c544eee",
+  "root_certifier_public_key_hex": "a18e9e53d20b3a40e2ec2af5e525a932ac21bc4be6a668c2d3d6e3cbe48c9b5f",
+  "schema": "wasm-biotic.biotic-genesis-dossier.v1",
+  "unresolved_blockers": [],
+  "warrant_digest_hex": "6ba3b13708a85252b534cacb6c5827f558a5a1571384a1ff08a3bcb7470caf92",
+  "wit_package_digest": "b7e64a6a131af7a89ab27a0488b1f020f5e26620a1c10abbaeb06f27d6ed2633"
+}

@@ -1,0 +1,9 @@
+{
+  "blockers": [],
+  "external_qualification_claimed": false,
+  "graph_manifest_digest": "c4be7eb2ee86bdb424742c2c44c8bef70e75c7a5759f5634380b9a2e113d26b6",
+  "native_tcb_digest": "17da2604559b1443d00f2ce3cb50aafb12784e99a9f971e43a416955b1c4bf7d",
+  "schema": "wasm-biotic.biotic-genesis-decision.v1",
+  "scope": "biotic-genesis-3act-foundry-theseus-cross-host-r21-r23",
+  "status": "closed"
+}

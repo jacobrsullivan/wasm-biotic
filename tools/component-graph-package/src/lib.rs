@@ -1,3 +1,4 @@
+#![recursion_limit = "512"]
 //! Reproducible builder for the bounded component-complete factory release.
 
 use aiaf_v1::component_graph::{
@@ -44,6 +45,7 @@ use wasm_encoder::reencode::{Error as ReencodeError, Reencode, ReencodeComponent
 pub mod biotic_genesis_r21_foundry;
 pub mod biotic_genesis_r22_organs;
 pub mod biotic_genesis_r22_theseus;
+pub mod biotic_genesis_r23_cross_host;
 pub mod horizon_c_gates;
 pub mod horizon_d_gates;
 pub mod multi_interface_r20_gates;
@@ -481,6 +483,22 @@ pub fn run_from_env() -> Result<()> {
     if peek_args.peek().map(String::as_str) == Some("r22-ship-of-theseus-qualify") {
         let _ = peek_args.next();
         return biotic_genesis_r22_theseus::run_r22_ship_of_theseus_qualify(peek_args);
+    }
+    if peek_args.peek().map(String::as_str) == Some("r23-prepare-tlsn-prompt") {
+        let _ = peek_args.next();
+        return biotic_genesis_r23_cross_host::run_r23_prepare_tlsn_prompt(peek_args);
+    }
+    if peek_args.peek().map(String::as_str) == Some("r23-progenitor-export") {
+        let _ = peek_args.next();
+        return biotic_genesis_r23_cross_host::run_r23_progenitor_export(peek_args);
+    }
+    if peek_args.peek().map(String::as_str) == Some("r23-airgapped-ingest-and-close") {
+        let _ = peek_args.next();
+        return biotic_genesis_r23_cross_host::run_r23_airgapped_ingest_and_close(peek_args);
+    }
+    if peek_args.peek().map(String::as_str) == Some("r23-reverify-retained-dossier") {
+        let _ = peek_args.next();
+        return biotic_genesis_r23_cross_host::run_r23_reverify_retained_dossier(peek_args);
     }
     let mut args = peek_args;
     let mut output = PathBuf::from("/tmp/wasm-biotic-component-graph");

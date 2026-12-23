@@ -466,7 +466,7 @@ pub fn measure_six_worker_pipeline_wasmtime_fuel(
 /// verifies `ControlStatus::Completed`, checks durable `wasm-biotic.schedule.v1`
 /// `transaction-store` & `clock` wake entries in `mechanisms.json`, and returns
 /// `(job_id, final_output_hex, wall_time_us, has_schedule_commit, has_clock_wake)`.
-fn submit_live_six_worker_factory_job(
+pub(crate) fn submit_live_six_worker_factory_job(
     manager: &mut OpaqueRootManager,
     mechanisms: &LocalMechanisms,
     state_dir: &Path,
@@ -554,7 +554,7 @@ fn submit_live_six_worker_factory_job(
     ))
 }
 
-fn verify_prior_jobs_intact(
+pub(crate) fn verify_prior_jobs_intact(
     manager: &mut OpaqueRootManager,
     mechanisms: &LocalMechanisms,
     state_dir: &Path,

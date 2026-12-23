@@ -55,6 +55,9 @@ use tlsn_formats::http::{BodyContent, DefaultHttpCommitter, HttpCommit, HttpTran
 const TLSN_VERSION_LABEL: &str = "0.1.0-beta.1";
 const TLS_WITNESS_SCHEMA: &str = "wasm-biotic.r5-tls-provenance-witness.v1";
 const TLS_WITNESS_DOMAIN: &str = "wasm-biotic.r5-tls-provenance.v1";
+const R23_TLSN_SYNTHESIS_WITNESS_SCHEMA: &str = "wasm-biotic.r23-tlsn-synthesis-witness.v1";
+const R23_TLSN_SYNTHESIS_DOMAIN: &str = "wasm-biotic.r23-tlsn-synthesis.v1";
+const MULTI_INTERFACE_PROGRAM_IR_V3_SCHEMA: &str = "wasm-biotic.multi-interface-program-ir.v3";
 const OPENROUTER_PROPOSAL_TURN_SCHEMA: &str = "wasm-biotic.openrouter-proposal-turn.v1";
 const MAX_SENT_DATA: usize = 4096;
 const MAX_RECV_DATA: usize = 16384;
@@ -93,6 +96,46 @@ struct TlsProvenanceStatementV1 {
 struct TlsProvenanceWitnessV1 {
     schema: String,
     statement: TlsProvenanceStatementV1,
+    statement_digest_hex: String,
+    witness_signer_public_key_hex: String,
+    signature_hex: String,
+}
+
+/// Strictly ASCII-alphabetical fields matching `TlsnSynthesisStatementV1` in
+/// `components/closure-evaluator/src/biotic_genesis.rs`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TlsnSynthesisStatementV1 {
+    authorization_header_redacted: bool,
+    compiled_component_sha256_hex: String,
+    compiler_tool_component_digest: String,
+    disclosed_request_body_digest_hex: String,
+    disclosed_response_body_digest_hex: String,
+    g6_graph_manifest_digest: String,
+    http_response_status: u16,
+    model: String,
+    notary_host: String,
+    notary_verifying_key_hex: String,
+    presentation_digest_hex: String,
+    prover_host: String,
+    request_method: String,
+    request_path: String,
+    secret_bytes_disclosed: bool,
+    server_name: String,
+    server_port: u16,
+    session_timestamp_unix: u64,
+    synthesized_ir_sha256_hex: String,
+    target_wit_package: String,
+    target_wit_sha256_hex: String,
+    tlsn_version: String,
+    webpki_verified: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TlsnSynthesisWitnessV1 {
+    schema: String,
+    statement: TlsnSynthesisStatementV1,
     statement_digest_hex: String,
     witness_signer_public_key_hex: String,
     signature_hex: String,
@@ -153,13 +196,19 @@ fn read_32_byte_seed(path: &PathBuf) -> Result<[u8; 32]> {
 async fn main() -> Result<()> {
     let mut args = env::args().skip(1);
     let Some(subcommand) = args.next() else {
-        bail!("usage: r5-tlsn-witness <notary|prove|verify> [options]");
+        bail!(
+            "usage: r5-tlsn-witness <notary|prove|verify|extract-r23-ir|verify-r23-synthesis> [options]"
+        );
     };
     match subcommand.as_str() {
         "notary" => run_notary(args).await,
         "prove" => run_prove(args).await,
         "verify" => run_verify(args),
-        other => bail!("unknown subcommand {other}; expected notary, prove or verify"),
+        "extract-r23-ir" => run_extract_r23_ir(args),
+        "verify-r23-synthesis" => run_verify_r23_synthesis(args),
+        other => bail!(
+            "unknown subcommand {other}; expected notary, prove, verify, extract-r23-ir or verify-r23-synthesis"
+        ),
     }
 }
 
@@ -315,6 +364,8 @@ where
     let mut prompt_body_file = None;
     let mut api_key_file = None;
     let mut out_presentation = None;
+    let mut max_sent_data = MAX_SENT_DATA;
+    let mut max_recv_data = MAX_RECV_DATA;
 
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -348,6 +399,18 @@ where
                     args.next()
                         .ok_or_else(|| anyhow!("--out-presentation requires PATH"))?,
                 ))
+            }
+            "--max-sent-data" => {
+                max_sent_data = args
+                    .next()
+                    .ok_or_else(|| anyhow!("--max-sent-data requires BYTES"))?
+                    .parse()?
+            }
+            "--max-recv-data" => {
+                max_recv_data = args
+                    .next()
+                    .ok_or_else(|| anyhow!("--max-recv-data requires BYTES"))?
+                    .parse()?
             }
             other => bail!("unknown prove argument: {other}"),
         }
@@ -383,8 +446,8 @@ where
         .new_prover(ProverConfig::builder().build()?)?
         .commit(
             MpcTlsConfig::builder()
-                .max_sent_data(MAX_SENT_DATA)
-                .max_recv_data(MAX_RECV_DATA)
+                .max_sent_data(max_sent_data)
+                .max_recv_data(max_recv_data)
                 .build()?,
         )
         .await?;
@@ -922,6 +985,437 @@ where
     }
     fs::write(&out_witness, &witness_bytes)?;
     println!("tls_provenance_witness_digest=sha256:{}", sha256_hex(&witness_bytes));
+    println!("witness_signer_public_key_hex={witness_pk_hex}");
+    Ok(())
+}
+
+struct VerifiedOpenrouterPresentation {
+    presentation_digest_hex: String,
+    actual_notary_vk_hex: String,
+    server_name_str: String,
+    session_timestamp_unix: u64,
+    disclosed_request_body_digest_hex: String,
+    disclosed_response_body_digest_hex: String,
+    http_status: u16,
+    canonical_ir_bytes: Vec<u8>,
+    synthesized_ir_sha256_hex: String,
+}
+
+fn verify_r23_presentation_common(
+    presentation_path: &PathBuf,
+    expected_notary_vk_hex: &str,
+    expected_prompt_digest: Option<&str>,
+) -> Result<VerifiedOpenrouterPresentation> {
+    let presentation_bytes = fs::read(presentation_path)?;
+    let presentation_digest_hex = sha256_hex(&presentation_bytes);
+    let presentation: Presentation = bincode::deserialize(&presentation_bytes)?;
+
+    let actual_vk_hex = hex::encode(&presentation.verifying_key().data);
+    if actual_vk_hex != expected_notary_vk_hex.trim() {
+        bail!(
+            "Notary secp256k1 verifying key mismatch: expected {}, got {}",
+            expected_notary_vk_hex,
+            actual_vk_hex
+        );
+    }
+
+    let crypto_provider = CryptoProvider::default();
+    let PresentationOutput {
+        server_name,
+        connection_info,
+        transcript,
+        ..
+    } = presentation
+        .verify(&crypto_provider)
+        .map_err(|err| anyhow!("tlsn presentation cryptographic verification failed: {err}"))?;
+
+    let server_name = server_name.ok_or_else(|| anyhow!("presentation omitted server_name"))?;
+    let server_name_str = match server_name {
+        ServerName::Dns(dns) => dns.as_str().to_string(),
+    };
+    if server_name_str != "openrouter.ai" {
+        bail!("expected WebPKI server_name openrouter.ai, got {server_name_str}");
+    }
+
+    let partial = transcript.ok_or_else(|| anyhow!("presentation omitted transcript"))?;
+    let sent_authed = partial.sent_authed();
+    let recv_authed = partial.received_authed();
+    if sent_authed.len() >= partial.len_sent() {
+        bail!("sent transcript has zero redacted bytes; Authorization header was not redacted");
+    }
+    if recv_authed.len() != partial.len_received() {
+        bail!("received transcript is not 100% authenticated");
+    }
+
+    let sent_bytes = partial
+        .sent_unsafe(partial.len_sent())
+        .map_err(|err| anyhow!("cannot extract sent partial transcript: {err}"))?;
+    let recv_bytes = partial
+        .received_unsafe(partial.len_received())
+        .map_err(|err| anyhow!("cannot extract received partial transcript: {err}"))?;
+
+    let request_line = b"POST /api/v1/chat/completions HTTP/1.1\r\n";
+    if !sent_bytes.starts_with(request_line) {
+        bail!("disclosed request does not start with POST /api/v1/chat/completions HTTP/1.1");
+    }
+    for idx in 0..request_line.len() {
+        if !sent_authed.contains(&idx) {
+            bail!("request line byte {idx} is unauthenticated");
+        }
+    }
+
+    let req_head_end = find_subslice(&sent_bytes, b"\r\n\r\n")
+        .ok_or_else(|| anyhow!("sent request lacks CRLFCRLF header terminator"))?;
+    let req_body_start = req_head_end + 4;
+    for idx in req_body_start..sent_bytes.len() {
+        if !sent_authed.contains(&idx) {
+            bail!("request body byte {idx} is unauthenticated");
+        }
+    }
+
+    let lower_head: Vec<u8> = sent_bytes[..req_head_end]
+        .iter()
+        .map(u8::to_ascii_lowercase)
+        .collect();
+    let auth_pos = find_subslice(&lower_head, b"\r\nauthorization:")
+        .ok_or_else(|| anyhow!("disclosed headers did not reveal Authorization header name"))?;
+    let val_start = auth_pos + b"\r\nauthorization:".len();
+    let val_end_rel = find_subslice(&sent_bytes[val_start..req_head_end], b"\r\n")
+        .unwrap_or(req_head_end - val_start);
+    let auth_val_slice = &sent_bytes[val_start..val_start + val_end_rel];
+    let secret_bytes_disclosed = auth_val_slice
+        .iter()
+        .any(|b| *b != 0 && *b != b' ' && *b != b'\t')
+        || find_subslice(&sent_bytes, b"sk-or-").is_some()
+        || find_subslice(&recv_bytes, b"sk-or-").is_some();
+    if secret_bytes_disclosed {
+        bail!("CRITICAL: non-redacted Authorization value or sk-or- prefix detected");
+    }
+
+    let disclosed_req_body = &sent_bytes[req_body_start..];
+    let disclosed_request_body_digest_hex = sha256_hex(disclosed_req_body);
+    if let Some(exp) = expected_prompt_digest {
+        if disclosed_request_body_digest_hex != exp {
+            bail!(
+                "disclosed MPC-TLS prompt digest {} != expected prompt digest {}",
+                disclosed_request_body_digest_hex,
+                exp
+            );
+        }
+    }
+
+    let (http_status, decoded_resp_body) = decode_http1_response(&recv_bytes)?;
+    if http_status != 200 {
+        bail!("expected HTTP 200 OK in verified presentation, got {http_status}");
+    }
+    let disclosed_response_body_digest_hex = sha256_hex(&decoded_resp_body);
+
+    let completion: OpenrouterCompletionEnvelope = serde_json::from_slice(&decoded_resp_body)
+        .context("verified OpenRouter response body is not JSON")?;
+    let content = completion
+        .choices
+        .first()
+        .and_then(|c| c.message.content.as_deref())
+        .ok_or_else(|| anyhow!("OpenRouter response omitted choices[0].message.content"))?;
+    let ir_val: serde_json::Value = serde_json::from_str(strip_optional_json_fences(content))
+        .context("OpenRouter content is not valid MultiInterfaceProgramIrV3 JSON")?;
+    if ir_val.get("schema").and_then(serde_json::Value::as_str)
+        != Some(MULTI_INTERFACE_PROGRAM_IR_V3_SCHEMA)
+    {
+        bail!(
+            "OpenRouter notarized IR schema mismatch: expected {MULTI_INTERFACE_PROGRAM_IR_V3_SCHEMA}, got {:?}",
+            ir_val.get("schema")
+        );
+    }
+    let canonical_ir_bytes = serde_json::to_vec(&ir_val)?;
+    let synthesized_ir_sha256_hex = sha256_hex(&canonical_ir_bytes);
+
+    Ok(VerifiedOpenrouterPresentation {
+        presentation_digest_hex,
+        actual_notary_vk_hex: actual_vk_hex,
+        server_name_str,
+        session_timestamp_unix: connection_info.time,
+        disclosed_request_body_digest_hex,
+        disclosed_response_body_digest_hex,
+        http_status,
+        canonical_ir_bytes,
+        synthesized_ir_sha256_hex,
+    })
+}
+
+fn run_extract_r23_ir<I>(mut args: I) -> Result<()>
+where
+    I: Iterator<Item = String>,
+{
+    let mut presentation_path = None;
+    let mut expected_notary_vk_hex = None;
+    let mut expected_prompt_digest = None;
+    let mut out_ir = None;
+
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--presentation" => {
+                presentation_path = Some(PathBuf::from(
+                    args.next()
+                        .ok_or_else(|| anyhow!("--presentation requires PATH"))?,
+                ))
+            }
+            "--expected-notary-verifying-key-hex" => {
+                expected_notary_vk_hex = Some(
+                    args.next()
+                        .ok_or_else(|| anyhow!("--expected-notary-verifying-key-hex requires HEX"))?,
+                )
+            }
+            "--expected-prompt-body-digest-hex" => {
+                expected_prompt_digest = Some(
+                    args.next()
+                        .ok_or_else(|| anyhow!("--expected-prompt-body-digest-hex requires HEX"))?,
+                )
+            }
+            "--out-ir" => {
+                out_ir = Some(PathBuf::from(
+                    args.next().ok_or_else(|| anyhow!("--out-ir requires PATH"))?,
+                ))
+            }
+            other => bail!("unknown extract-r23-ir argument: {other}"),
+        }
+    }
+
+    let presentation_path = presentation_path.ok_or_else(|| anyhow!("--presentation is required"))?;
+    let expected_notary_vk_hex = expected_notary_vk_hex
+        .ok_or_else(|| anyhow!("--expected-notary-verifying-key-hex is required"))?;
+    let out_ir = out_ir.ok_or_else(|| anyhow!("--out-ir is required"))?;
+
+    let verified = verify_r23_presentation_common(
+        &presentation_path,
+        &expected_notary_vk_hex,
+        expected_prompt_digest.as_deref(),
+    )?;
+    if let Some(parent) = out_ir.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    fs::write(&out_ir, &verified.canonical_ir_bytes)?;
+    println!("presentation_digest_hex={}", verified.presentation_digest_hex);
+    println!("synthesized_ir_sha256_hex={}", verified.synthesized_ir_sha256_hex);
+    println!(
+        "disclosed_request_body_digest_hex={}",
+        verified.disclosed_request_body_digest_hex
+    );
+    println!(
+        "disclosed_response_body_digest_hex={}",
+        verified.disclosed_response_body_digest_hex
+    );
+    Ok(())
+}
+
+fn run_verify_r23_synthesis<I>(mut args: I) -> Result<()>
+where
+    I: Iterator<Item = String>,
+{
+    let mut presentation_path = None;
+    let mut expected_notary_vk_hex = None;
+    let mut expected_prompt_digest = None;
+    let mut expected_ir_digest = None;
+    let mut compiled_component_sha256_hex = None;
+    let mut compiler_tool_digest_hex = None;
+    let mut g6_graph_manifest_digest = None;
+    let mut target_wit_package = None;
+    let mut target_wit_sha256_hex = None;
+    let mut model = None;
+    let mut prover_host = None;
+    let mut notary_host = None;
+    let mut witness_seed_file = None;
+    let mut out_witness = None;
+
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--presentation" => {
+                presentation_path = Some(PathBuf::from(
+                    args.next()
+                        .ok_or_else(|| anyhow!("--presentation requires PATH"))?,
+                ))
+            }
+            "--expected-notary-verifying-key-hex" => {
+                expected_notary_vk_hex = Some(
+                    args.next()
+                        .ok_or_else(|| anyhow!("--expected-notary-verifying-key-hex requires HEX"))?,
+                )
+            }
+            "--expected-prompt-body-digest-hex" => {
+                expected_prompt_digest = Some(
+                    args.next()
+                        .ok_or_else(|| anyhow!("--expected-prompt-body-digest-hex requires HEX"))?,
+                )
+            }
+            "--expected-synthesized-ir-sha256-hex" => {
+                expected_ir_digest = Some(
+                    args.next()
+                        .ok_or_else(|| anyhow!("--expected-synthesized-ir-sha256-hex requires HEX"))?,
+                )
+            }
+            "--compiled-component-sha256-hex" => {
+                compiled_component_sha256_hex = Some(
+                    args.next()
+                        .ok_or_else(|| anyhow!("--compiled-component-sha256-hex requires HEX"))?,
+                )
+            }
+            "--compiler-tool-digest-hex" => {
+                compiler_tool_digest_hex = Some(
+                    args.next()
+                        .ok_or_else(|| anyhow!("--compiler-tool-digest-hex requires HEX"))?,
+                )
+            }
+            "--g6-graph-manifest-digest" => {
+                g6_graph_manifest_digest = Some(
+                    args.next()
+                        .ok_or_else(|| anyhow!("--g6-graph-manifest-digest requires HEX"))?,
+                )
+            }
+            "--target-wit-package" => {
+                target_wit_package = Some(
+                    args.next()
+                        .ok_or_else(|| anyhow!("--target-wit-package requires PKG"))?,
+                )
+            }
+            "--target-wit-sha256-hex" => {
+                target_wit_sha256_hex = Some(
+                    args.next()
+                        .ok_or_else(|| anyhow!("--target-wit-sha256-hex requires HEX"))?,
+                )
+            }
+            "--model" => {
+                model = Some(args.next().ok_or_else(|| anyhow!("--model requires NAME"))?)
+            }
+            "--prover-host" => {
+                prover_host = Some(
+                    args.next()
+                        .ok_or_else(|| anyhow!("--prover-host requires NAME"))?,
+                )
+            }
+            "--notary-host" => {
+                notary_host = Some(
+                    args.next()
+                        .ok_or_else(|| anyhow!("--notary-host requires NAME"))?,
+                )
+            }
+            "--witness-ed25519-seed-file" => {
+                witness_seed_file = Some(PathBuf::from(
+                    args.next()
+                        .ok_or_else(|| anyhow!("--witness-ed25519-seed-file requires PATH"))?,
+                ))
+            }
+            "--out-witness" => {
+                out_witness = Some(PathBuf::from(
+                    args.next()
+                        .ok_or_else(|| anyhow!("--out-witness requires PATH"))?,
+                ))
+            }
+            other => bail!("unknown verify-r23-synthesis argument: {other}"),
+        }
+    }
+
+    let presentation_path = presentation_path.ok_or_else(|| anyhow!("--presentation is required"))?;
+    let expected_notary_vk_hex = expected_notary_vk_hex
+        .ok_or_else(|| anyhow!("--expected-notary-verifying-key-hex is required"))?;
+    let expected_prompt_digest = expected_prompt_digest
+        .ok_or_else(|| anyhow!("--expected-prompt-body-digest-hex is required"))?;
+    let expected_ir_digest = expected_ir_digest
+        .ok_or_else(|| anyhow!("--expected-synthesized-ir-sha256-hex is required"))?;
+    let compiled_component_sha256_hex = compiled_component_sha256_hex
+        .ok_or_else(|| anyhow!("--compiled-component-sha256-hex is required"))?;
+    let compiler_tool_digest_hex = compiler_tool_digest_hex
+        .ok_or_else(|| anyhow!("--compiler-tool-digest-hex is required"))?;
+    let g6_graph_manifest_digest = g6_graph_manifest_digest
+        .ok_or_else(|| anyhow!("--g6-graph-manifest-digest is required"))?;
+    let target_wit_package =
+        target_wit_package.ok_or_else(|| anyhow!("--target-wit-package is required"))?;
+    let target_wit_sha256_hex =
+        target_wit_sha256_hex.ok_or_else(|| anyhow!("--target-wit-sha256-hex is required"))?;
+    let model = model.ok_or_else(|| anyhow!("--model is required"))?;
+    let prover_host = prover_host.ok_or_else(|| anyhow!("--prover-host is required"))?;
+    let notary_host = notary_host.ok_or_else(|| anyhow!("--notary-host is required"))?;
+    let witness_seed_file =
+        witness_seed_file.ok_or_else(|| anyhow!("--witness-ed25519-seed-file is required"))?;
+    let out_witness = out_witness.ok_or_else(|| anyhow!("--out-witness is required"))?;
+
+    if prover_host == notary_host {
+        bail!("cross-host MPC-TLS requires distinct prover_host and notary_host");
+    }
+
+    let verified = verify_r23_presentation_common(
+        &presentation_path,
+        &expected_notary_vk_hex,
+        Some(&expected_prompt_digest),
+    )?;
+    if verified.synthesized_ir_sha256_hex != expected_ir_digest {
+        bail!(
+            "disclosed synthesized IR SHA-256 {} != expected {}",
+            verified.synthesized_ir_sha256_hex,
+            expected_ir_digest
+        );
+    }
+
+    let statement = TlsnSynthesisStatementV1 {
+        authorization_header_redacted: true,
+        compiled_component_sha256_hex: compiled_component_sha256_hex
+            .strip_prefix("sha256:")
+            .unwrap_or(&compiled_component_sha256_hex)
+            .to_string(),
+        compiler_tool_component_digest: compiler_tool_digest_hex
+            .strip_prefix("sha256:")
+            .unwrap_or(&compiler_tool_digest_hex)
+            .to_string(),
+        disclosed_request_body_digest_hex: verified.disclosed_request_body_digest_hex,
+        disclosed_response_body_digest_hex: verified.disclosed_response_body_digest_hex,
+        g6_graph_manifest_digest: g6_graph_manifest_digest
+            .strip_prefix("sha256:")
+            .unwrap_or(&g6_graph_manifest_digest)
+            .to_string(),
+        http_response_status: verified.http_status,
+        model,
+        notary_host,
+        notary_verifying_key_hex: verified.actual_notary_vk_hex,
+        presentation_digest_hex: verified.presentation_digest_hex,
+        prover_host,
+        request_method: "POST".to_string(),
+        request_path: "/api/v1/chat/completions".to_string(),
+        secret_bytes_disclosed: false,
+        server_name: verified.server_name_str,
+        server_port: 443,
+        session_timestamp_unix: verified.session_timestamp_unix,
+        synthesized_ir_sha256_hex: verified.synthesized_ir_sha256_hex,
+        target_wit_package,
+        target_wit_sha256_hex: target_wit_sha256_hex
+            .strip_prefix("sha256:")
+            .unwrap_or(&target_wit_sha256_hex)
+            .to_string(),
+        tlsn_version: TLSN_VERSION_LABEL.to_string(),
+        webpki_verified: true,
+    };
+    let statement_bytes = canonical_json_bytes(&statement)?;
+    let statement_digest_hex = sha256_hex(&statement_bytes);
+
+    let ed_seed = read_32_byte_seed(&witness_seed_file)?;
+    let keypair = Ed25519KeyPair::from_seed_unchecked(&ed_seed)
+        .map_err(|_| anyhow!("invalid Ed25519 witness seed"))?;
+    let witness_pk_hex = hex::encode(keypair.public_key().as_ref());
+    let domain_msg = format!("{R23_TLSN_SYNTHESIS_DOMAIN}\nsha256:{statement_digest_hex}\n");
+    let sig = keypair.sign(domain_msg.as_bytes());
+    let sig_hex = hex::encode(sig.as_ref());
+
+    let witness = TlsnSynthesisWitnessV1 {
+        schema: R23_TLSN_SYNTHESIS_WITNESS_SCHEMA.to_string(),
+        statement,
+        statement_digest_hex,
+        witness_signer_public_key_hex: witness_pk_hex.clone(),
+        signature_hex: sig_hex,
+    };
+    let witness_bytes = canonical_json_bytes(&witness)?;
+    if let Some(parent) = out_witness.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    fs::write(&out_witness, &witness_bytes)?;
+    println!("r23_tlsn_synthesis_witness_digest=sha256:{}", sha256_hex(&witness_bytes));
     println!("witness_signer_public_key_hex={witness_pk_hex}");
     Ok(())
 }

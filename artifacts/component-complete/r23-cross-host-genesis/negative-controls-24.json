@@ -1,0 +1,180 @@
+{
+  "all_rejected_fail_closed_in_wasm": true,
+  "cases": [
+    {
+      "actual_rejection_code": "native-tcb-drift-detected",
+      "case_id": "nc01-act1-native-tcb-drift",
+      "expected_rejection_code": "native-tcb-drift-detected",
+      "milestone": "Act-I-R21",
+      "rejected_in_wasm": true
+    },
+    {
+      "actual_rejection_code": "wit-package-drift-detected",
+      "case_id": "nc02-act1-wit-package-drift",
+      "expected_rejection_code": "wit-package-drift-detected",
+      "milestone": "Act-I-R21",
+      "rejected_in_wasm": true
+    },
+    {
+      "actual_rejection_code": "act1-compiler-tool-mismatch",
+      "case_id": "nc03-act1-compiler-tool-digest-mismatch",
+      "expected_rejection_code": "act1-compiler-tool-mismatch",
+      "milestone": "Act-I-R21",
+      "rejected_in_wasm": true
+    },
+    {
+      "actual_rejection_code": "act1-external-toolchain-used",
+      "case_id": "nc04-act1-nonzero-toolchain-invocation",
+      "expected_rejection_code": "act1-external-toolchain-used",
+      "milestone": "Act-I-R21",
+      "rejected_in_wasm": true
+    },
+    {
+      "actual_rejection_code": "act1-s3-holdout-leaked",
+      "case_id": "nc05-act1-s3-holdout-leakage",
+      "expected_rejection_code": "act1-s3-holdout-leaked",
+      "milestone": "Act-I-R21",
+      "rejected_in_wasm": true
+    },
+    {
+      "actual_rejection_code": "act1-cabi-arena-memory-drift",
+      "case_id": "nc06-act1-arena-memory-drift",
+      "expected_rejection_code": "act1-cabi-arena-memory-drift",
+      "milestone": "Act-I-R21",
+      "rejected_in_wasm": true
+    },
+    {
+      "actual_rejection_code": "act1-sentinel-grid-execution-incomplete",
+      "case_id": "nc07-act1-merkle-or-call-shortfall",
+      "expected_rejection_code": "act1-sentinel-grid-execution-incomplete",
+      "milestone": "Act-I-R21",
+      "rejected_in_wasm": true
+    },
+    {
+      "actual_rejection_code": "act1-cold-replay-network-violation",
+      "case_id": "nc08-act1-cold-replay-network-call",
+      "expected_rejection_code": "act1-cold-replay-network-violation",
+      "milestone": "Act-I-R21",
+      "rejected_in_wasm": true
+    },
+    {
+      "actual_rejection_code": "act2-root-key-not-retired",
+      "case_id": "nc09-act2-root-key-not-retired",
+      "expected_rejection_code": "act2-root-key-not-retired",
+      "milestone": "Act-II-R22",
+      "rejected_in_wasm": true
+    },
+    {
+      "actual_rejection_code": "key-separation-violation",
+      "case_id": "nc10-act2-non-disjoint-delegated-key",
+      "expected_rejection_code": "key-separation-violation",
+      "milestone": "Act-II-R22",
+      "rejected_in_wasm": true
+    },
+    {
+      "actual_rejection_code": "act2-invalid-lineage-chain",
+      "case_id": "nc11-act2-lineage-graph-collision",
+      "expected_rejection_code": "act2-invalid-lineage-chain",
+      "milestone": "Act-II-R22",
+      "rejected_in_wasm": true
+    },
+    {
+      "actual_rejection_code": "act2-majority-threshold-unmet",
+      "case_id": "nc12-act2-below-majority-organ-count",
+      "expected_rejection_code": "act2-majority-threshold-unmet",
+      "milestone": "Act-II-R22",
+      "rejected_in_wasm": true
+    },
+    {
+      "actual_rejection_code": "act2-tls-rotation-violation",
+      "case_id": "nc13-act2-tls-rotation-leaf-pin-regression",
+      "expected_rejection_code": "act2-tls-rotation-violation",
+      "milestone": "Act-II-R22",
+      "rejected_in_wasm": true
+    },
+    {
+      "actual_rejection_code": "act2-warrant-law2-enforcement-failed",
+      "case_id": "nc14-act2-warrant-law2-escalation-unblocked",
+      "expected_rejection_code": "act2-warrant-law2-enforcement-failed",
+      "milestone": "Act-II-R22",
+      "rejected_in_wasm": true
+    },
+    {
+      "actual_rejection_code": "act2-simplex-rollback-failed",
+      "case_id": "nc15-act2-simplex-rollback-or-job-loss",
+      "expected_rejection_code": "act2-simplex-rollback-failed",
+      "milestone": "Act-II-R22",
+      "rejected_in_wasm": true
+    },
+    {
+      "actual_rejection_code": "act2-g6-umbilical-not-severed",
+      "case_id": "nc16-act2-g6-umbilical-not-severed",
+      "expected_rejection_code": "act2-g6-umbilical-not-severed",
+      "milestone": "Act-II-R22",
+      "rejected_in_wasm": true
+    },
+    {
+      "actual_rejection_code": "act3-invalid-tlsn-witness-signature",
+      "case_id": "nc17-act3-tlsn-ed25519-signature-forged",
+      "expected_rejection_code": "act3-invalid-tlsn-witness-signature",
+      "milestone": "Act-III-R23",
+      "rejected_in_wasm": true
+    },
+    {
+      "actual_rejection_code": "act3-tlsn-statement-digest-mismatch",
+      "case_id": "nc18-act3-tlsn-statement-digest-tampered",
+      "expected_rejection_code": "act3-tlsn-statement-digest-mismatch",
+      "milestone": "Act-III-R23",
+      "rejected_in_wasm": true
+    },
+    {
+      "actual_rejection_code": "act3-tlsn-secret-redaction-violated",
+      "case_id": "nc19-act3-tlsn-auth-redaction-or-secret-leak",
+      "expected_rejection_code": "act3-tlsn-secret-redaction-violated",
+      "milestone": "Act-III-R23",
+      "rejected_in_wasm": true
+    },
+    {
+      "actual_rejection_code": "act3-non-disjoint-mpc-hosts",
+      "case_id": "nc20-act3-same-host-mpc-tls-collusion",
+      "expected_rejection_code": "act3-non-disjoint-mpc-hosts",
+      "milestone": "Act-III-R23",
+      "rejected_in_wasm": true
+    },
+    {
+      "actual_rejection_code": "act3-cross-arch-requirement-unmet",
+      "case_id": "nc21-act3-same-arch-or-host-receiver",
+      "expected_rejection_code": "act3-cross-arch-requirement-unmet",
+      "milestone": "Act-III-R23",
+      "rejected_in_wasm": true
+    },
+    {
+      "actual_rejection_code": "act3-airgap-isolation-violated",
+      "case_id": "nc22-act3-airgap-network-interface-leak",
+      "expected_rejection_code": "act3-airgap-isolation-violated",
+      "milestone": "Act-III-R23",
+      "rejected_in_wasm": true
+    },
+    {
+      "actual_rejection_code": "act3-airgapped-recovery-or-parity-failed",
+      "case_id": "nc23-act3-crash-reopen-or-cross-arch-mismatch",
+      "expected_rejection_code": "act3-airgapped-recovery-or-parity-failed",
+      "milestone": "Act-III-R23",
+      "rejected_in_wasm": true
+    },
+    {
+      "actual_rejection_code": "integrity-error",
+      "case_id": "nc24-act3-cas-blob-size-integrity-tamper",
+      "expected_rejection_code": "integrity-error",
+      "milestone": "Act-III-R23",
+      "rejected_in_wasm": true
+    }
+  ],
+  "evaluated_graph_manifest_digest": "sha256:c4be7eb2ee86bdb424742c2c44c8bef70e75c7a5759f5634380b9a2e113d26b6",
+  "evaluated_on_arch": "x86_64-unknown-linux-gnu",
+  "evaluated_on_host": "navillus",
+  "pinned_closure_evaluator_component_digest": "sha256:28550fbd20bf55de798f7b7d376deeb732ff24598edc20d7e073ad7536e1341f",
+  "schema": "wasm-biotic.biotic-genesis-negative-controls-24.v1",
+  "total_controls_executed": 24,
+  "total_controls_rejected_in_wasm": 24
+}

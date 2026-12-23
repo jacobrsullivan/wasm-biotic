@@ -2,7 +2,7 @@
 
 **Governed software and AI-agent infrastructure where every supervisor, worker, compiler, and capability service runs as an isolated, content-addressed WebAssembly Component—never under ambient host authority.**
 
-[**Live Interactive Observatory →**](https://jacobrsullivan.github.io/wasm-biotic/?s=gh) · [**5-Minute Quickstart**](#5-minute-quickstart-clone--verify) · [**What Is Wasm-Biotic?**](#what-is-wasm-biotic-for-first-time-readers) · [**Milestone Map (`R1`–`R22`)**](#milestone-progression-at-a-glance) · [**Native Boundary**](#the-native-boundary) · [**Claim Boundary**](#claim-boundary) · [**Roadmap**](notes/ROADMAP.md)
+[**Live Interactive Observatory →**](https://jacobrsullivan.github.io/wasm-biotic/?s=gh) · [**5-Minute Quickstart**](#5-minute-quickstart-clone--verify) · [**What Is Wasm-Biotic?**](#what-is-wasm-biotic-for-first-time-readers) · [**Milestone Map (`R1`–`R23`)**](#milestone-progression-at-a-glance) · [**Native Boundary**](#the-native-boundary) · [**Claim Boundary**](#claim-boundary) · [**Roadmap**](notes/ROADMAP.md)
 
 Wasm-Biotic is a bounded, local-first factory whose production workload is a
 versioned, content-addressed graph of WebAssembly Component Model components.
@@ -94,7 +94,7 @@ Requires pinned **Rust `1.97.1`** (`rustup toolchain install 1.97.1 --target was
 
 ### 3. Explore interactively in the browser
 
-Visit the [**Wasm-Biotic Live Observatory**](https://jacobrsullivan.github.io/wasm-biotic/?s=gh) to inspect the 25-node component graph, WIT capability membranes, `R1`–`R22` proof digests, and live progress on the **3-Act Biotic Genesis Experiment** ([`notes/SUBPLAN-BIOTIC-GENESIS-3ACT.md`](notes/SUBPLAN-BIOTIC-GENESIS-3ACT.md)).
+Visit the [**Wasm-Biotic Live Observatory**](https://jacobrsullivan.github.io/wasm-biotic/?s=gh) to inspect the 25-node component graph, WIT capability membranes, `R1`–`R23` proof digests, and the completed **3-Act Biotic Genesis Experiment** ([`notes/SUBPLAN-BIOTIC-GENESIS-3ACT.md`](notes/SUBPLAN-BIOTIC-GENESIS-3ACT.md), [`artifacts/component-complete/r23-cross-host-genesis/`](artifacts/component-complete/r23-cross-host-genesis/README.md)).
 
 ---
 
@@ -110,7 +110,7 @@ Visit the [**Wasm-Biotic Live Observatory**](https://jacobrsullivan.github.io/wa
 | **`R20` General Multi-Interface WIT** | `25` nodes / `39` aliases | Pure `#![no_std]` WIT IDL parser, transitive `use` closure, recursive W3C Canonical ABI layout engine (`<= 16` direct & `> 16` indirect ABIs, `37` flat params), and multi-import/multi-export Component Model compiler inside `compiler-tool.wasm` (`0` `rustc`, `0` `wasm-tools`). | [`artifacts/component-complete/r20-multi-interface-wit/`](artifacts/component-complete/r20-multi-interface-wit/README.md) |
 | **`R21` Biotic Genesis Act I (Foundry)** | `25` nodes + 3-node custom `.wit` DAG | `#![no_std]` general custom-`.wit` multi-component DAG linker (`compose_wit_component_dag_v2`) + live CA/CT TLS 1.3 OpenRouter multi-turn CEGIS synthesizing & composing unseen 3-component `biotic:sentinel-grid@1.0.0` (`sha256:9e1d8bee...`, `25,546` B, `128`-call `0`-byte arena drift, `0`-network replay, `0` `rustc`, `0` `wasm-tools compose`). | [`artifacts/component-complete/r21-zero-toolchain-foundry/`](artifacts/component-complete/r21-zero-toolchain-foundry/README.md) |
 | **`R22` Biotic Genesis Act II (Ship of Theseus)** | `25` nodes ($G_0 \to G_6$, `13/25` = `52%` zero-`rustc`) | Warrant-governed multi-organ self-replacement after retiring offline root key post-$G_0$ (`sha256:d12defbb...` → $G_6$ `sha256:a705f817...`): `100%` of all 6 dual-export workers + 4 capability services + `supervisor-reducer` + `state-migration` + `admitted-tool-probe` (`-86.68%` 13-organ `.wasm` byte shrinkage, mid-run TLS 1.3 leaf rotation, `simplex-sentinel` Byzantine rollback, $G_6$ `0`-network umbilical severance). | [`artifacts/component-complete/r22-ship-of-theseus/`](artifacts/component-complete/r22-ship-of-theseus/README.md) |
-| **`R23` Biotic Genesis Act III (Air-Gapped Cross-Host)** | `25` nodes + cross-host `tlsn` → `x86_64` | Active flagship finale: Cross-host 2PC `tlsn` MPC-TLS notarized synthesis → air-gapped `x86_64` Linux verification, in-Wasm closure evaluation, & `24/24` tamper matrix. | [`notes/SUBPLAN-BIOTIC-GENESIS-3ACT.md`](notes/SUBPLAN-BIOTIC-GENESIS-3ACT.md) |
+| **`R23` Biotic Genesis Act III & Finale (Air-Gapped Cross-Host)** | `25` nodes + 3-host `tlsn` → air-gapped `x86_64` | 2-host `tlsn` (`v0.1.0-beta.1`) MPC-TLS notarized OpenRouter synthesis (`bobs-mac-mini` ↔ `jacobs-macbook-air`, `0` secret bytes disclosed) compiling `notarized-beacon.wasm` (`sha256:77763dd4...`) in `#![no_std]` `compiler-tool.wasm` → OS-kernel-enforced air-gapped Linux `x86_64` (`navillus`, `lo`-only) `[G0..G6]` lineage verification, 5-hop `state-migration` + mid-handoff crash/reopen survival, bit-exact `arm64` == `x86_64` execution parity, and `#![no_std]` `closure-evaluator.wasm` closure (`status: "closed"`, `sha256:782a86ea...`) with **`24/24` Wasm tamper rejections** (`sha256:94fcc1cb...`). | [`artifacts/component-complete/r23-cross-host-genesis/`](artifacts/component-complete/r23-cross-host-genesis/README.md), [`notes/SUBPLAN-BIOTIC-GENESIS-3ACT.md`](notes/SUBPLAN-BIOTIC-GENESIS-3ACT.md) |
 
 ---
 
@@ -281,16 +281,17 @@ a 25-node in-Wasm-composed `factory-root.wasm` graph (`sha256:f9166040...`)
 completing a 6-worker factory job (`job-sha256-206b50df...` -> `resolved`) on
 `wasm-biotic-kernel` and `wasm-biotic-independent-substrate`.
 
-In **Project Biotic Genesis Acts I & II (`R21`–`R22`)**, the unmodified 8-interface
-native TCB (`sha256:17da2604559b1443d00f2ce3cb50aafb12784e99a9f971e43a416955b1c4bf7d`)
+In **Project Biotic Genesis Acts I–III (`R21`–`R23`, Closed)**, the unmodified
+8-interface native TCB (`sha256:17da2604559b1443d00f2ce3cb50aafb12784e99a9f971e43a416955b1c4bf7d`)
 and frozen WIT package (`sha256:b7e64a6a131af7a89ab27a0488b1f020f5e26620a1c10abbaeb06f27d6ed2633`)
-further prove both external multi-component foundry synthesis and majority
-warrant-governed self-replacement: **Act I (`R21`)**
+culminate in a three-act end-to-end demonstration spanning external
+multi-component foundry synthesis, majority warrant-governed self-replacement,
+and cross-host air-gapped multi-architecture verification: **Act I (`R21`)**
 ([`artifacts/component-complete/r21-zero-toolchain-foundry/`](artifacts/component-complete/r21-zero-toolchain-foundry/README.md),
 `sha256:205eedd8...`) synthesizes all 3 components of unseen
 `biotic:sentinel-grid@1.0.0` over live CA/CT TLS 1.3 OpenRouter CEGIS and links
 them inside `#![no_std]` `compiler-tool.wasm` into `sha256:9e1d8bee...` (`25,546` B,
-`128`-call `0`-byte arena drift, `0`-network replay), while **Act II (`R22` —
+`128`-call `0`-byte arena drift, `0`-network replay); **Act II (`R22` —
 *"Ship of Theseus"*)**
 ([`artifacts/component-complete/r22-ship-of-theseus/`](artifacts/component-complete/r22-ship-of-theseus/README.md),
 `sha256:bc33d95f...`) permanently destroys the offline root Ed25519 private key
@@ -303,18 +304,36 @@ dual-export specialist workers**, 4 capability services (`scheduling`, `build`,
 `539,496` B) and the full 25-node factory by **`29.70%`** (`11.82` → `8.31` MB),
 surviving mid-run TLS 1.3 leaf rotation and a Byzantine `scheduling-service`
 canary rolled back atomically by `simplex-sentinel` with `0` lost jobs, and
-severing external HTTP authority in cold-rebooted $G_6$ (`sha256:a705f817...`)
-verified end-to-end by `wasm-biotic-independent-substrate verify-lineage`.
+severing external HTTP authority in cold-rebooted $G_6$ (`sha256:a705f817...`);
+and **Act III (`R23` — Cross-Host `tlsn` → Air-Gapped Linux `x86_64` Finale)**
+([`artifacts/component-complete/r23-cross-host-genesis/`](artifacts/component-complete/r23-cross-host-genesis/README.md),
+`sha256:49cbe30e...`) executes live 2-party `tlsn` (`v0.1.0-beta.1`) MPC-TLS
+notarized OpenRouter synthesis across `bobs-mac-mini` and `jacobs-macbook-air`
+(`Authorization` redacted in MPC, `0` secret bytes disclosed, compiling
+`notarized-beacon.wasm` `sha256:77763dd4...` in `#![no_std]` `compiler-tool.wasm`),
+transfers the signed `[G0..G6]` lineage (`G6` `sha256:c4be7eb2...`) to an
+OS-kernel-enforced air-gapped Linux `x86_64` container on `navillus` (`lo`-only,
+`0` external NICs, `0` compiler toolchain, `http-transport` disabled from birth),
+verifies `[G0, G1, G2, G3, G5, G6]` via `wasm-biotic-independent-substrate`,
+survives a mid-handoff process crash & cold disk reopen after `G0 -> G6` state
+migration with `0` lost jobs, proves bit-exact `arm64` == `x86_64` execution
+parity, and evaluates `biotic-genesis-dossier.json` (`sha256:02781090...`) inside
+`#![no_std]` `closure-evaluator.wasm` (`sha256:28550fbd...`) to `status: "closed"`
+(`biotic-genesis-decision.json` `sha256:782a86ea...`,
+`external_qualification_claimed: false`) with **`24 / 24` fail-closed Wasm tamper
+rejections** (`negative-controls-24.json` `sha256:94fcc1cb...`, byte-identical
+across `x86_64-unknown-linux-gnu` and `aarch64-apple-darwin`).
 
 The baseline R4 workload remains deliberately narrow (`wasm-biotic:text-program@1`,
 inline workspace, `local-fixture`, and local content-addressed package/evidence
-stores). While `R5`–`R22` verify pinned/CA+CT TLS 1.3 OpenRouter synthesis, 2PC
-`tlsn` MPC-TLS provenance, GHCR/GitHub Releases distribution, and in-Wasm
-multi-interface WIT compilation, the project still does not claim arbitrary
+stores). While `R5`–`R23` verify pinned/CA+CT TLS 1.3 OpenRouter synthesis, 2PC
+`tlsn` MPC-TLS provenance, GHCR/GitHub Releases distribution, in-Wasm
+multi-interface WIT compilation, `13/25` warrant-governed self-replacement, and
+air-gapped cross-architecture closure, the project still does not claim arbitrary
 Rust/Cargo builds inside the graph, unrestricted repository editing, general
-internet access, or public multi-factory federation. The operational North Star
-decision (`operational_decision`) is **Closed** for the bounded local-first
-factory scope.
+internet access, multi-organization human key custody, or public multi-factory
+federation. The operational North Star decision (`operational_decision`) is
+**Closed** for the bounded local-first factory scope.
 
 [`notes/ROADMAP.md`](notes/ROADMAP.md) is the status authority. Historical test
 counts and native-reference milestones prove only the exact reference trees
@@ -661,6 +680,7 @@ scope remain strictly separate:
 | Does the exact bounded path satisfy the “only run components” architecture invariant? | **Yes.** Components own roles, services, workflow, synthesis and policy; native code exposes and enforces only the eight generic WIT mechanisms. |
 | Is the formal aggregate `component_complete_claim` true? | **Yes, for the exact R4 release.** The final aggregate joins the threshold-signed publication, pre-publication matrix, negatives and fresh recovery with R4-C0 through R4-C7 `pass` (`external_north_star_claim: false` on that historical R4 record). |
 | Does `#![no_std]` `compiler-tool` compile general multi-interface WIT components without `rustc` (`R20`)? | **Yes.** `ProgramIrV3` / `compiler-tool.wasm` parses WIT packages, computes recursive Canonical ABI layouts (`<= 16` direct & `> 16` indirect ABIs), and emits valid Component Model `.wasm` binaries inside Wasm. |
+| Is the 3-Act Project Biotic Genesis experiment (`R21`–`R23`) closed across multi-component foundry synthesis, `13/25` warrant-governed self-replacement, and air-gapped cross-host verification? | **Yes (`biotic-genesis-decision.json` `sha256:782a86ea...`, `status: "closed"`, `24/24` Wasm tamper controls).** Proven across 3 physical hosts (`bobs-mac-mini` + `jacobs-macbook-air` `aarch64-apple-darwin` → `lo`-only air-gapped `navillus` `x86_64-unknown-linux-gnu`) with `external_qualification_claimed: false` (physical host/architecture/air-gap separation, not multi-organization human key custody). |
 | Is the operational North Star (`R5`) closed for the bounded local-first factory? | **Yes (`operational_decision: "closed"`).** Live OpenRouter HTTPS proposals, cross-host 2PC `tlsn` MPC-TLS provenance, GHCR OCI v2 + GitHub Releases resolution, Wasm Ed25519 `closure-evaluator`, and `16/16` tamper controls are verified under operator governance. |
 | Does Wasm-Biotic claim arbitrary Rust/Cargo builds inside the graph, unrestricted repo editing, general internet access, or public multi-factory federation? | **No.** All synthesis runs over typed in-Wasm IRs (`GenomeIrV2`, `StateMachineIrV1`, `ProgramIrV3`), network egress is restricted to signed `http-transport` constraints, and federation posture remains `bounded_local_first_no_public_federation`. |
 
@@ -721,7 +741,7 @@ wasm-biotic/
   kernel/                       # standalone 8-interface policy-neutral Rust substrate
   tools/component-graph-package/# deterministic release packager & qualification gates
   tools/independent-substrate/  # independent lineage & warrant verifier
-  artifacts/component-complete/ # signed R4 index + retained R5-R20 proof dossiers
+  artifacts/component-complete/ # signed R4 index + retained R5-R23 proof dossiers
   notes/ROADMAP.md              # release status authority & milestone ledger
   reference-docs/               # Core Principles, North Star, Literature Review & design docs
   Cargo.toml, src/, tests/      # transitional native reference oracle (aiaf-v1) & fixtures
@@ -735,8 +755,8 @@ wasm-biotic/
   - [`reference-docs/Wasm-Biotic-North-Star.md`](reference-docs/Wasm-Biotic-North-Star.md) — canonical North Star statement and four horizons
   - [`reference-docs/Wasm-Biotic-Literature-Review.md`](reference-docs/Wasm-Biotic-Literature-Review.md) — academic & systems research survey
 - **Normative Authorities & Contracts:**
-  - [`notes/ROADMAP.md`](notes/ROADMAP.md) — authoritative milestone status (`R0`–`R20`) and separate claims table
-  - [`notes/SUBPLAN-BIOTIC-GENESIS-3ACT.md`](notes/SUBPLAN-BIOTIC-GENESIS-3ACT.md) — engineering subplan for the 3-Act Biotic Genesis flagship experiment (`R21`–`R23`)
+  - [`notes/ROADMAP.md`](notes/ROADMAP.md) — authoritative milestone status (`R0`–`R23`) and separate claims table
+  - [`notes/SUBPLAN-BIOTIC-GENESIS-3ACT.md`](notes/SUBPLAN-BIOTIC-GENESIS-3ACT.md) — engineering subplan & verified record for the 3-Act Biotic Genesis flagship experiment (`R21`–`R23`)
   - [`notes/R4-SOURCE-BASELINE.md`](notes/R4-SOURCE-BASELINE.md) — exact signed source import, external vendor closure, and clean-checkout verification model
   - [`contracts/component-complete/README.md`](contracts/component-complete/README.md) — normative component ownership and capability inventory
   - [`contracts/component-complete/NATIVE_TCB.md`](contracts/component-complete/NATIVE_TCB.md) — allowed and forbidden native responsibilities

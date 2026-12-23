@@ -6,6 +6,7 @@
 extern crate alloc;
 
 pub mod architectural_north_star;
+pub mod biotic_genesis;
 pub mod ed25519;
 pub mod horizon_c;
 pub mod horizon_d;
@@ -456,6 +457,8 @@ where
         horizon_c::evaluate_horizon_c_with_resolver(bytes, resolve_blob)
     } else if peek.schema == horizon_d::HORIZON_D_DOSSIER_SCHEMA {
         horizon_d::evaluate_horizon_d_with_resolver(bytes, resolve_blob)
+    } else if peek.schema == biotic_genesis::BIOTIC_GENESIS_DOSSIER_SCHEMA {
+        biotic_genesis::evaluate_biotic_genesis_with_resolver(bytes, resolve_blob)
     } else {
         evaluate_policy(bytes)
     }
@@ -631,7 +634,10 @@ where
     })
 }
 
-fn canonical_digest<T: Serialize>(field: &str, value: &T) -> Result<String, ClosureError> {
+pub(crate) fn canonical_digest<T: Serialize>(
+    field: &str,
+    value: &T,
+) -> Result<String, ClosureError> {
     let sorted_value = serde_json::to_value(value).map_err(|error| {
         ClosureError::new(
             "serialization-failed",
@@ -647,7 +653,10 @@ fn canonical_digest<T: Serialize>(field: &str, value: &T) -> Result<String, Clos
     Ok(sha256_hex(&bytes))
 }
 
-fn parse_ed25519_public_key(field: &str, hex_value: &str) -> Result<[u8; 32], ClosureError> {
+pub(crate) fn parse_ed25519_public_key(
+    field: &str,
+    hex_value: &str,
+) -> Result<[u8; 32], ClosureError> {
     let key = decode_hex_exact::<32>(hex_value).ok_or_else(|| {
         ClosureError::new(
             "invalid-public-key",
@@ -663,7 +672,10 @@ fn parse_ed25519_public_key(field: &str, hex_value: &str) -> Result<[u8; 32], Cl
     Ok(key)
 }
 
-fn parse_ed25519_signature(field: &str, hex_value: &str) -> Result<[u8; 64], ClosureError> {
+pub(crate) fn parse_ed25519_signature(
+    field: &str,
+    hex_value: &str,
+) -> Result<[u8; 64], ClosureError> {
     decode_hex_exact::<64>(hex_value).ok_or_else(|| {
         ClosureError::new(
             "invalid-signature",
