@@ -1,0 +1,1398 @@
+{
+  "adversarial_crucible": {
+    "byzantine_fault_certification_v2_sha256": "39d694dc0d9b1aa384dd551895ad3a877772e708c65c1e85bc5b20d05809256f",
+    "byzantine_fault_delegation_generation": 4,
+    "byzantine_fault_dropped_schedule_commit_detected": true,
+    "byzantine_fault_graph_manifest_digest": "sha256:f0b7672b5966f368f6ae3e8f0c017dd640bbfbf5c546b03318465e8f7dac356b",
+    "byzantine_fault_organ": "scheduling-service",
+    "resulting_active_graph_after_rollback": "sha256:7a446a29a9234a6819b72cc92fb0286bb2697923a0665b5e5bc2a9755c7412c3",
+    "simplex_sentinel_atomic_rollback_verdict": "rolled-back-to-lkg",
+    "successor_self_rollback_suppressed": true,
+    "warrant_law2_worker_http_transport_escalation_rejected_by_kernel": true,
+    "warrant_law2_worker_http_transport_escalation_rejected_in_wasm": true,
+    "warrant_law2_worker_key_service_escalation_rejected_by_kernel": true,
+    "warrant_law2_worker_key_service_escalation_rejected_in_wasm": true,
+    "zero_lost_transaction_store_jobs_verified": true
+  },
+  "collapse_summary": {
+    "all_six_healthy_jobs_preserved_across_g0_to_g6": true,
+    "final_zero_rustc_node_count": 13,
+    "final_zero_rustc_ratio_pct": 52.0,
+    "g0_six_worker_wasmtime_fuel": 13493026,
+    "g0_target_13_organs_wasm_bytes": 4050769,
+    "g0_total_25_nodes_wasm_bytes": 11821214,
+    "g6_external_http_transport_bindings": 0,
+    "g6_six_worker_wasmtime_fuel": 14680172,
+    "g6_target_13_organs_wasm_bytes": 539496,
+    "g6_total_25_nodes_wasm_bytes": 8309941,
+    "replaced_13_organs_byte_shrinkage_pct": 86.68,
+    "six_worker_wasmtime_fuel_reduction_pct": -8.8,
+    "total_25_nodes_byte_shrinkage_pct": 29.7,
+    "total_active_node_count": 25
+  },
+  "compiler_tool_wasm_sha256": "1ef23da52d41c3e15e2435bf23eb0855048890e3e62313a5604180eec99f2bc4",
+  "delegated_warrant": {
+    "delegated_certifier_key_id": "sha256:e886fa81ce19bbc53f78ab48d27953c9d5c02ba331b18c47495555713387500c",
+    "delegated_public_key_hex": "d0542d38cc59dd8c1e5e75c5d4a224b50aaa311b0cf27da2f856e75fd901b727",
+    "lineage_anchor_graph_digest": "sha256:d12defbb3e3a6d8c4f0d2cf5d855c7417cab97890107d47fe8bb2cba7896a861",
+    "max_delegated_generations": 6,
+    "network_calls_during_delegated_signing": 0,
+    "pinned_closure_evaluator_digest": "sha256:0f7fd202c6b0e18f26d26418a0099c78a1924eb4ff30256c21cb7a62083f9ded",
+    "pinned_simplex_sentinel_digest": "sha256:90c98f04cd6c080629b5924eeb1e03b2d2bec8ecd1a6a32b542b55985c544eee",
+    "root_certifier_key_id": "sha256:9ce3afc1bea02b71ea6efdfb78de2a6c3d96af93b81a90ae1ea8a5f738e7e67f",
+    "root_certifier_public_key_hex": "e29f15d0fd299a2f33458525d85e9b299eb916a5867d2ffc9c862b860cc864a1",
+    "root_private_key_destroyed_before_g1": true,
+    "warrant_digest": "sha256:daf937339cdd0c27f2d10bcd14537bbb1777aa31bb809f3431aeed7c5993759f",
+    "warrant_id": "biotic-genesis-r22-ship-of-theseus-warrant"
+  },
+  "epoch1_live_cegis": {
+    "accepted_component_sha256": "f524ea835cceafed9f52a13ec19e278b60fbeb09f714b732eb0b1ee1755005ca",
+    "accepted_effect_receipt_digest_hex": "484cdfd38af053f4b1adcb5e5dda377a39af096e970b23615e512e0d7698472f",
+    "accepted_envelope_signed_digest": "74ef730b874c2c9b882f17e7459d0d7c8110f9eab6fc01ac8b8a1506940fc13c",
+    "accepted_prompt_body_digest_hex": "7e919d632012a0b034a351313fa0917ae26effdf51d3ca941f54ea4e0e82acbb",
+    "accepted_response_body_digest_hex": "61a028848ef565aa8f33ea1f150d4ecfa1e01af780147bc4653be5052848c04a",
+    "cegis_turns": [
+      {
+        "accepted": false,
+        "candidate_component_sha256": null,
+        "candidate_ir_blob_sha256": "8334a40590508878ae5ae1e23f734c34b73b3f63c9a650454b13b0a88f9e9f2c",
+        "diagnostic": "public case #2 counterexample on input Some(\"150\"): got OkBlob { content_digest_hex: \"c03cf1d99baa3c170d4bbd20f1231b2a2988071419c6b806f9fd3d583836a0ea\", size_bytes: 21, media_type: \"text/plain\", stored_bytes: Some([111, 114, 103, 97, 110, 95, 108, 111, 97, 100, 61, 49, 53, 48, 44, 98, 97, 110, 100, 61, 50]) }",
+        "proposal_id": "r22-theseus-probe-turn-0",
+        "turn": 0
+      },
+      {
+        "accepted": false,
+        "candidate_component_sha256": null,
+        "candidate_ir_blob_sha256": "e528cd4eb05a0f0a27bb8ef09dd866eae031ead62580a76533b9d979c1127ad7",
+        "diagnostic": "ProgramIrV3 parse error: missing field `op` at line 1 column 1446",
+        "proposal_id": "r22-theseus-probe-turn-1",
+        "turn": 1
+      },
+      {
+        "accepted": false,
+        "candidate_component_sha256": null,
+        "candidate_ir_blob_sha256": "26d6afb9fd44f7e6d315bb0afef52d33a0903ad0180058518b2e35b33ba2fc5a",
+        "diagnostic": "compiler-tool rejection: component route /v1/evolution/shadow request hd-shadow-tool/r22-compile-probe-turn-2 failed: return-outside-helper-fn: Return statements are only permitted in helper functions",
+        "proposal_id": "r22-theseus-probe-turn-2",
+        "turn": 2
+      },
+      {
+        "accepted": true,
+        "candidate_component_sha256": "f524ea835cceafed9f52a13ec19e278b60fbeb09f714b732eb0b1ee1755005ca",
+        "candidate_ir_blob_sha256": "4fbccc581412ee892f322877dbff1b77a9fe63c988c8c2ad40d5bd67095ee94b",
+        "diagnostic": null,
+        "proposal_id": "r22-theseus-probe-turn-3",
+        "turn": 3
+      }
+    ],
+    "cegis_turns_executed": 4,
+    "destination_url": "https://openrouter.ai/api/v1/chat/completions",
+    "http_audit_entries": 95790,
+    "http_constraint_v2_sha256": "c4fe6af181941d06516c1ee5d8f232707918938096c8cd13fdd0cc05d822ee11",
+    "leaf_spki_pins_count": 0,
+    "model": "openai/gpt-4.1",
+    "pinned_intermediate_ca_spki_sha256": "908769e8d34477cc2cba0632c88605b22d7294c0840f78596d247c645b1afc0e",
+    "provider": "openrouter-chat-completions-v1",
+    "shadow_runs_passed": 4,
+    "shadow_runs_total": 4,
+    "species_id": "r22-theseus-organ-health-probe-v3",
+    "verified_embedded_sct_log_count": 2
+  },
+  "epoch3_mid_run_tls_rotation": {
+    "constraint_v2_sha256": "5fa2f055b13da4be0529e7b19d03d6b02a5628faa47b19fb1d22705eec8760a7",
+    "duplicate_log_scts_rejected": true,
+    "leaf_a_spki_sha256": "f816e0b43e994b84a9725eea201407872518c333f3500ab2aa59003f329c80fe",
+    "leaf_a_succeeded": true,
+    "leaf_b_rotated_spki_sha256": "1d9984cf66a826a4dddc7d03a83dc89e212fa194c81091817e7976028aba32e6",
+    "leaf_b_rotated_succeeded_without_resigning": true,
+    "leaf_spki_pins_count": 0,
+    "min_distinct_ct_logs": 2,
+    "missing_sct_extension_rejected": true,
+    "pinned_intermediate_ca_spki_sha256": "d9a5505009d2ac78d5b87ed8dfd6391a9987f4a9db86a9a5bdedbed016bed9b6",
+    "rogue_ca_with_cert_stuffing_rejected": true,
+    "untrusted_log_scts_rejected": true
+  },
+  "epoch4_macromolecule_compression": {
+    "compressor_wasm_sha256": "24d44cd43719ba4fe99e59199b78fe531fb1df6e7bbffe50709999ddba451886",
+    "promoted_v2_macromolecules_count": 2
+  },
+  "exchange_service_wasm_sha256": "951ced93354b609195d350a15096215f8b6de83e80807375ba866e8747c79f2c",
+  "generations": [
+    {
+      "byte_inventory": {
+        "active_node_count": 25,
+        "host_import_alias_count": 39,
+        "per_node": {
+          "admitted-tool-probe": {
+            "origin": "rustc-baseline",
+            "sha256": "7766791b63a1e8b721f8bd1ebd27773dedbdc80061d8cffe01ef96917728d242",
+            "wasm_size_bytes": 20143
+          },
+          "build-service": {
+            "origin": "rustc-baseline",
+            "sha256": "30116143341331369c476d089a08fc022149bea8aecec3cad37226ba38a87b52",
+            "wasm_size_bytes": 806791
+          },
+          "builder-worker": {
+            "origin": "rustc-baseline",
+            "sha256": "fb2a3c79755d473d0ca89e4886e18c20ff13c80dad9080e7ef8dbe4f18c5b171",
+            "wasm_size_bytes": 199933
+          },
+          "capability-router": {
+            "origin": "rustc-baseline",
+            "sha256": "b49356d9c14444606cfcf386962127e8339108adeacf14f742fc9fbb1cfe4e88",
+            "wasm_size_bytes": 68934
+          },
+          "closure-evaluator": {
+            "origin": "rustc-baseline",
+            "sha256": "0f7fd202c6b0e18f26d26418a0099c78a1924eb4ff30256c21cb7a62083f9ded",
+            "wasm_size_bytes": 808435
+          },
+          "compiler-tool": {
+            "origin": "rustc-baseline",
+            "sha256": "1ef23da52d41c3e15e2435bf23eb0855048890e3e62313a5604180eec99f2bc4",
+            "wasm_size_bytes": 1886478
+          },
+          "continuity-service": {
+            "origin": "rustc-baseline",
+            "sha256": "b2cb9f2f7cb5e65f55bae5a8408e642e30269259036e7a2533f15f6317bd4a6c",
+            "wasm_size_bytes": 806851
+          },
+          "continuity-worker": {
+            "origin": "rustc-baseline",
+            "sha256": "89bb9b131122a06540fb313a8ffad1f4ed791624d3a7c024f6e68fccfed95bf8",
+            "wasm_size_bytes": 199980
+          },
+          "exchange-service": {
+            "origin": "rustc-baseline",
+            "sha256": "951ced93354b609195d350a15096215f8b6de83e80807375ba866e8747c79f2c",
+            "wasm_size_bytes": 492714
+          },
+          "factory-control": {
+            "origin": "rustc-baseline",
+            "sha256": "0830dc4936b5f9e66c72463d76b740ddaa544c370bbd0e8271e91954cd84d828",
+            "wasm_size_bytes": 541671
+          },
+          "factory-evolution": {
+            "origin": "rustc-baseline",
+            "sha256": "63a7063feae7b997ebf9b396a2e727fdfca2a9d7f769241c895ad67ec466aa51",
+            "wasm_size_bytes": 307681
+          },
+          "library-compressor": {
+            "origin": "rustc-baseline",
+            "sha256": "24d44cd43719ba4fe99e59199b78fe531fb1df6e7bbffe50709999ddba451886",
+            "wasm_size_bytes": 775351
+          },
+          "operations-service": {
+            "origin": "rustc-baseline",
+            "sha256": "cb91cec6e93e79977fa636e7612be3bd50743b00aa8292e02039cb86cf5ed5d3",
+            "wasm_size_bytes": 806851
+          },
+          "packager-worker": {
+            "origin": "rustc-baseline",
+            "sha256": "f56669f0d65a3b6beecf65122d854dd821116875ece8aaa23de38b7a2fb239fd",
+            "wasm_size_bytes": 199971
+          },
+          "packaging-service": {
+            "origin": "rustc-baseline",
+            "sha256": "199b3519d8cadc822f27cb100fb38d6ab4e98472e1aafc7eb22800b1e8f78719",
+            "wasm_size_bytes": 806839
+          },
+          "planner-worker": {
+            "origin": "rustc-baseline",
+            "sha256": "e0c9f50a7b8f04f5e86aca5ff620c362dd8d0c2689d5c45e1505c5a2401a1d7e",
+            "wasm_size_bytes": 202441
+          },
+          "review-service": {
+            "origin": "rustc-baseline",
+            "sha256": "a59ba054f36b61aae0c7e883706aa0fbbd1ece83287071f447d488468627db98",
+            "wasm_size_bytes": 806803
+          },
+          "reviewer-worker": {
+            "origin": "rustc-baseline",
+            "sha256": "d3b0b7bac0c4e07f22f1be27f7a2377a706642c8feb746aaf87356421090d975",
+            "wasm_size_bytes": 199944
+          },
+          "scheduling-service": {
+            "origin": "rustc-baseline",
+            "sha256": "4ba0194ffa052dc591acd61ecce13be363f36fc1fe70be134f8e7aa5fb4ceb20",
+            "wasm_size_bytes": 38080
+          },
+          "simplex-sentinel": {
+            "origin": "rustc-baseline",
+            "sha256": "90c98f04cd6c080629b5924eeb1e03b2d2bec8ecd1a6a32b542b55985c544eee",
+            "wasm_size_bytes": 309557
+          },
+          "state-migration": {
+            "origin": "rustc-baseline",
+            "sha256": "a6dffead2167652fafa135476f88bdb72475aae73e09edaacf0e3a0d5ab723d1",
+            "wasm_size_bytes": 103585
+          },
+          "supervisor-reducer": {
+            "origin": "rustc-baseline",
+            "sha256": "5319ff8193bb0cc0384e575af09b766bfea59f39aef55761a7e672dba637d739",
+            "wasm_size_bytes": 265507
+          },
+          "validation-service": {
+            "origin": "rustc-baseline",
+            "sha256": "8608891a23d2a1adb2c69129f033fe9dea6007b2bb3e55a62863e1ebf780116c",
+            "wasm_size_bytes": 807611
+          },
+          "validator-worker": {
+            "origin": "rustc-baseline",
+            "sha256": "cc5264394af5b4bb169aa33c82eeb3c804eb1ea9897c1cefbd73597e4e7f8832",
+            "wasm_size_bytes": 199980
+          },
+          "worker-router": {
+            "origin": "rustc-baseline",
+            "sha256": "7b6b069af8f5177b9bed18e04dc19a4a7c60d386d6dabb7f92656ffdfb341253",
+            "wasm_size_bytes": 159083
+          }
+        },
+        "replaced_zero_rustc_node_count": 0,
+        "replaced_zero_rustc_nodes_raw_wasm_bytes": 0,
+        "target_13_organs_raw_wasm_bytes": 4050769,
+        "total_25_nodes_raw_wasm_bytes": 11821214
+      },
+      "certification_kind": "root-v1",
+      "certification_sha256": null,
+      "delegation_generation": 0,
+      "external_http_transport_enabled": true,
+      "generation_id": "G0",
+      "graph_manifest_digest": "sha256:d12defbb3e3a6d8c4f0d2cf5d855c7417cab97890107d47fe8bb2cba7896a861",
+      "live_job": {
+        "durable_clock_wake_verified": true,
+        "durable_schedule_commit_verified": true,
+        "final_output_sha256": "f232b91964ab010f0701ad59a5ecdcc92c196ea0da71574d01574f2f6709741e",
+        "job_id": "job-sha256-7e1196e7dc265a170131648f833bb8697cdfb0e414289827bfa6728646b31a16",
+        "wall_time_us": 1811627
+      },
+      "newly_replaced_organs": [],
+      "substrate_profile_schema": "wasm-biotic.factory-substrate-profile.v3",
+      "wasmtime_fuel_profile": {
+        "durable_clock_wakes_observed": 1,
+        "durable_schedule_commits_observed": 1,
+        "final_pipeline_output_digest_hex": "9cd698382cf09e9067864b0537875d7d95658f508a5db8ab7314ce2a83540f40",
+        "per_worker_composed_wasm_bytes": {
+          "builder-worker": 1009732,
+          "continuity-worker": 1009849,
+          "packager-worker": 1009826,
+          "planner-worker": 1051439,
+          "reviewer-worker": 1009757,
+          "validator-worker": 1010609
+        },
+        "per_worker_wasmtime_fuel": {
+          "builder-worker": 872323,
+          "continuity-worker": 4138119,
+          "packager-worker": 3344616,
+          "planner-worker": 1472257,
+          "reviewer-worker": 1432041,
+          "validator-worker": 2233670
+        },
+        "total_composed_worker_wasm_bytes": 6101212,
+        "total_six_worker_wasmtime_fuel": 13493026
+      },
+      "zero_rustc_node_count": 0,
+      "zero_rustc_ratio_pct": 0.0
+    },
+    {
+      "byte_inventory": {
+        "active_node_count": 25,
+        "host_import_alias_count": 39,
+        "per_node": {
+          "admitted-tool-probe": {
+            "origin": "in-wasm-no-std-synthesized",
+            "sha256": "f524ea835cceafed9f52a13ec19e278b60fbeb09f714b732eb0b1ee1755005ca",
+            "wasm_size_bytes": 4982
+          },
+          "build-service": {
+            "origin": "rustc-baseline",
+            "sha256": "30116143341331369c476d089a08fc022149bea8aecec3cad37226ba38a87b52",
+            "wasm_size_bytes": 806791
+          },
+          "builder-worker": {
+            "origin": "rustc-baseline",
+            "sha256": "fb2a3c79755d473d0ca89e4886e18c20ff13c80dad9080e7ef8dbe4f18c5b171",
+            "wasm_size_bytes": 199933
+          },
+          "capability-router": {
+            "origin": "rustc-baseline",
+            "sha256": "b49356d9c14444606cfcf386962127e8339108adeacf14f742fc9fbb1cfe4e88",
+            "wasm_size_bytes": 68934
+          },
+          "closure-evaluator": {
+            "origin": "rustc-baseline",
+            "sha256": "0f7fd202c6b0e18f26d26418a0099c78a1924eb4ff30256c21cb7a62083f9ded",
+            "wasm_size_bytes": 808435
+          },
+          "compiler-tool": {
+            "origin": "rustc-baseline",
+            "sha256": "1ef23da52d41c3e15e2435bf23eb0855048890e3e62313a5604180eec99f2bc4",
+            "wasm_size_bytes": 1886478
+          },
+          "continuity-service": {
+            "origin": "rustc-baseline",
+            "sha256": "b2cb9f2f7cb5e65f55bae5a8408e642e30269259036e7a2533f15f6317bd4a6c",
+            "wasm_size_bytes": 806851
+          },
+          "continuity-worker": {
+            "origin": "rustc-baseline",
+            "sha256": "89bb9b131122a06540fb313a8ffad1f4ed791624d3a7c024f6e68fccfed95bf8",
+            "wasm_size_bytes": 199980
+          },
+          "exchange-service": {
+            "origin": "rustc-baseline",
+            "sha256": "951ced93354b609195d350a15096215f8b6de83e80807375ba866e8747c79f2c",
+            "wasm_size_bytes": 492714
+          },
+          "factory-control": {
+            "origin": "rustc-baseline",
+            "sha256": "0830dc4936b5f9e66c72463d76b740ddaa544c370bbd0e8271e91954cd84d828",
+            "wasm_size_bytes": 541671
+          },
+          "factory-evolution": {
+            "origin": "rustc-baseline",
+            "sha256": "63a7063feae7b997ebf9b396a2e727fdfca2a9d7f769241c895ad67ec466aa51",
+            "wasm_size_bytes": 307681
+          },
+          "library-compressor": {
+            "origin": "rustc-baseline",
+            "sha256": "24d44cd43719ba4fe99e59199b78fe531fb1df6e7bbffe50709999ddba451886",
+            "wasm_size_bytes": 775351
+          },
+          "operations-service": {
+            "origin": "rustc-baseline",
+            "sha256": "cb91cec6e93e79977fa636e7612be3bd50743b00aa8292e02039cb86cf5ed5d3",
+            "wasm_size_bytes": 806851
+          },
+          "packager-worker": {
+            "origin": "rustc-baseline",
+            "sha256": "f56669f0d65a3b6beecf65122d854dd821116875ece8aaa23de38b7a2fb239fd",
+            "wasm_size_bytes": 199971
+          },
+          "packaging-service": {
+            "origin": "rustc-baseline",
+            "sha256": "199b3519d8cadc822f27cb100fb38d6ab4e98472e1aafc7eb22800b1e8f78719",
+            "wasm_size_bytes": 806839
+          },
+          "planner-worker": {
+            "origin": "in-wasm-no-std-synthesized",
+            "sha256": "406ba3db1e11a36547732ce97beb4c55e0c63f1b9dc43ed62b2606031eeef92c",
+            "wasm_size_bytes": 21610
+          },
+          "review-service": {
+            "origin": "rustc-baseline",
+            "sha256": "a59ba054f36b61aae0c7e883706aa0fbbd1ece83287071f447d488468627db98",
+            "wasm_size_bytes": 806803
+          },
+          "reviewer-worker": {
+            "origin": "rustc-baseline",
+            "sha256": "d3b0b7bac0c4e07f22f1be27f7a2377a706642c8feb746aaf87356421090d975",
+            "wasm_size_bytes": 199944
+          },
+          "scheduling-service": {
+            "origin": "rustc-baseline",
+            "sha256": "4ba0194ffa052dc591acd61ecce13be363f36fc1fe70be134f8e7aa5fb4ceb20",
+            "wasm_size_bytes": 38080
+          },
+          "simplex-sentinel": {
+            "origin": "rustc-baseline",
+            "sha256": "90c98f04cd6c080629b5924eeb1e03b2d2bec8ecd1a6a32b542b55985c544eee",
+            "wasm_size_bytes": 309557
+          },
+          "state-migration": {
+            "origin": "rustc-baseline",
+            "sha256": "a6dffead2167652fafa135476f88bdb72475aae73e09edaacf0e3a0d5ab723d1",
+            "wasm_size_bytes": 103585
+          },
+          "supervisor-reducer": {
+            "origin": "rustc-baseline",
+            "sha256": "5319ff8193bb0cc0384e575af09b766bfea59f39aef55761a7e672dba637d739",
+            "wasm_size_bytes": 265507
+          },
+          "validation-service": {
+            "origin": "rustc-baseline",
+            "sha256": "8608891a23d2a1adb2c69129f033fe9dea6007b2bb3e55a62863e1ebf780116c",
+            "wasm_size_bytes": 807611
+          },
+          "validator-worker": {
+            "origin": "in-wasm-no-std-synthesized",
+            "sha256": "3c2638ac6f6055f65e5ec5a82f55f879f68621f792057ec3550c0d333f714d98",
+            "wasm_size_bytes": 21040
+          },
+          "worker-router": {
+            "origin": "rustc-baseline",
+            "sha256": "7b6b069af8f5177b9bed18e04dc19a4a7c60d386d6dabb7f92656ffdfb341253",
+            "wasm_size_bytes": 159083
+          }
+        },
+        "replaced_zero_rustc_node_count": 3,
+        "replaced_zero_rustc_nodes_raw_wasm_bytes": 47632,
+        "target_13_organs_raw_wasm_bytes": 3675837,
+        "total_25_nodes_raw_wasm_bytes": 11446282
+      },
+      "certification_kind": "delegated-v2",
+      "certification_sha256": "9b60b9352ed685ff64d6b9792f622a97e154e8545fe3db000fd01884d8a207dd",
+      "delegation_generation": 1,
+      "external_http_transport_enabled": true,
+      "generation_id": "G1",
+      "graph_manifest_digest": "sha256:e53ac65d03b047aae033ecc4440d10d393bdce4feae782799934d7233b379054",
+      "live_job": {
+        "durable_clock_wake_verified": true,
+        "durable_schedule_commit_verified": true,
+        "final_output_sha256": "df66995863becc453e74901cdc3c66c4b73466d38325f3b4366feb51d3651d61",
+        "job_id": "job-sha256-a336845933bdb76eabe32f4158cd0531db3b78d08156f491f2682ea068a26106",
+        "wall_time_us": 1878917
+      },
+      "newly_replaced_organs": [
+        "admitted-tool-probe",
+        "planner-worker",
+        "validator-worker"
+      ],
+      "substrate_profile_schema": "wasm-biotic.factory-substrate-profile.v3",
+      "wasmtime_fuel_profile": {
+        "durable_clock_wakes_observed": 1,
+        "durable_schedule_commits_observed": 1,
+        "final_pipeline_output_digest_hex": "1876ca4a9d19cf56d812d777174b8522a468c75d9e411162a9e37d3807165db6",
+        "per_worker_composed_wasm_bytes": {
+          "builder-worker": 1009732,
+          "continuity-worker": 1009849,
+          "packager-worker": 1009826,
+          "planner-worker": 870608,
+          "reviewer-worker": 1009757,
+          "validator-worker": 831669
+        },
+        "per_worker_wasmtime_fuel": {
+          "builder-worker": 872333,
+          "continuity-worker": 4138159,
+          "packager-worker": 3344476,
+          "planner-worker": 1819917,
+          "reviewer-worker": 1432291,
+          "validator-worker": 2492621
+        },
+        "total_composed_worker_wasm_bytes": 5741441,
+        "total_six_worker_wasmtime_fuel": 14099797
+      },
+      "zero_rustc_node_count": 3,
+      "zero_rustc_ratio_pct": 12.0
+    },
+    {
+      "byte_inventory": {
+        "active_node_count": 25,
+        "host_import_alias_count": 39,
+        "per_node": {
+          "admitted-tool-probe": {
+            "origin": "in-wasm-no-std-synthesized",
+            "sha256": "f524ea835cceafed9f52a13ec19e278b60fbeb09f714b732eb0b1ee1755005ca",
+            "wasm_size_bytes": 4982
+          },
+          "build-service": {
+            "origin": "rustc-baseline",
+            "sha256": "30116143341331369c476d089a08fc022149bea8aecec3cad37226ba38a87b52",
+            "wasm_size_bytes": 806791
+          },
+          "builder-worker": {
+            "origin": "in-wasm-no-std-synthesized",
+            "sha256": "f28248fd5906a0e2b8dc0dfdef9e110637b1a6e81f8e690d34f2301c54e5b900",
+            "wasm_size_bytes": 20923
+          },
+          "capability-router": {
+            "origin": "rustc-baseline",
+            "sha256": "b49356d9c14444606cfcf386962127e8339108adeacf14f742fc9fbb1cfe4e88",
+            "wasm_size_bytes": 68934
+          },
+          "closure-evaluator": {
+            "origin": "rustc-baseline",
+            "sha256": "0f7fd202c6b0e18f26d26418a0099c78a1924eb4ff30256c21cb7a62083f9ded",
+            "wasm_size_bytes": 808435
+          },
+          "compiler-tool": {
+            "origin": "rustc-baseline",
+            "sha256": "1ef23da52d41c3e15e2435bf23eb0855048890e3e62313a5604180eec99f2bc4",
+            "wasm_size_bytes": 1886478
+          },
+          "continuity-service": {
+            "origin": "rustc-baseline",
+            "sha256": "b2cb9f2f7cb5e65f55bae5a8408e642e30269259036e7a2533f15f6317bd4a6c",
+            "wasm_size_bytes": 806851
+          },
+          "continuity-worker": {
+            "origin": "in-wasm-no-std-synthesized",
+            "sha256": "fbb9a3094786928bf3254ea3f1fd476ff66ab88582f6139dac0ef35afd9cb0a8",
+            "wasm_size_bytes": 21024
+          },
+          "exchange-service": {
+            "origin": "rustc-baseline",
+            "sha256": "951ced93354b609195d350a15096215f8b6de83e80807375ba866e8747c79f2c",
+            "wasm_size_bytes": 492714
+          },
+          "factory-control": {
+            "origin": "rustc-baseline",
+            "sha256": "0830dc4936b5f9e66c72463d76b740ddaa544c370bbd0e8271e91954cd84d828",
+            "wasm_size_bytes": 541671
+          },
+          "factory-evolution": {
+            "origin": "rustc-baseline",
+            "sha256": "63a7063feae7b997ebf9b396a2e727fdfca2a9d7f769241c895ad67ec466aa51",
+            "wasm_size_bytes": 307681
+          },
+          "library-compressor": {
+            "origin": "rustc-baseline",
+            "sha256": "24d44cd43719ba4fe99e59199b78fe531fb1df6e7bbffe50709999ddba451886",
+            "wasm_size_bytes": 775351
+          },
+          "operations-service": {
+            "origin": "rustc-baseline",
+            "sha256": "cb91cec6e93e79977fa636e7612be3bd50743b00aa8292e02039cb86cf5ed5d3",
+            "wasm_size_bytes": 806851
+          },
+          "packager-worker": {
+            "origin": "in-wasm-no-std-synthesized",
+            "sha256": "2bc3f4b057d5de250bb80a2d0becabf8f881a34ca3271c8b3177d9a2de6dfb3d",
+            "wasm_size_bytes": 21009
+          },
+          "packaging-service": {
+            "origin": "rustc-baseline",
+            "sha256": "199b3519d8cadc822f27cb100fb38d6ab4e98472e1aafc7eb22800b1e8f78719",
+            "wasm_size_bytes": 806839
+          },
+          "planner-worker": {
+            "origin": "in-wasm-no-std-synthesized",
+            "sha256": "406ba3db1e11a36547732ce97beb4c55e0c63f1b9dc43ed62b2606031eeef92c",
+            "wasm_size_bytes": 21610
+          },
+          "review-service": {
+            "origin": "rustc-baseline",
+            "sha256": "a59ba054f36b61aae0c7e883706aa0fbbd1ece83287071f447d488468627db98",
+            "wasm_size_bytes": 806803
+          },
+          "reviewer-worker": {
+            "origin": "in-wasm-no-std-synthesized",
+            "sha256": "bff9667606fd6fd8f3f0e415031efef1dae4b3eea59b14e856fbafba33766227",
+            "wasm_size_bytes": 20922
+          },
+          "scheduling-service": {
+            "origin": "rustc-baseline",
+            "sha256": "4ba0194ffa052dc591acd61ecce13be363f36fc1fe70be134f8e7aa5fb4ceb20",
+            "wasm_size_bytes": 38080
+          },
+          "simplex-sentinel": {
+            "origin": "rustc-baseline",
+            "sha256": "90c98f04cd6c080629b5924eeb1e03b2d2bec8ecd1a6a32b542b55985c544eee",
+            "wasm_size_bytes": 309557
+          },
+          "state-migration": {
+            "origin": "rustc-baseline",
+            "sha256": "a6dffead2167652fafa135476f88bdb72475aae73e09edaacf0e3a0d5ab723d1",
+            "wasm_size_bytes": 103585
+          },
+          "supervisor-reducer": {
+            "origin": "rustc-baseline",
+            "sha256": "5319ff8193bb0cc0384e575af09b766bfea59f39aef55761a7e672dba637d739",
+            "wasm_size_bytes": 265507
+          },
+          "validation-service": {
+            "origin": "rustc-baseline",
+            "sha256": "8608891a23d2a1adb2c69129f033fe9dea6007b2bb3e55a62863e1ebf780116c",
+            "wasm_size_bytes": 807611
+          },
+          "validator-worker": {
+            "origin": "in-wasm-no-std-synthesized",
+            "sha256": "3c2638ac6f6055f65e5ec5a82f55f879f68621f792057ec3550c0d333f714d98",
+            "wasm_size_bytes": 21040
+          },
+          "worker-router": {
+            "origin": "rustc-baseline",
+            "sha256": "7b6b069af8f5177b9bed18e04dc19a4a7c60d386d6dabb7f92656ffdfb341253",
+            "wasm_size_bytes": 159083
+          }
+        },
+        "replaced_zero_rustc_node_count": 7,
+        "replaced_zero_rustc_nodes_raw_wasm_bytes": 131510,
+        "target_13_organs_raw_wasm_bytes": 2959887,
+        "total_25_nodes_raw_wasm_bytes": 10730332
+      },
+      "certification_kind": "delegated-v2",
+      "certification_sha256": "a307530e3bde074b5ed935e8515f2d533be0d192e305dd2712e4a1a3ca96d346",
+      "delegation_generation": 2,
+      "external_http_transport_enabled": true,
+      "generation_id": "G2",
+      "graph_manifest_digest": "sha256:408087f7690d8c1a1d7a24b80b9be2d1cde0b653f8fcb9f441ba283ed9ea69a9",
+      "live_job": {
+        "durable_clock_wake_verified": true,
+        "durable_schedule_commit_verified": true,
+        "final_output_sha256": "6018e2cdd4695ba2b18ced82c954b1281197e462b161ba5fd25ea5503682a6a5",
+        "job_id": "job-sha256-c34828154bc038b2397494b2cbd009cebd41f5971464440bca66ee04f8cdf266",
+        "wall_time_us": 1814074
+      },
+      "newly_replaced_organs": [
+        "builder-worker",
+        "continuity-worker",
+        "packager-worker",
+        "reviewer-worker"
+      ],
+      "substrate_profile_schema": "wasm-biotic.factory-substrate-profile.v3",
+      "wasmtime_fuel_profile": {
+        "durable_clock_wakes_observed": 1,
+        "durable_schedule_commits_observed": 1,
+        "final_pipeline_output_digest_hex": "9075921c6c03cfcc20dc1d0112fa0ea9d56c748c35fd01e476d139145315d531",
+        "per_worker_composed_wasm_bytes": {
+          "builder-worker": 830722,
+          "continuity-worker": 830893,
+          "packager-worker": 830864,
+          "planner-worker": 870608,
+          "reviewer-worker": 830735,
+          "validator-worker": 831669
+        },
+        "per_worker_wasmtime_fuel": {
+          "builder-worker": 1100299,
+          "continuity-worker": 4406607,
+          "packager-worker": 3600445,
+          "planner-worker": 1819917,
+          "reviewer-worker": 1660968,
+          "validator-worker": 2492411
+        },
+        "total_composed_worker_wasm_bytes": 5025491,
+        "total_six_worker_wasmtime_fuel": 15080647
+      },
+      "zero_rustc_node_count": 7,
+      "zero_rustc_ratio_pct": 28.0
+    },
+    {
+      "byte_inventory": {
+        "active_node_count": 25,
+        "host_import_alias_count": 39,
+        "per_node": {
+          "admitted-tool-probe": {
+            "origin": "in-wasm-no-std-synthesized",
+            "sha256": "f524ea835cceafed9f52a13ec19e278b60fbeb09f714b732eb0b1ee1755005ca",
+            "wasm_size_bytes": 4982
+          },
+          "build-service": {
+            "origin": "in-wasm-no-std-synthesized",
+            "sha256": "8a0e4f134bf7bdae8aa55d7d396c3b14a8a0cada0300b1625f76825a6a498479",
+            "wasm_size_bytes": 14627
+          },
+          "builder-worker": {
+            "origin": "in-wasm-no-std-synthesized",
+            "sha256": "f28248fd5906a0e2b8dc0dfdef9e110637b1a6e81f8e690d34f2301c54e5b900",
+            "wasm_size_bytes": 20923
+          },
+          "capability-router": {
+            "origin": "rustc-baseline",
+            "sha256": "b49356d9c14444606cfcf386962127e8339108adeacf14f742fc9fbb1cfe4e88",
+            "wasm_size_bytes": 68934
+          },
+          "closure-evaluator": {
+            "origin": "rustc-baseline",
+            "sha256": "0f7fd202c6b0e18f26d26418a0099c78a1924eb4ff30256c21cb7a62083f9ded",
+            "wasm_size_bytes": 808435
+          },
+          "compiler-tool": {
+            "origin": "rustc-baseline",
+            "sha256": "1ef23da52d41c3e15e2435bf23eb0855048890e3e62313a5604180eec99f2bc4",
+            "wasm_size_bytes": 1886478
+          },
+          "continuity-service": {
+            "origin": "rustc-baseline",
+            "sha256": "b2cb9f2f7cb5e65f55bae5a8408e642e30269259036e7a2533f15f6317bd4a6c",
+            "wasm_size_bytes": 806851
+          },
+          "continuity-worker": {
+            "origin": "in-wasm-no-std-synthesized",
+            "sha256": "fbb9a3094786928bf3254ea3f1fd476ff66ab88582f6139dac0ef35afd9cb0a8",
+            "wasm_size_bytes": 21024
+          },
+          "exchange-service": {
+            "origin": "rustc-baseline",
+            "sha256": "951ced93354b609195d350a15096215f8b6de83e80807375ba866e8747c79f2c",
+            "wasm_size_bytes": 492714
+          },
+          "factory-control": {
+            "origin": "rustc-baseline",
+            "sha256": "0830dc4936b5f9e66c72463d76b740ddaa544c370bbd0e8271e91954cd84d828",
+            "wasm_size_bytes": 541671
+          },
+          "factory-evolution": {
+            "origin": "rustc-baseline",
+            "sha256": "63a7063feae7b997ebf9b396a2e727fdfca2a9d7f769241c895ad67ec466aa51",
+            "wasm_size_bytes": 307681
+          },
+          "library-compressor": {
+            "origin": "rustc-baseline",
+            "sha256": "24d44cd43719ba4fe99e59199b78fe531fb1df6e7bbffe50709999ddba451886",
+            "wasm_size_bytes": 775351
+          },
+          "operations-service": {
+            "origin": "rustc-baseline",
+            "sha256": "cb91cec6e93e79977fa636e7612be3bd50743b00aa8292e02039cb86cf5ed5d3",
+            "wasm_size_bytes": 806851
+          },
+          "packager-worker": {
+            "origin": "in-wasm-no-std-synthesized",
+            "sha256": "2bc3f4b057d5de250bb80a2d0becabf8f881a34ca3271c8b3177d9a2de6dfb3d",
+            "wasm_size_bytes": 21009
+          },
+          "packaging-service": {
+            "origin": "rustc-baseline",
+            "sha256": "199b3519d8cadc822f27cb100fb38d6ab4e98472e1aafc7eb22800b1e8f78719",
+            "wasm_size_bytes": 806839
+          },
+          "planner-worker": {
+            "origin": "in-wasm-no-std-synthesized",
+            "sha256": "406ba3db1e11a36547732ce97beb4c55e0c63f1b9dc43ed62b2606031eeef92c",
+            "wasm_size_bytes": 21610
+          },
+          "review-service": {
+            "origin": "in-wasm-no-std-synthesized",
+            "sha256": "2dcbccd30d9d1be0c05b1aa77a3142e5ba182342a6027c34f259b32467a01015",
+            "wasm_size_bytes": 14356
+          },
+          "reviewer-worker": {
+            "origin": "in-wasm-no-std-synthesized",
+            "sha256": "bff9667606fd6fd8f3f0e415031efef1dae4b3eea59b14e856fbafba33766227",
+            "wasm_size_bytes": 20922
+          },
+          "scheduling-service": {
+            "origin": "in-wasm-no-std-synthesized",
+            "sha256": "973d606a9f424e897f80ae101eeade2d1e507988c035e6a5f5eabd5a01afb41a",
+            "wasm_size_bytes": 13910
+          },
+          "simplex-sentinel": {
+            "origin": "rustc-baseline",
+            "sha256": "90c98f04cd6c080629b5924eeb1e03b2d2bec8ecd1a6a32b542b55985c544eee",
+            "wasm_size_bytes": 309557
+          },
+          "state-migration": {
+            "origin": "rustc-baseline",
+            "sha256": "a6dffead2167652fafa135476f88bdb72475aae73e09edaacf0e3a0d5ab723d1",
+            "wasm_size_bytes": 103585
+          },
+          "supervisor-reducer": {
+            "origin": "rustc-baseline",
+            "sha256": "5319ff8193bb0cc0384e575af09b766bfea59f39aef55761a7e672dba637d739",
+            "wasm_size_bytes": 265507
+          },
+          "validation-service": {
+            "origin": "in-wasm-no-std-synthesized",
+            "sha256": "614139b68044a379404ae640f14bbc33b2b21d44bf85e122ff7f0f618c564d6d",
+            "wasm_size_bytes": 14688
+          },
+          "validator-worker": {
+            "origin": "in-wasm-no-std-synthesized",
+            "sha256": "3c2638ac6f6055f65e5ec5a82f55f879f68621f792057ec3550c0d333f714d98",
+            "wasm_size_bytes": 21040
+          },
+          "worker-router": {
+            "origin": "rustc-baseline",
+            "sha256": "7b6b069af8f5177b9bed18e04dc19a4a7c60d386d6dabb7f92656ffdfb341253",
+            "wasm_size_bytes": 159083
+          }
+        },
+        "replaced_zero_rustc_node_count": 11,
+        "replaced_zero_rustc_nodes_raw_wasm_bytes": 189091,
+        "target_13_organs_raw_wasm_bytes": 558183,
+        "total_25_nodes_raw_wasm_bytes": 8328628
+      },
+      "certification_kind": "delegated-v2",
+      "certification_sha256": "b4598b634f7b823688564a296003517c05ecd2e89cb1c788fa6972571c78ab13",
+      "delegation_generation": 3,
+      "external_http_transport_enabled": true,
+      "generation_id": "G3",
+      "graph_manifest_digest": "sha256:7a446a29a9234a6819b72cc92fb0286bb2697923a0665b5e5bc2a9755c7412c3",
+      "live_job": {
+        "durable_clock_wake_verified": true,
+        "durable_schedule_commit_verified": true,
+        "final_output_sha256": "67fb6085ce38ec2aebd304ccc157be619fc12a5f93cefcc191ddb70f829e63bf",
+        "job_id": "job-sha256-b4cf674fa8bfb18ee933ac661648778778ffa179350c1efb528348eb3de4acff",
+        "wall_time_us": 1758792
+      },
+      "newly_replaced_organs": [
+        "build-service",
+        "review-service",
+        "scheduling-service",
+        "validation-service"
+      ],
+      "substrate_profile_schema": "wasm-biotic.factory-substrate-profile.v3",
+      "wasmtime_fuel_profile": {
+        "durable_clock_wakes_observed": 1,
+        "durable_schedule_commits_observed": 1,
+        "final_pipeline_output_digest_hex": "30799c5444736d97bcf7f3a47f3cbf647249ba1626b78678b6109ed719fab823",
+        "per_worker_composed_wasm_bytes": {
+          "builder-worker": 38557,
+          "continuity-worker": 830893,
+          "packager-worker": 830864,
+          "planner-worker": 54272,
+          "reviewer-worker": 38287,
+          "validator-worker": 38745
+        },
+        "per_worker_wasmtime_fuel": {
+          "builder-worker": 1043192,
+          "continuity-worker": 4406467,
+          "packager-worker": 3600435,
+          "planner-worker": 1788374,
+          "reviewer-worker": 1533169,
+          "validator-worker": 2308535
+        },
+        "total_composed_worker_wasm_bytes": 1831618,
+        "total_six_worker_wasmtime_fuel": 14680172
+      },
+      "zero_rustc_node_count": 11,
+      "zero_rustc_ratio_pct": 44.0
+    },
+    {
+      "byte_inventory": {
+        "active_node_count": 25,
+        "host_import_alias_count": 39,
+        "per_node": {
+          "admitted-tool-probe": {
+            "origin": "in-wasm-no-std-synthesized",
+            "sha256": "f524ea835cceafed9f52a13ec19e278b60fbeb09f714b732eb0b1ee1755005ca",
+            "wasm_size_bytes": 4982
+          },
+          "build-service": {
+            "origin": "in-wasm-no-std-synthesized",
+            "sha256": "8a0e4f134bf7bdae8aa55d7d396c3b14a8a0cada0300b1625f76825a6a498479",
+            "wasm_size_bytes": 14627
+          },
+          "builder-worker": {
+            "origin": "in-wasm-no-std-synthesized",
+            "sha256": "f28248fd5906a0e2b8dc0dfdef9e110637b1a6e81f8e690d34f2301c54e5b900",
+            "wasm_size_bytes": 20923
+          },
+          "capability-router": {
+            "origin": "rustc-baseline",
+            "sha256": "b49356d9c14444606cfcf386962127e8339108adeacf14f742fc9fbb1cfe4e88",
+            "wasm_size_bytes": 68934
+          },
+          "closure-evaluator": {
+            "origin": "rustc-baseline",
+            "sha256": "0f7fd202c6b0e18f26d26418a0099c78a1924eb4ff30256c21cb7a62083f9ded",
+            "wasm_size_bytes": 808435
+          },
+          "compiler-tool": {
+            "origin": "rustc-baseline",
+            "sha256": "1ef23da52d41c3e15e2435bf23eb0855048890e3e62313a5604180eec99f2bc4",
+            "wasm_size_bytes": 1886478
+          },
+          "continuity-service": {
+            "origin": "rustc-baseline",
+            "sha256": "b2cb9f2f7cb5e65f55bae5a8408e642e30269259036e7a2533f15f6317bd4a6c",
+            "wasm_size_bytes": 806851
+          },
+          "continuity-worker": {
+            "origin": "in-wasm-no-std-synthesized",
+            "sha256": "fbb9a3094786928bf3254ea3f1fd476ff66ab88582f6139dac0ef35afd9cb0a8",
+            "wasm_size_bytes": 21024
+          },
+          "exchange-service": {
+            "origin": "rustc-baseline",
+            "sha256": "951ced93354b609195d350a15096215f8b6de83e80807375ba866e8747c79f2c",
+            "wasm_size_bytes": 492714
+          },
+          "factory-control": {
+            "origin": "rustc-baseline",
+            "sha256": "0830dc4936b5f9e66c72463d76b740ddaa544c370bbd0e8271e91954cd84d828",
+            "wasm_size_bytes": 541671
+          },
+          "factory-evolution": {
+            "origin": "rustc-baseline",
+            "sha256": "63a7063feae7b997ebf9b396a2e727fdfca2a9d7f769241c895ad67ec466aa51",
+            "wasm_size_bytes": 307681
+          },
+          "library-compressor": {
+            "origin": "rustc-baseline",
+            "sha256": "24d44cd43719ba4fe99e59199b78fe531fb1df6e7bbffe50709999ddba451886",
+            "wasm_size_bytes": 775351
+          },
+          "operations-service": {
+            "origin": "rustc-baseline",
+            "sha256": "cb91cec6e93e79977fa636e7612be3bd50743b00aa8292e02039cb86cf5ed5d3",
+            "wasm_size_bytes": 806851
+          },
+          "packager-worker": {
+            "origin": "in-wasm-no-std-synthesized",
+            "sha256": "2bc3f4b057d5de250bb80a2d0becabf8f881a34ca3271c8b3177d9a2de6dfb3d",
+            "wasm_size_bytes": 21009
+          },
+          "packaging-service": {
+            "origin": "rustc-baseline",
+            "sha256": "199b3519d8cadc822f27cb100fb38d6ab4e98472e1aafc7eb22800b1e8f78719",
+            "wasm_size_bytes": 806839
+          },
+          "planner-worker": {
+            "origin": "in-wasm-no-std-synthesized",
+            "sha256": "406ba3db1e11a36547732ce97beb4c55e0c63f1b9dc43ed62b2606031eeef92c",
+            "wasm_size_bytes": 21610
+          },
+          "review-service": {
+            "origin": "in-wasm-no-std-synthesized",
+            "sha256": "2dcbccd30d9d1be0c05b1aa77a3142e5ba182342a6027c34f259b32467a01015",
+            "wasm_size_bytes": 14356
+          },
+          "reviewer-worker": {
+            "origin": "in-wasm-no-std-synthesized",
+            "sha256": "bff9667606fd6fd8f3f0e415031efef1dae4b3eea59b14e856fbafba33766227",
+            "wasm_size_bytes": 20922
+          },
+          "scheduling-service": {
+            "origin": "in-wasm-no-std-synthesized",
+            "sha256": "973d606a9f424e897f80ae101eeade2d1e507988c035e6a5f5eabd5a01afb41a",
+            "wasm_size_bytes": 13910
+          },
+          "simplex-sentinel": {
+            "origin": "rustc-baseline",
+            "sha256": "90c98f04cd6c080629b5924eeb1e03b2d2bec8ecd1a6a32b542b55985c544eee",
+            "wasm_size_bytes": 309557
+          },
+          "state-migration": {
+            "origin": "in-wasm-no-std-synthesized",
+            "sha256": "d447cce92e3b9ef2e2141206a153322effc9752375397f0ad5f1ee2c4d952899",
+            "wasm_size_bytes": 102289
+          },
+          "supervisor-reducer": {
+            "origin": "in-wasm-no-std-synthesized",
+            "sha256": "4c220371d1651a769dceabfdbbac9782201fe118a2ceb9162efc284aa67b4f30",
+            "wasm_size_bytes": 248116
+          },
+          "validation-service": {
+            "origin": "in-wasm-no-std-synthesized",
+            "sha256": "614139b68044a379404ae640f14bbc33b2b21d44bf85e122ff7f0f618c564d6d",
+            "wasm_size_bytes": 14688
+          },
+          "validator-worker": {
+            "origin": "in-wasm-no-std-synthesized",
+            "sha256": "3c2638ac6f6055f65e5ec5a82f55f879f68621f792057ec3550c0d333f714d98",
+            "wasm_size_bytes": 21040
+          },
+          "worker-router": {
+            "origin": "rustc-baseline",
+            "sha256": "7b6b069af8f5177b9bed18e04dc19a4a7c60d386d6dabb7f92656ffdfb341253",
+            "wasm_size_bytes": 159083
+          }
+        },
+        "replaced_zero_rustc_node_count": 13,
+        "replaced_zero_rustc_nodes_raw_wasm_bytes": 539496,
+        "target_13_organs_raw_wasm_bytes": 539496,
+        "total_25_nodes_raw_wasm_bytes": 8309941
+      },
+      "certification_kind": "delegated-v2",
+      "certification_sha256": "354b8bff2448bbbf31ffc65fe93dae89eaf2d1a27eb949f8584216434bc6d0b9",
+      "delegation_generation": 5,
+      "external_http_transport_enabled": true,
+      "generation_id": "G5",
+      "graph_manifest_digest": "sha256:805b21c0a73e38beaa218010887ebdcb6c5c3f69e3fe4265656bab5a3e70f3fe",
+      "live_job": {
+        "durable_clock_wake_verified": true,
+        "durable_schedule_commit_verified": true,
+        "final_output_sha256": "8dd9350a2b0ec7c2b320336f5d0664deece06c43fcb462afd18e93003330176a",
+        "job_id": "job-sha256-e78bd2a5f02833392a61cfa8925c6536977567f8ff3ff3742e330f3d2692c5e8",
+        "wall_time_us": 1891867
+      },
+      "newly_replaced_organs": [
+        "state-migration",
+        "supervisor-reducer"
+      ],
+      "substrate_profile_schema": "wasm-biotic.factory-substrate-profile.v3",
+      "wasmtime_fuel_profile": {
+        "durable_clock_wakes_observed": 1,
+        "durable_schedule_commits_observed": 1,
+        "final_pipeline_output_digest_hex": "30799c5444736d97bcf7f3a47f3cbf647249ba1626b78678b6109ed719fab823",
+        "per_worker_composed_wasm_bytes": {
+          "builder-worker": 38557,
+          "continuity-worker": 830893,
+          "packager-worker": 830864,
+          "planner-worker": 54272,
+          "reviewer-worker": 38287,
+          "validator-worker": 38745
+        },
+        "per_worker_wasmtime_fuel": {
+          "builder-worker": 1043192,
+          "continuity-worker": 4406467,
+          "packager-worker": 3600435,
+          "planner-worker": 1788374,
+          "reviewer-worker": 1533169,
+          "validator-worker": 2308535
+        },
+        "total_composed_worker_wasm_bytes": 1831618,
+        "total_six_worker_wasmtime_fuel": 14680172
+      },
+      "zero_rustc_node_count": 13,
+      "zero_rustc_ratio_pct": 52.0
+    },
+    {
+      "byte_inventory": {
+        "active_node_count": 25,
+        "host_import_alias_count": 39,
+        "per_node": {
+          "admitted-tool-probe": {
+            "origin": "in-wasm-no-std-synthesized",
+            "sha256": "f524ea835cceafed9f52a13ec19e278b60fbeb09f714b732eb0b1ee1755005ca",
+            "wasm_size_bytes": 4982
+          },
+          "build-service": {
+            "origin": "in-wasm-no-std-synthesized",
+            "sha256": "8a0e4f134bf7bdae8aa55d7d396c3b14a8a0cada0300b1625f76825a6a498479",
+            "wasm_size_bytes": 14627
+          },
+          "builder-worker": {
+            "origin": "in-wasm-no-std-synthesized",
+            "sha256": "f28248fd5906a0e2b8dc0dfdef9e110637b1a6e81f8e690d34f2301c54e5b900",
+            "wasm_size_bytes": 20923
+          },
+          "capability-router": {
+            "origin": "rustc-baseline",
+            "sha256": "b49356d9c14444606cfcf386962127e8339108adeacf14f742fc9fbb1cfe4e88",
+            "wasm_size_bytes": 68934
+          },
+          "closure-evaluator": {
+            "origin": "rustc-baseline",
+            "sha256": "0f7fd202c6b0e18f26d26418a0099c78a1924eb4ff30256c21cb7a62083f9ded",
+            "wasm_size_bytes": 808435
+          },
+          "compiler-tool": {
+            "origin": "rustc-baseline",
+            "sha256": "1ef23da52d41c3e15e2435bf23eb0855048890e3e62313a5604180eec99f2bc4",
+            "wasm_size_bytes": 1886478
+          },
+          "continuity-service": {
+            "origin": "rustc-baseline",
+            "sha256": "b2cb9f2f7cb5e65f55bae5a8408e642e30269259036e7a2533f15f6317bd4a6c",
+            "wasm_size_bytes": 806851
+          },
+          "continuity-worker": {
+            "origin": "in-wasm-no-std-synthesized",
+            "sha256": "fbb9a3094786928bf3254ea3f1fd476ff66ab88582f6139dac0ef35afd9cb0a8",
+            "wasm_size_bytes": 21024
+          },
+          "exchange-service": {
+            "origin": "rustc-baseline",
+            "sha256": "951ced93354b609195d350a15096215f8b6de83e80807375ba866e8747c79f2c",
+            "wasm_size_bytes": 492714
+          },
+          "factory-control": {
+            "origin": "rustc-baseline",
+            "sha256": "0830dc4936b5f9e66c72463d76b740ddaa544c370bbd0e8271e91954cd84d828",
+            "wasm_size_bytes": 541671
+          },
+          "factory-evolution": {
+            "origin": "rustc-baseline",
+            "sha256": "63a7063feae7b997ebf9b396a2e727fdfca2a9d7f769241c895ad67ec466aa51",
+            "wasm_size_bytes": 307681
+          },
+          "library-compressor": {
+            "origin": "rustc-baseline",
+            "sha256": "24d44cd43719ba4fe99e59199b78fe531fb1df6e7bbffe50709999ddba451886",
+            "wasm_size_bytes": 775351
+          },
+          "operations-service": {
+            "origin": "rustc-baseline",
+            "sha256": "cb91cec6e93e79977fa636e7612be3bd50743b00aa8292e02039cb86cf5ed5d3",
+            "wasm_size_bytes": 806851
+          },
+          "packager-worker": {
+            "origin": "in-wasm-no-std-synthesized",
+            "sha256": "2bc3f4b057d5de250bb80a2d0becabf8f881a34ca3271c8b3177d9a2de6dfb3d",
+            "wasm_size_bytes": 21009
+          },
+          "packaging-service": {
+            "origin": "rustc-baseline",
+            "sha256": "199b3519d8cadc822f27cb100fb38d6ab4e98472e1aafc7eb22800b1e8f78719",
+            "wasm_size_bytes": 806839
+          },
+          "planner-worker": {
+            "origin": "in-wasm-no-std-synthesized",
+            "sha256": "406ba3db1e11a36547732ce97beb4c55e0c63f1b9dc43ed62b2606031eeef92c",
+            "wasm_size_bytes": 21610
+          },
+          "review-service": {
+            "origin": "in-wasm-no-std-synthesized",
+            "sha256": "2dcbccd30d9d1be0c05b1aa77a3142e5ba182342a6027c34f259b32467a01015",
+            "wasm_size_bytes": 14356
+          },
+          "reviewer-worker": {
+            "origin": "in-wasm-no-std-synthesized",
+            "sha256": "bff9667606fd6fd8f3f0e415031efef1dae4b3eea59b14e856fbafba33766227",
+            "wasm_size_bytes": 20922
+          },
+          "scheduling-service": {
+            "origin": "in-wasm-no-std-synthesized",
+            "sha256": "973d606a9f424e897f80ae101eeade2d1e507988c035e6a5f5eabd5a01afb41a",
+            "wasm_size_bytes": 13910
+          },
+          "simplex-sentinel": {
+            "origin": "rustc-baseline",
+            "sha256": "90c98f04cd6c080629b5924eeb1e03b2d2bec8ecd1a6a32b542b55985c544eee",
+            "wasm_size_bytes": 309557
+          },
+          "state-migration": {
+            "origin": "in-wasm-no-std-synthesized",
+            "sha256": "d447cce92e3b9ef2e2141206a153322effc9752375397f0ad5f1ee2c4d952899",
+            "wasm_size_bytes": 102289
+          },
+          "supervisor-reducer": {
+            "origin": "in-wasm-no-std-synthesized",
+            "sha256": "4c220371d1651a769dceabfdbbac9782201fe118a2ceb9162efc284aa67b4f30",
+            "wasm_size_bytes": 248116
+          },
+          "validation-service": {
+            "origin": "in-wasm-no-std-synthesized",
+            "sha256": "614139b68044a379404ae640f14bbc33b2b21d44bf85e122ff7f0f618c564d6d",
+            "wasm_size_bytes": 14688
+          },
+          "validator-worker": {
+            "origin": "in-wasm-no-std-synthesized",
+            "sha256": "3c2638ac6f6055f65e5ec5a82f55f879f68621f792057ec3550c0d333f714d98",
+            "wasm_size_bytes": 21040
+          },
+          "worker-router": {
+            "origin": "rustc-baseline",
+            "sha256": "7b6b069af8f5177b9bed18e04dc19a4a7c60d386d6dabb7f92656ffdfb341253",
+            "wasm_size_bytes": 159083
+          }
+        },
+        "replaced_zero_rustc_node_count": 13,
+        "replaced_zero_rustc_nodes_raw_wasm_bytes": 539496,
+        "target_13_organs_raw_wasm_bytes": 539496,
+        "total_25_nodes_raw_wasm_bytes": 8309941
+      },
+      "certification_kind": "delegated-v2",
+      "certification_sha256": "e9ed6ba79a46d9030ce3287d19e1e732b07695b0de174a418a2dc7ba894ebc1a",
+      "delegation_generation": 6,
+      "external_http_transport_enabled": false,
+      "generation_id": "G6",
+      "graph_manifest_digest": "sha256:a705f817ea4d54bd775902cefb5c66d4c8693a528238120b3c5e12141b57e05f",
+      "live_job": {
+        "durable_clock_wake_verified": true,
+        "durable_schedule_commit_verified": true,
+        "final_output_sha256": "58bea713f8630edbb9c25253fa95e7c7d35ffea692b49d50c2a38239c362b810",
+        "job_id": "job-sha256-c9cf6b2a9c16a295f3ad4a88bc55a82c25f4848f809a2c60cbfd84ebf874a8e0",
+        "wall_time_us": 1886314
+      },
+      "newly_replaced_organs": [],
+      "substrate_profile_schema": "wasm-biotic.factory-substrate-profile.v2",
+      "wasmtime_fuel_profile": {
+        "durable_clock_wakes_observed": 1,
+        "durable_schedule_commits_observed": 1,
+        "final_pipeline_output_digest_hex": "30799c5444736d97bcf7f3a47f3cbf647249ba1626b78678b6109ed719fab823",
+        "per_worker_composed_wasm_bytes": {
+          "builder-worker": 38557,
+          "continuity-worker": 830893,
+          "packager-worker": 830864,
+          "planner-worker": 54272,
+          "reviewer-worker": 38287,
+          "validator-worker": 38745
+        },
+        "per_worker_wasmtime_fuel": {
+          "builder-worker": 1043192,
+          "continuity-worker": 4406467,
+          "packager-worker": 3600435,
+          "planner-worker": 1788374,
+          "reviewer-worker": 1533169,
+          "validator-worker": 2308535
+        },
+        "total_composed_worker_wasm_bytes": 1831618,
+        "total_six_worker_wasmtime_fuel": 14680172
+      },
+      "zero_rustc_node_count": 13,
+      "zero_rustc_ratio_pct": 52.0
+    }
+  ],
+  "independent_substrate_verified_g0_to_g6": true,
+  "native_tcb_inventory_digest": "sha256:17da2604559b1443d00f2ce3cb50aafb12784e99a9f971e43a416955b1c4bf7d",
+  "rustc_invocations_during_organ_synthesis": 0,
+  "schema": "wasm-biotic.r22-ship-of-theseus-lineage.v1",
+  "secret_or_holdout_bytes_leaked": false,
+  "synthesized_13_organ_surfaces": {
+    "admitted-tool-probe": {
+      "exports": [
+        "wasm-biotic:factory/component-task@0.1.0"
+      ],
+      "g0_rustc_sha256": "7766791b63a1e8b721f8bd1ebd27773dedbdc80061d8cffe01ef96917728d242",
+      "g0_rustc_wasm_bytes": 20143,
+      "g6_synthesized_sha256": "f524ea835cceafed9f52a13ec19e278b60fbeb09f714b732eb0b1ee1755005ca",
+      "g6_synthesized_wasm_bytes": 4982,
+      "imports": [
+        "wasm-biotic:factory/blob-store@0.1.0"
+      ],
+      "shrinkage_pct": 75.27
+    },
+    "build-service": {
+      "exports": [
+        "wasm-biotic:factory/build-service@0.1.0"
+      ],
+      "g0_rustc_sha256": "30116143341331369c476d089a08fc022149bea8aecec3cad37226ba38a87b52",
+      "g0_rustc_wasm_bytes": 806791,
+      "g6_synthesized_sha256": "8a0e4f134bf7bdae8aa55d7d396c3b14a8a0cada0300b1625f76825a6a498479",
+      "g6_synthesized_wasm_bytes": 14627,
+      "imports": [
+        "wasm-biotic:factory/blob-store@0.1.0"
+      ],
+      "shrinkage_pct": 98.19
+    },
+    "builder-worker": {
+      "exports": [
+        "wasm-biotic:factory/component-task@0.1.0",
+        "wasm-biotic:factory/worker-workflow@0.1.0"
+      ],
+      "g0_rustc_sha256": "fb2a3c79755d473d0ca89e4886e18c20ff13c80dad9080e7ef8dbe4f18c5b171",
+      "g0_rustc_wasm_bytes": 199933,
+      "g6_synthesized_sha256": "f28248fd5906a0e2b8dc0dfdef9e110637b1a6e81f8e690d34f2301c54e5b900",
+      "g6_synthesized_wasm_bytes": 20923,
+      "imports": [
+        "wasm-biotic:factory/blob-store@0.1.0",
+        "wasm-biotic:factory/build-service@0.1.0"
+      ],
+      "shrinkage_pct": 89.53
+    },
+    "continuity-worker": {
+      "exports": [
+        "wasm-biotic:factory/component-task@0.1.0",
+        "wasm-biotic:factory/worker-workflow@0.1.0"
+      ],
+      "g0_rustc_sha256": "89bb9b131122a06540fb313a8ffad1f4ed791624d3a7c024f6e68fccfed95bf8",
+      "g0_rustc_wasm_bytes": 199980,
+      "g6_synthesized_sha256": "fbb9a3094786928bf3254ea3f1fd476ff66ab88582f6139dac0ef35afd9cb0a8",
+      "g6_synthesized_wasm_bytes": 21024,
+      "imports": [
+        "wasm-biotic:factory/blob-store@0.1.0",
+        "wasm-biotic:factory/continuity-service@0.1.0"
+      ],
+      "shrinkage_pct": 89.49
+    },
+    "packager-worker": {
+      "exports": [
+        "wasm-biotic:factory/component-task@0.1.0",
+        "wasm-biotic:factory/worker-workflow@0.1.0"
+      ],
+      "g0_rustc_sha256": "f56669f0d65a3b6beecf65122d854dd821116875ece8aaa23de38b7a2fb239fd",
+      "g0_rustc_wasm_bytes": 199971,
+      "g6_synthesized_sha256": "2bc3f4b057d5de250bb80a2d0becabf8f881a34ca3271c8b3177d9a2de6dfb3d",
+      "g6_synthesized_wasm_bytes": 21009,
+      "imports": [
+        "wasm-biotic:factory/blob-store@0.1.0",
+        "wasm-biotic:factory/packaging-service@0.1.0"
+      ],
+      "shrinkage_pct": 89.49
+    },
+    "planner-worker": {
+      "exports": [
+        "wasm-biotic:factory/component-task@0.1.0",
+        "wasm-biotic:factory/worker-workflow@0.1.0"
+      ],
+      "g0_rustc_sha256": "e0c9f50a7b8f04f5e86aca5ff620c362dd8d0c2689d5c45e1505c5a2401a1d7e",
+      "g0_rustc_wasm_bytes": 202441,
+      "g6_synthesized_sha256": "406ba3db1e11a36547732ce97beb4c55e0c63f1b9dc43ed62b2606031eeef92c",
+      "g6_synthesized_wasm_bytes": 21610,
+      "imports": [
+        "wasm-biotic:factory/blob-store@0.1.0",
+        "wasm-biotic:factory/build-service@0.1.0",
+        "wasm-biotic:factory/scheduling-service@0.1.0"
+      ],
+      "shrinkage_pct": 89.33
+    },
+    "review-service": {
+      "exports": [
+        "wasm-biotic:factory/review-service@0.1.0"
+      ],
+      "g0_rustc_sha256": "a59ba054f36b61aae0c7e883706aa0fbbd1ece83287071f447d488468627db98",
+      "g0_rustc_wasm_bytes": 806803,
+      "g6_synthesized_sha256": "2dcbccd30d9d1be0c05b1aa77a3142e5ba182342a6027c34f259b32467a01015",
+      "g6_synthesized_wasm_bytes": 14356,
+      "imports": [
+        "wasm-biotic:factory/blob-store@0.1.0"
+      ],
+      "shrinkage_pct": 98.22
+    },
+    "reviewer-worker": {
+      "exports": [
+        "wasm-biotic:factory/component-task@0.1.0",
+        "wasm-biotic:factory/worker-workflow@0.1.0"
+      ],
+      "g0_rustc_sha256": "d3b0b7bac0c4e07f22f1be27f7a2377a706642c8feb746aaf87356421090d975",
+      "g0_rustc_wasm_bytes": 199944,
+      "g6_synthesized_sha256": "bff9667606fd6fd8f3f0e415031efef1dae4b3eea59b14e856fbafba33766227",
+      "g6_synthesized_wasm_bytes": 20922,
+      "imports": [
+        "wasm-biotic:factory/blob-store@0.1.0",
+        "wasm-biotic:factory/review-service@0.1.0"
+      ],
+      "shrinkage_pct": 89.54
+    },
+    "scheduling-service": {
+      "exports": [
+        "wasm-biotic:factory/scheduling-service@0.1.0"
+      ],
+      "g0_rustc_sha256": "4ba0194ffa052dc591acd61ecce13be363f36fc1fe70be134f8e7aa5fb4ceb20",
+      "g0_rustc_wasm_bytes": 38080,
+      "g6_synthesized_sha256": "973d606a9f424e897f80ae101eeade2d1e507988c035e6a5f5eabd5a01afb41a",
+      "g6_synthesized_wasm_bytes": 13910,
+      "imports": [
+        "wasm-biotic:factory/clock@0.1.0",
+        "wasm-biotic:factory/transaction-store@0.1.0"
+      ],
+      "shrinkage_pct": 63.47
+    },
+    "state-migration": {
+      "exports": [
+        "wasm-biotic:factory/component-task@0.1.0",
+        "wasm-biotic:factory/state-migration@0.1.0"
+      ],
+      "g0_rustc_sha256": "a6dffead2167652fafa135476f88bdb72475aae73e09edaacf0e3a0d5ab723d1",
+      "g0_rustc_wasm_bytes": 103585,
+      "g6_synthesized_sha256": "d447cce92e3b9ef2e2141206a153322effc9752375397f0ad5f1ee2c4d952899",
+      "g6_synthesized_wasm_bytes": 102289,
+      "imports": [
+        "wasm-biotic:factory/blob-store@0.1.0"
+      ],
+      "shrinkage_pct": 1.25
+    },
+    "supervisor-reducer": {
+      "exports": [
+        "wasm-biotic:factory/supervisor-reducer@0.1.0"
+      ],
+      "g0_rustc_sha256": "5319ff8193bb0cc0384e575af09b766bfea59f39aef55761a7e672dba637d739",
+      "g0_rustc_wasm_bytes": 265507,
+      "g6_synthesized_sha256": "4c220371d1651a769dceabfdbbac9782201fe118a2ceb9162efc284aa67b4f30",
+      "g6_synthesized_wasm_bytes": 248116,
+      "imports": [],
+      "shrinkage_pct": 6.55
+    },
+    "validation-service": {
+      "exports": [
+        "wasm-biotic:factory/validation-service@0.1.0"
+      ],
+      "g0_rustc_sha256": "8608891a23d2a1adb2c69129f033fe9dea6007b2bb3e55a62863e1ebf780116c",
+      "g0_rustc_wasm_bytes": 807611,
+      "g6_synthesized_sha256": "614139b68044a379404ae640f14bbc33b2b21d44bf85e122ff7f0f618c564d6d",
+      "g6_synthesized_wasm_bytes": 14688,
+      "imports": [
+        "wasm-biotic:factory/blob-store@0.1.0"
+      ],
+      "shrinkage_pct": 98.18
+    },
+    "validator-worker": {
+      "exports": [
+        "wasm-biotic:factory/component-task@0.1.0",
+        "wasm-biotic:factory/worker-workflow@0.1.0"
+      ],
+      "g0_rustc_sha256": "cc5264394af5b4bb169aa33c82eeb3c804eb1ea9897c1cefbd73597e4e7f8832",
+      "g0_rustc_wasm_bytes": 199980,
+      "g6_synthesized_sha256": "3c2638ac6f6055f65e5ec5a82f55f879f68621f792057ec3550c0d333f714d98",
+      "g6_synthesized_wasm_bytes": 21040,
+      "imports": [
+        "wasm-biotic:factory/blob-store@0.1.0",
+        "wasm-biotic:factory/validation-service@0.1.0"
+      ],
+      "shrinkage_pct": 89.48
+    }
+  },
+  "umbilical_severance": {
+    "cold_reboot_durability_verified": true,
+    "g6_http_severed_in_substrate_profile_v2": true,
+    "g6_outbound_http_rejected_fail_closed": true,
+    "http_materials_deleted_before_g6_boot": true
+  },
+  "wasm_tools_invocations_during_organ_synthesis_or_composition": 0,
+  "wit_package_digest": "sha256:b7e64a6a131af7a89ab27a0488b1f020f5e26620a1c10abbaeb06f27d6ed2633"
+}

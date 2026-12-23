@@ -897,7 +897,7 @@ fn submit_and_inspect_evolution_job(
     Ok((job_id, job_res, work_state))
 }
 
-fn build_component_with_features(
+pub(crate) fn build_component_with_features(
     repo: &Path,
     cargo: &Path,
     manifest_rel: &str,
@@ -929,7 +929,7 @@ fn build_component_with_features(
     )?)
 }
 
-fn execute_canonical_component_in_wasmtime(
+pub(crate) fn execute_canonical_component_in_wasmtime(
     wasm_bytes: &[u8],
     world: TargetWorldV2,
     cases: &[&CanonicalTaskInputV2],
@@ -1062,20 +1062,20 @@ fn execute_canonical_component_in_wasmtime(
 /// Runs the local TLS 1.3 leaf-rotation (`Leaf_A -> Leaf_B`) + rogue-CA cert-stuffing
 /// + missing/duplicate/untrusted SCT fail-closed proof through `exchange-service.wasm`
 /// and `wasm_biotic_kernel::http_transport` (`HttpTransportConstraintsV2`).
-struct LocalRotationReport {
-    constraint_digest_hex: String,
-    pinned_intermediate_ca_spki_hex: String,
-    leaf_a_spki_hex: String,
-    leaf_b_rotated_spki_hex: String,
-    leaf_a_succeeded: bool,
-    leaf_b_rotated_succeeded_without_resigning: bool,
-    rogue_ca_with_cert_stuffing_rejected: bool,
-    missing_sct_extension_rejected: bool,
-    duplicate_log_scts_rejected: bool,
-    untrusted_log_scts_rejected: bool,
+pub(crate) struct LocalRotationReport {
+    pub(crate) constraint_digest_hex: String,
+    pub(crate) pinned_intermediate_ca_spki_hex: String,
+    pub(crate) leaf_a_spki_hex: String,
+    pub(crate) leaf_b_rotated_spki_hex: String,
+    pub(crate) leaf_a_succeeded: bool,
+    pub(crate) leaf_b_rotated_succeeded_without_resigning: bool,
+    pub(crate) rogue_ca_with_cert_stuffing_rejected: bool,
+    pub(crate) missing_sct_extension_rejected: bool,
+    pub(crate) duplicate_log_scts_rejected: bool,
+    pub(crate) untrusted_log_scts_rejected: bool,
 }
 
-fn run_local_r17_ca_ct_rotation_proof(
+pub(crate) fn run_local_r17_ca_ct_rotation_proof(
     repo: &Path,
     cargo: &Path,
     wasm_tools: &Path,
@@ -1533,11 +1533,11 @@ fn run_local_r17_ca_ct_rotation_proof(
     })
 }
 
-fn to_warrant_ceilings(c: &CapabilityConstraintsV1) -> Result<WarrantMaxCeilingsV1> {
+pub(crate) fn to_warrant_ceilings(c: &CapabilityConstraintsV1) -> Result<WarrantMaxCeilingsV1> {
     Ok(serde_json::from_slice(&c.canonical_bytes()?)?)
 }
 
-fn allowed_grants_for_package(
+pub(crate) fn allowed_grants_for_package(
     pkg: &ReleasePackage,
     extra_exchange_fallback_constraint: Option<Sha256Digest>,
 ) -> Result<BTreeMap<String, Vec<WarrantAllowedGrantV1>>> {

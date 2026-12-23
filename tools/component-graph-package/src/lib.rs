@@ -42,6 +42,8 @@ use wasm_biotic_service_policy_core::{Operation, operation_policy};
 use wasm_encoder::reencode::{Error as ReencodeError, Reencode, ReencodeComponent};
 
 pub mod biotic_genesis_r21_foundry;
+pub mod biotic_genesis_r22_organs;
+pub mod biotic_genesis_r22_theseus;
 pub mod horizon_c_gates;
 pub mod horizon_d_gates;
 pub mod multi_interface_r20_gates;
@@ -475,6 +477,10 @@ pub fn run_from_env() -> Result<()> {
     if peek_args.peek().map(String::as_str) == Some("r21-foundry-qualify") {
         let _ = peek_args.next();
         return biotic_genesis_r21_foundry::run_r21_foundry_qualify(peek_args);
+    }
+    if peek_args.peek().map(String::as_str) == Some("r22-ship-of-theseus-qualify") {
+        let _ = peek_args.next();
+        return biotic_genesis_r22_theseus::run_r22_ship_of_theseus_qualify(peek_args);
     }
     let mut args = peek_args;
     let mut output = PathBuf::from("/tmp/wasm-biotic-component-graph");
