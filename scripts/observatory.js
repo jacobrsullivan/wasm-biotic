@@ -3,8 +3,8 @@
 
   var state = {
     data: null,
-    selectedGenId: 'R20_LIVE',
-    selectedNodeId: 'compiler-tool',
+    selectedGenId: 'G6',
+    selectedNodeId: 'scheduling-service',
     selectedFoundryRunIdx: 1
   };
 
@@ -12,6 +12,18 @@
     if (typeof window.bioticTrack === 'function') {
       window.bioticTrack(eventName, extra || {});
     }
+  }
+
+  function formatBytes(bytes) {
+    if (!bytes && bytes !== 0) return '';
+    if (bytes >= 1000000) return (bytes / 1000000).toFixed(2) + ' MB';
+    if (bytes >= 1000) return (bytes / 1000).toFixed(1) + ' KB';
+    return bytes + ' B';
+  }
+
+  function formatFuel(fuel) {
+    if (!fuel) return '';
+    return (fuel / 1000000).toFixed(2) + 'M';
   }
 
   function currentGen() {
@@ -44,7 +56,7 @@
       btn.className = 'gen-btn' +
         (g.id === 'G_fault' ? ' fault-btn' : '') +
         (g.id === state.selectedGenId ? ' active' : '');
-      btn.textContent = g.id === 'R20_LIVE' ? 'R20 Live (Today)' : g.id;
+      btn.textContent = g.id === 'R20_LIVE' ? 'R20 Baseline' : (g.id === 'G_fault' ? 'G_fault → G3' : g.id);
       btn.addEventListener('click', function () {
         state.selectedGenId = g.id;
         renderGenButtons();
@@ -53,9 +65,9 @@
         renderInspector();
         track('generation_scrub', {
           site_surface: 'organ_map_25',
-          experiment_act: g.verified ? 'baseline' : 'act_2_ship_of_theseus',
+          experiment_act: g.id === 'R20_LIVE' ? 'baseline' : 'act_2_ship_of_theseus',
           generation_id: g.id,
-          claim_tier: g.verified ? 'tier_1_implemented' : 'tier_2_architectural_direction'
+          claim_tier: g.id === 'G_fault' ? 'tier_4_non_claim_guardrail' : (g.verified ? 'tier_1_implemented' : 'tier_2_architectural_direction')
         });
       });
       host.appendChild(btn);
@@ -70,16 +82,23 @@
     var metricsEl = document.getElementById('gen-metrics');
     if (badgeEl) {
       badgeEl.className = 'pill ' + (g.id === 'G_fault' ? 'pill-red' : (g.verified ? 'pill-teal' : 'pill-amber'));
-      badgeEl.textContent = g.verified ? 'TIER 1 · VERIFIED ON MAIN' : (g.id === 'G_fault' ? 'TIER 4 · BYZANTINE ROLLBACK DRILL' : 'PLANNED ACT II TARGET');
+      badgeEl.textContent = g.id === 'G_fault'
+        ? 'TIER 4 · VERIFIED SIMPLEX ROLLBACK DRILL'
+        : (g.verified ? 'TIER 1 · VERIFIED ON MAIN' : 'PLANNED TARGET');
     }
     if (textEl) {
       textEl.textContent = g.summary;
     }
     if (metricsEl) {
       var pct = Math.round((g.zero_rustc_count / g.total_nodes) * 100);
+      var byteSpan = g.target_13_wasm_bytes
+        ? '<span>13 Target Organs: <strong>' + formatBytes(g.target_13_wasm_bytes) + '</strong></span>' +
+          '<span>25-Node Total: <strong>' + formatBytes(g.total_wasm_bytes) + '</strong></span>' +
+          '<span>6-Worker Fuel: <strong>' + formatFuel(g.six_worker_fuel) + '</strong></span>'
+        : '<span>Host Aliases: <strong>' + g.host_aliases + '</strong></span>';
       metricsEl.innerHTML =
         '<span>Zero-rustc In-Wasm: <strong>' + g.zero_rustc_count + '/' + g.total_nodes + ' (' + pct + '%)</strong></span>' +
-        '<span>Host Aliases: <strong>' + g.host_aliases + '</strong></span>' +
+        byteSpan +
         '<span>HTTP Egress: <strong>' + (g.network_enabled ? 'Pinned CA+CT' : 'SEVERED (0 Network)') + '</strong></span>';
     }
   }
@@ -124,6 +143,7 @@
           renderInspector();
           track('organ_node_inspect', {
             site_surface: 'organ_map_25',
+            experiment_act: 'act_2_ship_of_theseus',
             generation_id: g.id,
             organ_id: node.id,
             claim_tier: g.verified ? 'tier_1_implemented' : 'tier_2_architectural_direction'
@@ -145,7 +165,7 @@
     var isReplaced = g.replaced_nodes.indexOf(node.id) !== -1;
     var isFault = g.fault_nodes.indexOf(node.id) !== -1;
     var stateBadge = isFault
-      ? '<span class="pill pill-red">Byzantine Probe → Simplex Rollback</span>'
+      ? '<span class="pill pill-red">Byzantine Probe → Simplex Atomic Rollback</span>'
       : (isReplaced
         ? '<span class="pill pill-teal">#![no_std] In-Wasm Synthesized (0 rustc)</span>'
         : (node.pinned_safety
@@ -175,7 +195,7 @@
         '<div class="tag-list">' + exportsHtml + '</div>' +
       '</div>' +
       '<div class="inspector-row">' +
-        '<div class="inspector-label">Ship of Theseus Trajectory</div>' +
+        '<div class="inspector-label">Ship of Theseus Status (R22 Verified)</div>' +
         '<div style="color:#f8fafc;font-family:var(--font-mono);font-size:0.82rem;">' + node.target_epoch + '</div>' +
       '</div>' +
       '<div class="inspector-row">' +
@@ -219,11 +239,15 @@
     var dispHost = document.getElementById('dispatch-list');
     if (dispHost) {
       dispHost.innerHTML = state.data.dispatches.map(function (d) {
-        var statusPill = d.status === 'verified_ready'
-          ? '<span class="pill pill-teal">ACT I VERIFIED ON MAIN</span>'
-          : (d.status === 'scheduled' || d.status === 'live_prep'
-            ? '<span class="pill pill-teal">SCHEDULED · DEC 23 18:30Z</span>'
-            : '<span class="pill pill-amber">QUEUED ON CI</span>');
+        var statusPill = d.status === 'verified_act2_ready'
+          ? '<span class="pill pill-teal">ACT II VERIFIED ON MAIN</span>'
+          : (d.status === 'verified_ready'
+            ? '<span class="pill pill-teal">ACT I VERIFIED ON MAIN</span>'
+            : (d.status === 'scheduled_act1'
+              ? '<span class="pill pill-teal">SCHEDULED · DEC 24–25 18:30Z</span>'
+              : (d.status === 'scheduled' || d.status === 'live_prep'
+                ? '<span class="pill pill-teal">SCHEDULED · DEC 23 18:30Z</span>'
+                : '<span class="pill pill-amber">QUEUED ON CI</span>')));
         return '<div class="dispatch-item">' +
           '<div class="dispatch-head">' +
             '<span class="dispatch-id">' + d.id + '</span>' +
@@ -289,6 +313,44 @@
       '</table>';
   }
 
+  function renderAct2Theseus() {
+    if (!state.data || !state.data.act2_theseus) return;
+    var t = state.data.act2_theseus;
+    var host = document.getElementById('act2-theseus-detail');
+    if (!host) return;
+
+    var rows = t.epochs.map(function (ep) {
+      var isFault = ep.gen.indexOf('G_fault') !== -1;
+      var genBadge = isFault
+        ? '<span class="pill pill-red">' + ep.gen + '</span>'
+        : '<span class="pill pill-teal">' + ep.gen + '</span>';
+      var httpStyle = ep.http_posture.indexOf('SEVERED') !== -1
+        ? 'color:#5eead4;font-weight:700;'
+        : (isFault ? 'color:#fca5a5;' : 'color:#cbd5e1;');
+      return '<tr>' +
+        '<td>' + genBadge + '</td>' +
+        '<td style="font-family:var(--font-mono);font-size:0.8rem;">' + ep.zero_rustc + '</td>' +
+        '<td style="font-family:var(--font-mono);font-size:0.8rem;">' + formatBytes(ep.target_13_bytes) + '</td>' +
+        '<td style="font-family:var(--font-mono);font-size:0.8rem;">' + formatBytes(ep.composed_workers_bytes) + '</td>' +
+        '<td style="font-family:var(--font-mono);font-size:0.8rem;">' + formatFuel(ep.six_worker_fuel) + '</td>' +
+        '<td style="font-family:var(--font-mono);font-size:0.78rem;' + httpStyle + '">' + ep.http_posture + '</td>' +
+        '<td style="font-size:0.82rem;color:#cbd5e1;">' + ep.milestone + ' (<code>' + ep.manifest_digest.slice(0, 15) + '...</code>)</td>' +
+      '</tr>';
+    }).join('');
+
+    host.innerHTML =
+      '<div style="display:flex;gap:18px;flex-wrap:wrap;margin-bottom:12px;font-size:0.85rem;color:#cbd5e1;font-family:var(--font-mono);">' +
+        '<span>13 Replaced Organs: <strong>4,050,769 B → 539,496 B (-' + t.replaced_13_shrinkage_pct + '% / 7.51× collapse)</strong></span>' +
+        '<span>Composed 6-Worker Binaries: <strong>6.10 MB → 1.83 MB (-' + t.composed_6_workers_shrinkage_pct + '%)</strong></span>' +
+        '<span>6-Worker Wasmtime Fuel: <strong>13.49M → 14.68M (+8.8% near-parity, 0 rustc)</strong></span>' +
+        '<span>Warrant: <strong>' + t.warrant_digest.slice(0, 19) + '... (Root Key Destroyed Post-G0)</strong></span>' +
+      '</div>' +
+      '<table class="claim-table" style="margin-top:8px;">' +
+        '<thead><tr><th>Epoch</th><th>Zero-rustc</th><th>13 Target Organs</th><th>6 Composed Workers</th><th>Wasmtime Fuel</th><th>Authority / Egress</th><th>Verified Generational Proof</th></tr></thead>' +
+        '<tbody>' + rows + '</tbody>' +
+      '</table>';
+  }
+
   function wireCopyButtons() {
     document.querySelectorAll('[data-copy-cmd]').forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -317,6 +379,7 @@
     renderInspector();
     renderActsAndDispatches();
     renderAct1Foundry();
+    renderAct2Theseus();
     wireCopyButtons();
   }
 

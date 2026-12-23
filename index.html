@@ -49,7 +49,7 @@
       }
 
       window.WASM_BIOTIC_GA_ID = MEASUREMENT_ID;
-      window.BIOTIC_ACTIVE_ACT = 'baseline';
+      window.BIOTIC_ACTIVE_ACT = 'act_2_ship_of_theseus';
       window.dataLayer = window.dataLayer || [];
       function gtag() { window.dataLayer.push(arguments); }
       window.gtag = gtag;
@@ -81,7 +81,7 @@
       };
 
       window.bioticTrack('observatory_view', {
-        experiment_act: 'baseline',
+        experiment_act: 'act_2_ship_of_theseus',
         claim_tier: 'tier_1_implemented'
       });
 
@@ -112,6 +112,7 @@
       <nav class="nav-links">
         <a href="#newcomer-primer" data-biotic-track="act_tab_select" data-surface="topnav" data-target="primer">60-Second Primer</a>
         <a href="#act1-foundry" data-biotic-track="act_tab_select" data-surface="topnav" data-target="act1_foundry">Act I Foundry</a>
+        <a href="#act2-theseus" data-biotic-track="act_tab_select" data-surface="topnav" data-target="act2_theseus">Act II Theseus</a>
         <a href="#organ-explorer" data-biotic-track="act_tab_select" data-surface="topnav" data-target="organ_explorer">25-Node Graph</a>
         <a href="#three-acts" data-biotic-track="act_tab_select" data-surface="topnav" data-target="three_acts">3-Act Experiment</a>
         <a href="#claim-boundary" data-biotic-track="act_tab_select" data-surface="topnav" data-target="claim_boundary">Claim Boundary</a>
@@ -129,8 +130,8 @@
     <section class="hero">
       <div class="container">
         <div class="kicker-row">
-          <span class="pill pill-teal">TIER 1 · R0–R21 VERIFIED ON MAIN</span>
-          <span class="pill pill-teal">ACT I (R21) FOUNDRY VERIFIED · ACTS II–III QUEUED</span>
+          <span class="pill pill-teal">TIER 1 · R0–R22 VERIFIED ON MAIN</span>
+          <span class="pill pill-teal">ACTS I &amp; II (13/25 SHIP OF THESEUS) VERIFIED · ACT III QUEUED</span>
         </div>
         <h1>What if AI agents and software evolved inside capability-sealed WebAssembly Components instead of patching code in place?</h1>
         <p class="hero-sub">
@@ -159,8 +160,8 @@
             <div class="kpi-label">Frozen native Rust TCB (<code>sha256:17da2604...</code>) — zero shell, zero ambient FS or sockets</div>
           </div>
           <div class="kpi-card">
-            <div class="kpi-value">0 rustc / 0 wasm-tools</div>
-            <div class="kpi-label"><code>#![no_std]</code> <code>compiler-tool.wasm</code> compiles &amp; links 3-node custom <code>.wit</code> DAGs inside Wasm (R20–R21)</div>
+            <div class="kpi-value">13/25 Zero-rustc (-86.7%)</div>
+            <div class="kpi-label"><code>#![no_std]</code> <code>compiler-tool.wasm</code> replaced 52% of the 25-node factory (<code>4.05 MB → 539 KB</code>, 0 <code>rustc</code>, 0 <code>wasm-tools</code>)</div>
           </div>
           <div class="kpi-card">
             <div class="kpi-value amber">16 / 16 CI Green</div>
@@ -226,9 +227,9 @@
     <section id="organ-explorer">
       <div class="container">
         <div class="section-header">
-          <div class="section-kicker">Interactive Architecture &amp; Ship-of-Theseus Scrubber</div>
-          <h2>Explore All 25 Component Nodes &amp; Generational Trajectory</h2>
-          <p>Click any generation tab to preview how <strong>Act II (Ship of Theseus)</strong> transitions from today's verified <code>R20</code> baseline to <code>13/25</code> (<code>52%</code>) zero-<code>rustc</code> in-Wasm-synthesized organs at <code>G6</code>. Click any component chip to inspect its WIT capability membrane and source file.</p>
+          <div class="section-kicker">Interactive Architecture &amp; Verified Ship-of-Theseus Scrubber (G0 → G6)</div>
+          <h2>Explore All 25 Component Nodes &amp; Verified G0 → G6 Lineage</h2>
+          <p>Click any generation tab to scrub across the verified <strong>Act II (R22 Ship of Theseus)</strong> lineage—from the <code>G0</code> <code>rustc</code> anchor through <code>G1</code>–<code>G3</code> workers, capability services, and live TLS 1.3 rotation, the <code>G_fault</code> Byzantine <code>simplex-sentinel</code> rollback drill, and <code>G6</code> (<code>13/25</code> = <code>52%</code> zero-<code>rustc</code>, <code>-86.68%</code> replaced bytes, <code>0</code> network). Click any component chip to inspect its WIT capability membrane and byte collapse.</p>
         </div>
 
         <div class="scrubber-bar">
@@ -279,6 +280,24 @@
           <div id="act1-foundry-detail" aria-live="polite"></div>
         </div>
 
+        <!-- ACT II (R22) SHIP OF THESEUS COLLAPSE CURVE & G0->G6 LINEAGE -->
+        <div id="act2-theseus" class="card" style="margin-top:24px;border-color:#14b8a6;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
+            <div>
+              <span class="pill pill-teal">TIER 1 · ACT II (R22) VERIFIED PROOF</span>
+              <h3 style="margin:8px 0 4px;font-size:1.25rem;">Act II Ship of Theseus Collapse Curve — Warrant-Governed <code>13/25</code> Replacement (<code>G0 → G6</code>)</h3>
+              <p style="margin:0;color:#94a3b8;font-size:0.9rem;">
+                Offline root Ed25519 key permanently destroyed post-<code>G0</code>; six successor epochs self-certified inside <code>#![no_std]</code> <code>exchange-service.wasm</code> (<code>0</code> network calls during signing), shrinking the 13 replaced organs by <strong><code>-86.68%</code> (<code>7.51×</code>)</strong> while surviving mid-run TLS 1.3 leaf rotation, Byzantine <code>simplex-sentinel</code> rollback, and permanent <code>G6</code> <code>http-transport</code> severance.
+              </p>
+            </div>
+            <a class="btn btn-ghost" href="https://github.com/jacobrsullivan/wasm-biotic/blob/main/artifacts/component-complete/r22-ship-of-theseus/r22-ship-of-theseus-lineage.json" target="_blank" rel="noopener"
+               data-biotic-track="github_artifact_click" data-surface="theseus_collapse_table" data-act="act_2_ship_of_theseus" data-tier="tier_1_implemented" data-target="r22_ship_of_theseus_lineage_json">
+              Inspect r22-ship-of-theseus-lineage.json →
+            </a>
+          </div>
+          <div id="act2-theseus-detail" aria-live="polite"></div>
+        </div>
+
         <h3 style="margin:32px 0 14px;font-size:1.2rem;">Serialized Milestone Dispatches (<code>BG-00</code> → <code>BG-09</code>)</h3>
         <div class="dispatch-list" id="dispatch-list"></div>
       </div>
@@ -298,19 +317,19 @@
             <tr>
               <th>Tier Badge</th>
               <th>Scope</th>
-              <th>Concrete Status Today (<code>main @ 56acd20</code>)</th>
+              <th>Concrete Status Today (<code>main @ 81b6626</code>)</th>
             </tr>
           </thead>
           <tbody>
             <tr>
               <td><span class="pill pill-teal">TIER 1 · VERIFIED PROOF</span></td>
               <td>Machine-verified in public repo &amp; CI</td>
-              <td>Signed 22-node/34-alias <code>R4</code> release (<code>arm64</code> + <code>x86_64</code>, 2-of-3 governance, <code>17/17</code> tamper controls); <code>R5</code> 2PC <code>tlsn</code> MPC-TLS + GHCR/GitHub Releases (<code>operational_decision: "closed"</code>); <code>R6</code>–<code>R19</code> 25-node self-hosting, CA+CT TLS 1.3 rotation, &amp; post-<code>G0</code> warrant self-certification (<code>18/18</code> negative controls); <code>R20</code> <code>#![no_std]</code> zero-<code>rustc</code> general multi-interface WIT compiler; <strong><code>R21</code> (Biotic Genesis Act I)</strong> <code>#![no_std]</code> custom-<code>.wit</code> multi-component DAG linker + live CA/CT OpenRouter multi-turn CEGIS synthesis &amp; 128-call execution of unseen 3-component <code>biotic:sentinel-grid@1.0.0</code> (<code>sha256:9e1d8bee...</code>, <code>0</code> bytes arena drift, <code>0</code>-network replay).</td>
+              <td>Signed 22-node/34-alias <code>R4</code> release (<code>arm64</code> + <code>x86_64</code>, 2-of-3 governance, <code>17/17</code> tamper controls); <code>R5</code> 2PC <code>tlsn</code> MPC-TLS + GHCR/GitHub Releases (<code>operational_decision: "closed"</code>); <code>R6</code>–<code>R20</code> 25-node self-hosting, CA+CT TLS 1.3 rotation, post-<code>G0</code> warrant self-certification, &amp; <code>#![no_std]</code> zero-<code>rustc</code> multi-interface WIT compiler; <strong><code>R21</code> (Biotic Genesis Act I)</strong> custom-<code>.wit</code> 3-node DAG linker + live OpenRouter CEGIS synthesis of <code>biotic:sentinel-grid@1.0.0</code> (<code>sha256:9e1d8bee...</code>, <code>128</code> calls, <code>0</code> B drift); <strong><code>R22</code> (Biotic Genesis Act II — Ship of Theseus)</strong> post-<code>G0</code> warrant-governed replacement of <code>13/25</code> factory organs (<code>52.0%</code>, <code>4,050,769 B → 539,496 B</code>, <code>-86.68%</code>) across <code>G0 → G6</code> with live OpenRouter CEGIS, mid-run TLS 1.3 leaf rotation, Law 2 escalation rejection, Byzantine <code>scheduling-service</code> <code>simplex-sentinel</code> rollback, and permanent <code>G6</code> <code>http-transport</code> severance (<code>sha256:bc33d95f...</code>).</td>
             </tr>
             <tr>
               <td><span class="pill pill-amber">TIER 2 · ARCHITECTURE</span></td>
               <td>Active engineering design &amp; queued protocols</td>
-              <td><code>R22</code>–<code>R23</code> <strong>Project Biotic Genesis Acts II–III</strong> (<a href="https://github.com/jacobrsullivan/wasm-biotic/blob/main/notes/SUBPLAN-BIOTIC-GENESIS-3ACT.md" target="_blank" rel="noopener"><code>notes/SUBPLAN-BIOTIC-GENESIS-3ACT.md</code></a>): <code>13/25</code> multi-organ warrant-governed replacement ($G_0 \to G_6$) and cross-host 2PC <code>tlsn</code> → air-gapped <code>x86_64</code> transfer—marked <strong>Queued</strong> until committed on <code>main</code>.</td>
+              <td><code>R23</code> <strong>Project Biotic Genesis Act III</strong> (<a href="https://github.com/jacobrsullivan/wasm-biotic/blob/main/notes/SUBPLAN-BIOTIC-GENESIS-3ACT.md" target="_blank" rel="noopener"><code>notes/SUBPLAN-BIOTIC-GENESIS-3ACT.md</code></a>): cross-host 2-party <code>tlsn</code> MPC-TLS notarized OpenRouter synthesis → air-gapped Linux <code>x86_64</code> ingestion of the <code>G0 → G6</code> warrant lineage and <code>24/24</code> Wasm tamper matrix—marked <strong>Queued</strong> until committed on <code>main</code>.</td>
             </tr>
             <tr>
               <td><span class="pill pill-amber">TIER 3 · SELF-HOSTING</span></td>
@@ -345,10 +364,10 @@
         </div>
 
         <div class="cmd-box">
-          <code>python3 tools/test_r21_zero_toolchain_foundry.py &amp;&amp; python3 tools/test_r20_multi_interface_wit.py &amp;&amp; python3 tools/test_r16_r19_horizon_d.py</code>
-          <button type="button" class="btn btn-ghost" data-cmd-id="verify_r16_r21"
-                  data-copy-cmd="python3 tools/test_r21_zero_toolchain_foundry.py && python3 tools/test_r20_multi_interface_wit.py && python3 tools/test_r16_r19_horizon_d.py">
-            Copy (R16–R21 Dossier Audit)
+          <code>python3 tools/test_r22_ship_of_theseus.py &amp;&amp; python3 tools/test_r21_zero_toolchain_foundry.py &amp;&amp; python3 tools/test_r20_multi_interface_wit.py &amp;&amp; python3 tools/test_r16_r19_horizon_d.py</code>
+          <button type="button" class="btn btn-ghost" data-cmd-id="verify_r16_r22"
+                  data-copy-cmd="python3 tools/test_r22_ship_of_theseus.py && python3 tools/test_r21_zero_toolchain_foundry.py && python3 tools/test_r20_multi_interface_wit.py && python3 tools/test_r16_r19_horizon_d.py">
+            Copy (R16–R22 Dossier Audit)
           </button>
         </div>
 
