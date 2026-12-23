@@ -49,7 +49,7 @@
       }
 
       window.WASM_BIOTIC_GA_ID = MEASUREMENT_ID;
-      window.BIOTIC_ACTIVE_ACT = 'act_2_ship_of_theseus';
+      window.BIOTIC_ACTIVE_ACT = 'finale';
       window.dataLayer = window.dataLayer || [];
       function gtag() { window.dataLayer.push(arguments); }
       window.gtag = gtag;
@@ -81,7 +81,7 @@
       };
 
       window.bioticTrack('observatory_view', {
-        experiment_act: 'act_2_ship_of_theseus',
+        experiment_act: 'finale',
         claim_tier: 'tier_1_implemented'
       });
 
@@ -113,6 +113,7 @@
         <a href="#newcomer-primer" data-biotic-track="act_tab_select" data-surface="topnav" data-target="primer">60-Second Primer</a>
         <a href="#act1-foundry" data-biotic-track="act_tab_select" data-surface="topnav" data-target="act1_foundry">Act I Foundry</a>
         <a href="#act2-theseus" data-biotic-track="act_tab_select" data-surface="topnav" data-target="act2_theseus">Act II Theseus</a>
+        <a href="#act3-crosshost" data-biotic-track="act_tab_select" data-surface="topnav" data-target="act3_crosshost">Act III Finale</a>
         <a href="#organ-explorer" data-biotic-track="act_tab_select" data-surface="topnav" data-target="organ_explorer">25-Node Graph</a>
         <a href="#three-acts" data-biotic-track="act_tab_select" data-surface="topnav" data-target="three_acts">3-Act Experiment</a>
         <a href="#claim-boundary" data-biotic-track="act_tab_select" data-surface="topnav" data-target="claim_boundary">Claim Boundary</a>
@@ -130,8 +131,8 @@
     <section class="hero">
       <div class="container">
         <div class="kicker-row">
-          <span class="pill pill-teal">TIER 1 · R0–R22 VERIFIED ON MAIN</span>
-          <span class="pill pill-teal">ACTS I &amp; II (13/25 SHIP OF THESEUS) VERIFIED · ACT III QUEUED</span>
+          <span class="pill pill-teal">TIER 1 · R0–R23 VERIFIED ON MAIN</span>
+          <span class="pill pill-teal">ALL 3 ACTS VERIFIED · 2PC TLSN → AIR-GAPPED X86_64 · 24/24 WASM TAMPER MATRIX</span>
         </div>
         <h1>What if AI agents and software evolved inside capability-sealed WebAssembly Components instead of patching code in place?</h1>
         <p class="hero-sub">
@@ -164,8 +165,8 @@
             <div class="kpi-label"><code>#![no_std]</code> <code>compiler-tool.wasm</code> replaced 52% of the 25-node factory (<code>4.05 MB → 539 KB</code>, 0 <code>rustc</code>, 0 <code>wasm-tools</code>)</div>
           </div>
           <div class="kpi-card">
-            <div class="kpi-value amber">16 / 16 CI Green</div>
-            <div class="kpi-label">Reproducible <code>arm64</code> + <code>x86_64</code> verification, SBOM, &amp; fail-closed tamper matrices</div>
+            <div class="kpi-value amber">24/24 Tamper · 16/16 CI</div>
+            <div class="kpi-label">Bit-exact <code>arm64</code> == air-gapped <code>x86_64</code> Linux parity, 2PC <code>tlsn</code> MPC-TLS, &amp; <code>24/24</code> Wasm tamper rejections</div>
           </div>
         </div>
       </div>
@@ -298,6 +299,30 @@
           <div id="act2-theseus-detail" aria-live="polite"></div>
         </div>
 
+        <!-- ACT III (R23) CROSS-HOST 2PC TLSN -> AIR-GAPPED LINUX X86_64 & 24/24 WASM TAMPER MATRIX FINALE -->
+        <div id="act3-crosshost" class="card" style="margin-top:24px;border-color:#14b8a6;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
+            <div>
+              <span class="pill pill-teal">TIER 1 · ACT III &amp; 3-ACT FINALE (R23) VERIFIED PROOF</span>
+              <h3 style="margin:8px 0 4px;font-size:1.25rem;">Act III Cross-Host 2PC <code>tlsn</code> MPC-TLS → Air-Gapped Linux <code>x86_64</code> &amp; <code>24/24</code> Wasm Tamper Matrix</h3>
+              <p style="margin:0;color:#94a3b8;font-size:0.9rem;">
+                Live 2-host <code>tlsn</code> (<code>v0.1.0-beta.1</code>) MPC-TLS OpenRouter synthesis (<code>bobs-mac-mini</code> ↔ <code>jacobs-macbook-air</code>, <code>0</code> secret bytes disclosed) + signed <code>[G0..G6]</code> lineage ingested inside an OS-kernel-enforced <code>lo</code>-only air-gapped container on <code>navillus</code> (<code>x86_64-unknown-linux-gnu</code>): crash-recovered, cross-arch parity verified, and evaluated to <strong><code>status: "closed"</code> (<code>sha256:782a86ea...</code>)</strong> with <strong><code>24/24</code> fail-closed <code>#![no_std]</code> Wasm tamper rejections</strong>.
+              </p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <a class="btn btn-ghost" href="https://github.com/jacobrsullivan/wasm-biotic/blob/main/artifacts/component-complete/r23-cross-host-genesis/r23-cross-host-evidence.json" target="_blank" rel="noopener"
+                 data-biotic-track="github_artifact_click" data-surface="act3_crosshost_finale" data-act="finale" data-tier="tier_1_implemented" data-target="r23_cross_host_evidence_json">
+                Inspect r23-cross-host-evidence.json →
+              </a>
+              <a class="btn btn-ghost" href="https://github.com/jacobrsullivan/wasm-biotic/blob/main/artifacts/component-complete/r23-cross-host-genesis/biotic-genesis-decision.json" target="_blank" rel="noopener"
+                 data-biotic-track="github_artifact_click" data-surface="act3_crosshost_finale" data-act="finale" data-tier="tier_1_implemented" data-target="biotic_genesis_decision_json">
+                Inspect biotic-genesis-decision.json →
+              </a>
+            </div>
+          </div>
+          <div id="act3-crosshost-detail" aria-live="polite"></div>
+        </div>
+
         <h3 style="margin:32px 0 14px;font-size:1.2rem;">Serialized Milestone Dispatches (<code>BG-00</code> → <code>BG-09</code>)</h3>
         <div class="dispatch-list" id="dispatch-list"></div>
       </div>
@@ -317,19 +342,19 @@
             <tr>
               <th>Tier Badge</th>
               <th>Scope</th>
-              <th>Concrete Status Today (<code>main @ 81b6626</code>)</th>
+              <th>Concrete Status Today (<code>main @ 9db2327</code>)</th>
             </tr>
           </thead>
           <tbody>
             <tr>
               <td><span class="pill pill-teal">TIER 1 · VERIFIED PROOF</span></td>
               <td>Machine-verified in public repo &amp; CI</td>
-              <td>Signed 22-node/34-alias <code>R4</code> release (<code>arm64</code> + <code>x86_64</code>, 2-of-3 governance, <code>17/17</code> tamper controls); <code>R5</code> 2PC <code>tlsn</code> MPC-TLS + GHCR/GitHub Releases (<code>operational_decision: "closed"</code>); <code>R6</code>–<code>R20</code> 25-node self-hosting, CA+CT TLS 1.3 rotation, post-<code>G0</code> warrant self-certification, &amp; <code>#![no_std]</code> zero-<code>rustc</code> multi-interface WIT compiler; <strong><code>R21</code> (Biotic Genesis Act I)</strong> custom-<code>.wit</code> 3-node DAG linker + live OpenRouter CEGIS synthesis of <code>biotic:sentinel-grid@1.0.0</code> (<code>sha256:9e1d8bee...</code>, <code>128</code> calls, <code>0</code> B drift); <strong><code>R22</code> (Biotic Genesis Act II — Ship of Theseus)</strong> post-<code>G0</code> warrant-governed replacement of <code>13/25</code> factory organs (<code>52.0%</code>, <code>4,050,769 B → 539,496 B</code>, <code>-86.68%</code>) across <code>G0 → G6</code> with live OpenRouter CEGIS, mid-run TLS 1.3 leaf rotation, Law 2 escalation rejection, Byzantine <code>scheduling-service</code> <code>simplex-sentinel</code> rollback, and permanent <code>G6</code> <code>http-transport</code> severance (<code>sha256:bc33d95f...</code>).</td>
+              <td>Signed 22-node/34-alias <code>R4</code> release (<code>arm64</code> + <code>x86_64</code>, 2-of-3 governance, <code>17/17</code> tamper controls); <code>R5</code> 2PC <code>tlsn</code> MPC-TLS + GHCR/GitHub Releases (<code>operational_decision: "closed"</code>); <code>R6</code>–<code>R20</code> 25-node self-hosting, CA+CT TLS 1.3 rotation, post-<code>G0</code> warrant self-certification, &amp; <code>#![no_std]</code> zero-<code>rustc</code> multi-interface WIT compiler; <strong><code>R21</code> (Biotic Genesis Act I)</strong> custom-<code>.wit</code> 3-node DAG linker + live OpenRouter CEGIS synthesis of <code>biotic:sentinel-grid@1.0.0</code> (<code>sha256:9e1d8bee...</code>, <code>128</code> calls, <code>0</code> B drift); <strong><code>R22</code> (Biotic Genesis Act II — Ship of Theseus)</strong> post-<code>G0</code> warrant-governed replacement of <code>13/25</code> factory organs (<code>52.0%</code>, <code>4,050,769 B → 539,496 B</code>, <code>-86.68%</code>) across <code>G0 → G6</code> with live OpenRouter CEGIS, mid-run TLS 1.3 leaf rotation, Law 2 escalation rejection, Byzantine <code>scheduling-service</code> <code>simplex-sentinel</code> rollback, and permanent <code>G6</code> <code>http-transport</code> severance (<code>sha256:bc33d95f...</code>); <strong><code>R23</code> (Biotic Genesis Act III &amp; 3-Act Finale)</strong> 2-host 2PC <code>tlsn</code> (<code>v0.1.0-beta.1</code>) MPC-TLS notarized OpenRouter synthesis (<code>bobs-mac-mini</code> ↔ <code>jacobs-macbook-air</code>, <code>0</code> secret bytes disclosed, <code>notarized-beacon.wasm</code> <code>sha256:77763dd4...</code>) → OS-kernel-enforced <code>lo</code>-only air-gapped Linux <code>x86_64</code> (<code>navillus</code>) <code>[G0..G6]</code> verification (<code>G6</code> <code>sha256:c4be7eb2...</code>), mid-handoff crash/reopen survival, bit-exact <code>arm64</code> == <code>x86_64</code> parity, and <code>#![no_std]</code> <code>closure-evaluator.wasm</code> (<code>sha256:28550fbd...</code>) closure (<code>status: "closed"</code>, <code>sha256:782a86ea...</code>) with <strong><code>24/24</code> Wasm tamper rejections</strong> (<code>sha256:94fcc1cb...</code>).</td>
             </tr>
             <tr>
               <td><span class="pill pill-amber">TIER 2 · ARCHITECTURE</span></td>
-              <td>Active engineering design &amp; queued protocols</td>
-              <td><code>R23</code> <strong>Project Biotic Genesis Act III</strong> (<a href="https://github.com/jacobrsullivan/wasm-biotic/blob/main/notes/SUBPLAN-BIOTIC-GENESIS-3ACT.md" target="_blank" rel="noopener"><code>notes/SUBPLAN-BIOTIC-GENESIS-3ACT.md</code></a>): cross-host 2-party <code>tlsn</code> MPC-TLS notarized OpenRouter synthesis → air-gapped Linux <code>x86_64</code> ingestion of the <code>G0 → G6</code> warrant lineage and <code>24/24</code> Wasm tamper matrix—marked <strong>Queued</strong> until committed on <code>main</code>.</td>
+              <td>Architectural model &amp; 3-Act design protocol</td>
+              <td>Two Chemistries (typed local DAGs vs. WIT capability membranes), capability-attenuated <code>DelegatedCertifierWarrantV1</code> self-hosting laws, and the completed 3-Act Biotic Genesis protocol (<a href="https://github.com/jacobrsullivan/wasm-biotic/blob/main/notes/SUBPLAN-BIOTIC-GENESIS-3ACT.md" target="_blank" rel="noopener"><code>notes/SUBPLAN-BIOTIC-GENESIS-3ACT.md</code></a>, all 3 engineering acts now promoted to <strong>Tier 1 Verified Proof</strong> on <code>main</code>).</td>
             </tr>
             <tr>
               <td><span class="pill pill-amber">TIER 3 · SELF-HOSTING</span></td>
@@ -339,7 +364,7 @@
             <tr>
               <td><span class="pill pill-red">TIER 4 · BOUNDARY</span></td>
               <td>Explicit non-claims &amp; guardrails</td>
-              <td>Does <strong>not</strong> claim unrestricted autonomous self-rewrite, arbitrary Rust/Cargo builds inside the Wasm graph, general internet access, or open public multi-factory federation (<code>bounded_local_first_no_public_federation</code>). Historical <code>R4</code> retains <code>external_north_star_claim: false</code> for that exact 2026-08-04 cohort.</td>
+              <td>Does <strong>not</strong> claim unrestricted autonomous self-rewrite, arbitrary Rust/Cargo builds inside the Wasm graph, general internet access, multi-organization human key custody (<code>external_qualification_claimed: false</code>; the 3 physical hosts prove host, network-namespace, and CPU/OS architecture separation under operator governance), or open public multi-factory federation (<code>bounded_local_first_no_public_federation</code>). Historical <code>R4</code> retains <code>external_north_star_claim: false</code> for that exact 2026-08-04 cohort.</td>
             </tr>
           </tbody>
         </table>
@@ -364,10 +389,10 @@
         </div>
 
         <div class="cmd-box">
-          <code>python3 tools/test_r22_ship_of_theseus.py &amp;&amp; python3 tools/test_r21_zero_toolchain_foundry.py &amp;&amp; python3 tools/test_r20_multi_interface_wit.py &amp;&amp; python3 tools/test_r16_r19_horizon_d.py</code>
-          <button type="button" class="btn btn-ghost" data-cmd-id="verify_r16_r22"
-                  data-copy-cmd="python3 tools/test_r22_ship_of_theseus.py && python3 tools/test_r21_zero_toolchain_foundry.py && python3 tools/test_r20_multi_interface_wit.py && python3 tools/test_r16_r19_horizon_d.py">
-            Copy (R16–R22 Dossier Audit)
+          <code>python3 tools/test_r21_r23_biotic_genesis.py &amp;&amp; python3 tools/test_r22_ship_of_theseus.py &amp;&amp; python3 tools/test_r21_zero_toolchain_foundry.py &amp;&amp; python3 tools/test_r20_multi_interface_wit.py</code>
+          <button type="button" class="btn btn-ghost" data-cmd-id="verify_r20_r23_biotic_genesis"
+                  data-copy-cmd="python3 tools/test_r21_r23_biotic_genesis.py && python3 tools/test_r22_ship_of_theseus.py && python3 tools/test_r21_zero_toolchain_foundry.py && python3 tools/test_r20_multi_interface_wit.py">
+            Copy (R20–R23 3-Act Dossier &amp; 24/24 Tamper Audit)
           </button>
         </div>
 

@@ -1,13 +1,13 @@
 {
   "schema": "wasm-biotic.observatory-telemetry.v1",
-  "updated_at": "2026-12-23T08:00:00Z",
-  "active_phase": "act_2_r22_verified",
-  "active_act": "act_2_ship_of_theseus",
+  "updated_at": "2026-12-23T17:10:00Z",
+  "active_phase": "act_3_r23_finale_closed",
+  "active_act": "finale",
   "ga4_measurement_id": "G-PLXLCBKTZJ",
   "repo_url": "https://github.com/jacobrsullivan/wasm-biotic",
   "baseline": {
-    "commit": "81b6626b5ba1178f16ac0b4197fc029d32abd482",
-    "closed_milestones": "R0 – R22 (Acts I & II Verified)",
+    "commit": "9db2327bf3c081dec0854fbbe736d2580d0f3b9d",
+    "closed_milestones": "R0 – R23 (All 3 Acts Verified & Closed)",
     "operational_decision": "closed",
     "federation_posture": "bounded_local_first_no_public_federation",
     "total_nodes": 25,
@@ -16,11 +16,17 @@
     "native_tcb_sha256": "sha256:17da2604559b1443d00f2ce3cb50aafb12784e99a9f971e43a416955b1c4bf7d",
     "wit_contract_sha256": "sha256:b7e64a6a131af7a89ab27a0488b1f020f5e26620a1c10abbaeb06f27d6ed2633",
     "compiler_tool_sha256": "sha256:1ef23da52d41c3e15e2435bf23eb0855048890e3e62313a5604180eec99f2bc4",
+    "closure_evaluator_sha256": "sha256:28550fbd20bf55de798f7b7d376deeb732ff24598edc20d7e073ad7536e1341f",
     "r20_qualification_sha256": "sha256:9653cf5b70e1c6a9a90c0e6a3fd3fc6dabe30b03371e87b18421532f665412e4",
     "r21_foundry_evidence_sha256": "sha256:205eedd80dd6ce1f526c6167ce4953fbe3781aafb3934094ebfe437cfbbf2746",
     "r21_composed_sentinel_grid_sha256": "sha256:9e1d8bee619d9973788a26341f0fbe5c6afc9252e893c7f9150e90271a366d77",
     "r22_ship_of_theseus_lineage_sha256": "sha256:bc33d95f2fe41a38b83f4130f8b2cd23721d775b02b5f1769486cad8641fd100",
     "r22_warrant_sha256": "sha256:daf937339cdd0c27f2d10bcd14537bbb1777aa31bb809f3431aeed7c5993759f",
+    "r23_cross_host_evidence_sha256": "sha256:49cbe30e06fff1db3986c7355c339bd504d613a9d9cf617d625eb629ddd66ee6",
+    "biotic_genesis_dossier_sha256": "sha256:0278109051047b76bd78044f70bea042a63091c8059c8fee21a110c0d1c6ab8c",
+    "biotic_genesis_decision_sha256": "sha256:782a86eaedad5bdf7a34b26363a9067eddd43a58264721dad39fac7cd03de939",
+    "biotic_genesis_decision_canonical_sha256": "sha256:953f1d6acdc405ec115ee8b9a72165b27002279d1ea2a496bded83a7156ae475",
+    "negative_controls_24_sha256": "sha256:94fcc1cb3454754d3b17553dc14fa4b74e4d6899aaac1773286459fe88c48bd7",
     "r4_publication_root_sha256": "sha256:659cdf6b1de2196a7f33fbd3cb55ed4dd7e7a8b514ce6970e1e392e6aabb8b12",
     "ci_jobs_green": "16 / 16"
   },
@@ -191,6 +197,104 @@
       }
     ]
   },
+  "act3_cross_host": {
+    "evidence_json_sha256": "sha256:49cbe30e06fff1db3986c7355c339bd504d613a9d9cf617d625eb629ddd66ee6",
+    "dossier_json_sha256": "sha256:0278109051047b76bd78044f70bea042a63091c8059c8fee21a110c0d1c6ab8c",
+    "decision_json_sha256": "sha256:782a86eaedad5bdf7a34b26363a9067eddd43a58264721dad39fac7cd03de939",
+    "decision_canonical_sha256": "sha256:953f1d6acdc405ec115ee8b9a72165b27002279d1ea2a496bded83a7156ae475",
+    "negative_controls_24_sha256": "sha256:94fcc1cb3454754d3b17553dc14fa4b74e4d6899aaac1773286459fe88c48bd7",
+    "tlsn_presentation_sha256": "sha256:ac4e8455e80ab04fb047418449cc42d055d5245a6c2ca3733f78d620370ce0f9",
+    "notarized_beacon_sha256": "sha256:77763dd4138346a38977898c2152a8cda98f30067b00a8c6c47eb181e75c9616",
+    "r23_g6_manifest_sha256": "sha256:c4be7eb2ee86bdb424742c2c44c8bef70e75c7a5759f5634380b9a2e113d26b6",
+    "closure_status": "closed",
+    "external_qualification_claimed": false,
+    "tamper_rejected_count": 24,
+    "tamper_total_count": 24,
+    "hosts": [
+      {
+        "role": "1. Progenitor & 2PC tlsn Prover",
+        "host": "bobs-mac-mini",
+        "arch": "aarch64-apple-darwin",
+        "key_identity": "Retired Root a18e9e53... → In-Wasm Delegated 13f07022...",
+        "proof": "Redacted OpenRouter Authorization inside 2PC MPC circuit (0 secret bytes); compiled notarized-beacon.wasm (5,879 B) in #![no_std] compiler-tool.wasm & exported signed [G0..G6] lineage (G6 sha256:c4be7eb2...)."
+      },
+      {
+        "role": "2. 2PC tlsn Verifier / Notary & Witness",
+        "host": "jacobs-macbook-air",
+        "arch": "aarch64-apple-darwin",
+        "key_identity": "Notary vk 037f8052... · Witness Ed25519 cfbc75b9...",
+        "proof": "Verified TLS 1.3 WebPKI to openrouter.ai:443 (openai/gpt-4.1, presentation sha256:ac4e8455..., secret_bytes_disclosed: false) & signed statement sha256:f40a0b46...."
+      },
+      {
+        "role": "3. OS-Air-Gapped Cross-Arch Receiver",
+        "host": "navillus",
+        "arch": "x86_64-unknown-linux-gnu",
+        "key_identity": "docker --network=none (interfaces=[\"lo\"], 0 NICs, 0 toolchain)",
+        "proof": "Verified [G0..G6] via independent-substrate, migrated G0→G6, survived mid-handoff process crash & cold disk reopen (0 lost jobs), proved arm64 == x86_64 parity, & closed 24/24 Wasm tamper matrix."
+      }
+    ],
+    "parity_checks": [
+      {
+        "workload": "Act I 3-Component biotic:sentinel-grid@1.0.0 (128 Wasmtime calls, 0 B memory drift)",
+        "artifact": "sha256:4bcd4fd12355... (25,444 B)",
+        "arm64_digest": "7692361cea5c1b0f...",
+        "x86_64_digest": "7692361cea5c1b0f..."
+      },
+      {
+        "workload": "2PC tlsn Notarized biotic:airgap-beacon@1.0.0 (8 deterministic probe vectors)",
+        "artifact": "sha256:77763dd41383... (5,879 B)",
+        "arm64_digest": "89d07cd99ef4ce44...",
+        "x86_64_digest": "89d07cd99ef4ce44..."
+      },
+      {
+        "workload": "#![no_std] closure-evaluator.wasm 3-Act Decision + 24/24 Wasm Tamper Matrix",
+        "artifact": "sha256:28550fbd20bf... (warrant-pinned)",
+        "arm64_digest": "953f1d6acdc405ec... (24/24)",
+        "x86_64_digest": "953f1d6acdc405ec... (24/24)"
+      }
+    ],
+    "tamper_groups": [
+      {
+        "act": "Act I Foundry (8 / 8 Rejected in Wasm)",
+        "codes": [
+          "native-tcb-drift-detected",
+          "wit-package-drift-detected",
+          "act1-compiler-tool-mismatch",
+          "act1-external-toolchain-used",
+          "act1-s3-holdout-leaked",
+          "act1-cabi-arena-memory-drift",
+          "act1-sentinel-grid-execution-incomplete",
+          "act1-cold-replay-network-violation"
+        ]
+      },
+      {
+        "act": "Act II Ship of Theseus (8 / 8 Rejected in Wasm)",
+        "codes": [
+          "act2-root-key-not-retired",
+          "key-separation-violation",
+          "act2-invalid-lineage-chain",
+          "act2-majority-threshold-unmet",
+          "act2-tls-rotation-violation",
+          "act2-warrant-law2-enforcement-failed",
+          "act2-simplex-rollback-failed",
+          "act2-g6-umbilical-not-severed"
+        ]
+      },
+      {
+        "act": "Act III Cross-Host Air-Gap & CAS (8 / 8 Rejected in Wasm)",
+        "codes": [
+          "act3-invalid-tlsn-witness-signature",
+          "act3-tlsn-statement-digest-mismatch",
+          "act3-tlsn-secret-redaction-violated",
+          "act3-non-disjoint-mpc-hosts",
+          "act3-cross-arch-requirement-unmet",
+          "act3-airgap-isolation-violated",
+          "act3-airgapped-recovery-or-parity-failed",
+          "integrity-error"
+        ]
+      }
+    ]
+  },
   "acts": [
     {
       "id": "act_1_foundry",
@@ -225,17 +329,17 @@
     {
       "id": "act_3_cross_host",
       "code": "ACT III · R23",
-      "title": "Cross-Host 2PC tlsn MPC-TLS → Air-Gapped Linux x86_64 Evolution",
-      "status": "queued",
-      "status_label": "QUEUED · DISPATCH BG-07..BG-09",
-      "claim_tier": "tier_2_architectural_direction",
+      "title": "Cross-Host 2PC tlsn MPC-TLS → Air-Gapped Linux x86_64 Evolution & 3-Act Finale",
+      "status": "verified",
+      "status_label": "TIER 1 · VERIFIED ON MAIN",
+      "claim_tier": "tier_1_implemented",
       "question": "Can an air-gapped, zero-network x86_64 Linux kernel cryptographically verify and hot-adopt an arm64-evolved G0 → G6 factory lineage plus a 2-party tlsn MPC-TLS transcript proof?",
       "deliverables": [
-        "Execute 2-party tlsn MPC-TLS notarized OpenRouter synthesis across two physical hosts (0 API credential bytes revealed to verifier).",
-        "Ingest signed G0 → G6 warrant chain + Act I sentinel-grid bundle on air-gapped x86_64-unknown-linux-gnu (http-transport disabled from birth), run state-migration + crash/reopen drill, and execute live 6-worker workloads offline.",
-        "Evaluate unified 3-Act dossier inside #![no_std] closure-evaluator.wasm on booted G6 against a 24/24 fail-closed negative-control tamper matrix."
+        "VERIFIED (2-Host MPC-TLS): Live 2PC tlsn (v0.1.0-beta.1) OpenRouter gpt-4.1 synthesis across bobs-mac-mini (Prover) & jacobs-macbook-air (Notary/Witness cfbc75b9...) with Authorization redacted inside MPC (0 secret bytes disclosed, presentation sha256:ac4e8455...) → compiled notarized-beacon.wasm (sha256:77763dd4..., 5,879 B) in #![no_std] compiler-tool.wasm.",
+        "VERIFIED (lo-Only Air-Gapped Linux x86_64): Inside docker --network=none on navillus (0 external NICs, 0 toolchain, http-transport disabled from birth), verified [G0..G6] (G6 sha256:c4be7eb2...), migrated G0→G6, survived mid-handoff process crash & cold disk reopen (0 lost jobs), and proved bit-exact arm64 == x86_64 execution parity.",
+        "VERIFIED (24/24 Wasm Tamper Matrix): Warrant-pinned #![no_std] closure-evaluator.wasm (sha256:28550fbd...) evaluated biotic-genesis-dossier.json to status: \"closed\" (sha256:782a86ea..., external_qualification_claimed: false) and rejected 24/24 tamper controls (sha256:94fcc1cb...), byte-identical across x86_64 and arm64."
       ],
-      "artifact_path": "notes/SUBPLAN-BIOTIC-GENESIS-3ACT.md"
+      "artifact_path": "artifacts/component-complete/r23-cross-host-genesis/r23-cross-host-evidence.json"
     }
   ],
   "generations": [
@@ -393,7 +497,7 @@
     {"id": "factory-evolution", "zone": "Evolution & Trust", "role": "Drives shadow comparison, generational lineage & promotion choreography", "imports": ["blob-store", "transaction-store", "component-runner", "activation", "audit-log"], "exports": ["factory-evolution"], "pinned_safety": true, "target_epoch": "Pinned Evolution Orchestrator (307,681 B)", "repo_path": "components/factory-evolution/src/lib.rs"},
     {"id": "state-migration", "zone": "Evolution & Trust", "role": "Pure deterministic schema migration across factory generations (migrated G5 → G6 umbilical cut!)", "imports": ["blob-store"], "exports": ["state-migration"], "pinned_safety": false, "target_epoch": "G5 Verified: 103,585 B → 102,289 B (-1.25%, sha256:d447cce9...)", "repo_path": "components/state-migration/src/lib.rs"},
     {"id": "exchange-service", "zone": "Evolution & Trust", "role": "Self-signed G1..G6 via warrant-delegated key-service (0 network calls); http-transport permanently severed at G6", "imports": ["blob-store", "transaction-store", "clock", "http-transport", "key-service"], "exports": ["exchange-service"], "pinned_safety": true, "target_epoch": "Attenuated at G6: http-transport SEVERED (sha256:951ced93...)", "repo_path": "components/exchange-service/src/lib.rs"},
-    {"id": "closure-evaluator", "zone": "Evolution & Trust", "role": "Warrant-pinned #![no_std] Ed25519 & tamper-matrix dossier judge", "imports": ["blob-store", "key-service"], "exports": ["closure-evaluator"], "pinned_safety": true, "target_epoch": "Warrant-Pinned Judge (sha256:0f7fd202..., 808,435 B)", "repo_path": "components/closure-evaluator/src/lib.rs"},
+    {"id": "closure-evaluator", "zone": "Evolution & Trust", "role": "Warrant-pinned #![no_std] Ed25519 & 24/24 3-Act tamper-matrix dossier judge", "imports": ["blob-store", "key-service"], "exports": ["closure-evaluator"], "pinned_safety": true, "target_epoch": "R23 Finale Judge (sha256:28550fbd..., closed 3-Act dossier + 24/24 Wasm tamper rejections)", "repo_path": "components/closure-evaluator/src/lib.rs"},
     {"id": "library-compressor", "zone": "Evolution & Trust", "role": "Extracted & promoted 2 V2 typed DAG macromolecules across G1–G3 organs in Epoch 4", "imports": ["blob-store"], "exports": ["library-compressor"], "pinned_safety": true, "target_epoch": "Active V2 Compressor (sha256:24d44cd4..., 2 V2 macromolecules)", "repo_path": "components/library-compressor/src/lib.rs"},
 
     {"id": "compiler-tool", "zone": "Tools & In-Wasm Compiler", "role": "#![no_std] WIT parser, Canonical ABI layout engine, Wasm compiler & custom-.wit DAG composer (sha256:1ef23da5...)", "imports": ["blob-store"], "exports": ["component-task"], "pinned_safety": true, "target_epoch": "Core In-Wasm Compiler & Composer (compiled 11 multi-interface R22 organs <47.4M fuel)", "repo_path": "components/compiler-tool/src/lib.rs"},
@@ -407,8 +511,8 @@
     {"id": "BG-04", "status": "verified_act2_ready", "tier": "TIER 1 · VERIFIED PROOF", "title": "Act II.B — 4 Capability Services (-98.2%) & Mid-Run TLS 1.3 Rotation (G3, Verified)", "detail": "11/25 nodes zero-rustc while upstream TLS leaf certificates rotate live (Leaf_A → Leaf_B, 0 leaf pins, 2 CT logs); ~807 KB services shrink to ~14.5 KB."},
     {"id": "BG-05", "status": "verified_act2_ready", "tier": "TIER 4 · BOUNDARY", "title": "Act II.C — Law 2 Escalation Rejection & Byzantine Simplex Rollback (G_fault→G3, Verified)", "detail": "Warrant Law 2 blocks http-transport/key-service escalation; simplex-sentinel rolls back Byzantine scheduling-service atomically with 0 lost jobs."},
     {"id": "BG-06", "status": "verified_act2_ready", "tier": "TIER 1 · VERIFIED PROOF", "title": "Act II.D — 13/25 Majority (-86.68% Bytes) & Network Umbilical Severed (G6, Verified)", "detail": "52% zero-rustc factory drops http-transport permanently on SubstrateProfileV2, survives cold reboot, and passes independent-substrate verify-lineage."},
-    {"id": "BG-07", "status": "queued", "tier": "TIER 1 · VERIFIED PROOF", "title": "Act III.A — Cross-Host 2-Party tlsn MPC-TLS Notarized Synthesis", "detail": "Cryptographic TLS transcript proof across two hosts with zero API credential disclosure."},
-    {"id": "BG-08", "status": "queued", "tier": "TIER 1 · VERIFIED PROOF", "title": "Act III.B — Air-Gapped Linux x86_64 Ingestion, Migration & Crash Drill", "detail": "Zero-network Linux kernel verifies G0→G6 warrant chain + tlsn proof and runs G6 offline."},
-    {"id": "BG-09", "status": "queued", "tier": "TIER 1 · VERIFIED PROOF", "title": "3-Act Finale — 24/24 Wasm Tamper Matrix & Reproduction Dossier", "detail": "#![no_std] closure-evaluator.wasm final verdict and honest post-experiment claim boundary."}
+    {"id": "BG-07", "status": "verified_act3_ready", "tier": "TIER 1 · VERIFIED PROOF", "title": "Act III.A — Cross-Host 2-Party tlsn MPC-TLS Notarized Synthesis (bobs-mac-mini ↔ Air, Verified)", "detail": "Live 2PC tlsn v0.1.0-beta.1 OpenRouter gpt-4.1 synthesis (presentation sha256:ac4e8455..., Authorization redacted in MPC, 0 secret bytes disclosed) → notarized-beacon.wasm (sha256:77763dd4..., 5,879 B) compiled in-Wasm."},
+    {"id": "BG-08", "status": "verified_act3_ready", "tier": "TIER 1 · VERIFIED PROOF", "title": "Act III.B — Air-Gapped Linux x86_64 Ingestion, Crash/Reopen Drill & Cross-Arch Parity (navillus, Verified)", "detail": "lo-only docker --network=none x86_64 container verifies [G0..G6] (G6 sha256:c4be7eb2...), survives mid-handoff crash/reopen (0 lost jobs), and matches arm64 == x86_64 output digests bit-for-bit."},
+    {"id": "BG-09", "status": "verified_act3_ready", "tier": "TIER 1 · VERIFIED PROOF", "title": "3-Act Finale — #![no_std] Wasm Closure Verdict & 24/24 Tamper Matrix (R21–R23 Closed, Verified)", "detail": "Warrant-pinned closure-evaluator.wasm (sha256:28550fbd...) evaluates biotic-genesis-dossier.json to status: \"closed\" (sha256:782a86ea...) and rejects 24/24 tamper controls (sha256:94fcc1cb...)."}
   ]
 }
