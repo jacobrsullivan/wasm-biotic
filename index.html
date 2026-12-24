@@ -114,6 +114,7 @@
         <a href="#act1-foundry" data-biotic-track="act_tab_select" data-surface="topnav" data-target="act1_foundry">Act I Foundry</a>
         <a href="#act2-theseus" data-biotic-track="act_tab_select" data-surface="topnav" data-target="act2_theseus">Act II Theseus</a>
         <a href="#act3-crosshost" data-biotic-track="act_tab_select" data-surface="topnav" data-target="act3_crosshost">Act III Finale</a>
+        <a href="#r24-marathon" data-biotic-track="act_tab_select" data-surface="topnav" data-target="r24_marathon">5-Day Live Marathon</a>
         <a href="#organ-explorer" data-biotic-track="act_tab_select" data-surface="topnav" data-target="organ_explorer">25-Node Graph</a>
         <a href="#three-acts" data-biotic-track="act_tab_select" data-surface="topnav" data-target="three_acts">3-Act Experiment</a>
         <a href="#claim-boundary" data-biotic-track="act_tab_select" data-surface="topnav" data-target="claim_boundary">Claim Boundary</a>
@@ -131,8 +132,8 @@
     <section class="hero">
       <div class="container">
         <div class="kicker-row">
-          <span class="pill pill-teal">TIER 1 · R0–R23 VERIFIED ON MAIN</span>
-          <span class="pill pill-teal">ALL 3 ACTS VERIFIED · 2PC TLSN → AIR-GAPPED X86_64 · 24/24 WASM TAMPER MATRIX</span>
+          <span class="pill pill-teal">TIER 1 · R0–R24 VERIFIED ON MAIN</span>
+          <span class="pill pill-teal">LIVE 5-DAY (120H) OPEN-ENDED .WIT EVOLUTION MARATHON · KERNEL V2 + AIR-GAPPED X86_64 WITNESS</span>
         </div>
         <h1>What if AI agents and software evolved inside capability-sealed WebAssembly Components instead of patching code in place?</h1>
         <p class="hero-sub">
@@ -158,7 +159,7 @@
           </div>
           <div class="kpi-card">
             <div class="kpi-value">8 WIT Mechanisms</div>
-            <div class="kpi-label">Frozen native Rust TCB (<code>sha256:17da2604...</code>) — zero shell, zero ambient FS or sockets</div>
+            <div class="kpi-label">Certified Rust Kernel v2 (<code>sha256:a399f123...</code>): <code>O(1)</code> WAL, CAS blob GC, <code>120h</code> <code>WarrantV2</code>, <code>&lt;=10/hr</code> HTTP cap</div>
           </div>
           <div class="kpi-card">
             <div class="kpi-value">13/25 Zero-rustc (-86.7%)</div>
@@ -323,6 +324,30 @@
           <div id="act3-crosshost-detail" aria-live="polite"></div>
         </div>
 
+        <!-- R24 LIVE 5-DAY (120-HOUR) CONTINUOUS KERNEL V2 & OPEN-ENDED .WIT AUTONOMOUS EVOLUTION MARATHON -->
+        <div id="r24-marathon" class="card" style="margin-top:24px;border-color:#14b8a6;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
+            <div>
+              <span class="pill pill-teal" id="r24-marathon-pill">TIER 1 · R24 KERNEL V2 VERIFIED · LIVE 120H MARATHON</span>
+              <h3 style="margin:8px 0 4px;font-size:1.25rem;">Path B (<code>R24</code>) — Live 5-Day (<code>120</code>-Hour) Open-Ended <code>.wit</code> Autonomous Evolution Marathon</h3>
+              <p style="margin:0;color:#94a3b8;font-size:0.9rem;">
+                Offline root Ed25519 private key destroyed at launch under a <code>120</code>-hour, <code>100,000</code>-generation <code>DelegatedCertifierWarrantV2</code>. Evolves across unbounded escalating custom <code>.wit</code> ecological tiers (<code>99.9%</code> local <code>#![no_std]</code> Wasm search + <code>&lt;=10/hr</code> kernel-capped OpenRouter seeding, <code>0</code> <code>rustc</code>, <code>0</code> <code>wasm-tools</code>), compacts into <code>LibrarySnapshotV3</code> procedures &amp; zero-import <code>.wasm</code> subcomponents, self-certifies <code>SignedReleaseCertificationV3</code> epochs with <code>O(1)</code> WAL &amp; CAS blob GC, and streams hourly air-gapped <code>x86_64</code> Linux witnesses from <code>navillus</code>.
+              </p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <a class="btn btn-ghost" href="https://github.com/jacobrsullivan/wasm-biotic/blob/main/artifacts/component-complete/r24-continuous-kernel-v2/r24-continuous-marathon-decision.json" target="_blank" rel="noopener"
+                 data-biotic-track="github_artifact_click" data-surface="r24_marathon_live" data-act="r24_marathon" data-tier="tier_1_implemented" data-target="r24_marathon_decision_json">
+                Inspect r24-continuous-marathon-decision.json →
+              </a>
+              <a class="btn btn-ghost" href="data/marathon-live.json" target="_blank" rel="noopener"
+                 data-biotic-track="github_artifact_click" data-surface="r24_marathon_live" data-act="r24_marathon" data-tier="tier_1_implemented" data-target="r24_marathon_live_json">
+                Raw marathon-live.json →
+              </a>
+            </div>
+          </div>
+          <div id="r24-marathon-detail" aria-live="polite"></div>
+        </div>
+
         <h3 style="margin:32px 0 14px;font-size:1.2rem;">Serialized Milestone Dispatches (<code>BG-00</code> → <code>BG-09</code>)</h3>
         <div class="dispatch-list" id="dispatch-list"></div>
       </div>
@@ -342,14 +367,14 @@
             <tr>
               <th>Tier Badge</th>
               <th>Scope</th>
-              <th>Concrete Status Today (<code>main @ 9db2327</code>)</th>
+              <th>Concrete Status Today (<code>main @ 33f668b</code>)</th>
             </tr>
           </thead>
           <tbody>
             <tr>
               <td><span class="pill pill-teal">TIER 1 · VERIFIED PROOF</span></td>
               <td>Machine-verified in public repo &amp; CI</td>
-              <td>Signed 22-node/34-alias <code>R4</code> release (<code>arm64</code> + <code>x86_64</code>, 2-of-3 governance, <code>17/17</code> tamper controls); <code>R5</code> 2PC <code>tlsn</code> MPC-TLS + GHCR/GitHub Releases (<code>operational_decision: "closed"</code>); <code>R6</code>–<code>R20</code> 25-node self-hosting, CA+CT TLS 1.3 rotation, post-<code>G0</code> warrant self-certification, &amp; <code>#![no_std]</code> zero-<code>rustc</code> multi-interface WIT compiler; <strong><code>R21</code> (Biotic Genesis Act I)</strong> custom-<code>.wit</code> 3-node DAG linker + live OpenRouter CEGIS synthesis of <code>biotic:sentinel-grid@1.0.0</code> (<code>sha256:9e1d8bee...</code>, <code>128</code> calls, <code>0</code> B drift); <strong><code>R22</code> (Biotic Genesis Act II — Ship of Theseus)</strong> post-<code>G0</code> warrant-governed replacement of <code>13/25</code> factory organs (<code>52.0%</code>, <code>4,050,769 B → 539,496 B</code>, <code>-86.68%</code>) across <code>G0 → G6</code> with live OpenRouter CEGIS, mid-run TLS 1.3 leaf rotation, Law 2 escalation rejection, Byzantine <code>scheduling-service</code> <code>simplex-sentinel</code> rollback, and permanent <code>G6</code> <code>http-transport</code> severance (<code>sha256:bc33d95f...</code>); <strong><code>R23</code> (Biotic Genesis Act III &amp; 3-Act Finale)</strong> 2-host 2PC <code>tlsn</code> (<code>v0.1.0-beta.1</code>) MPC-TLS notarized OpenRouter synthesis (<code>bobs-mac-mini</code> ↔ <code>jacobs-macbook-air</code>, <code>0</code> secret bytes disclosed, <code>notarized-beacon.wasm</code> <code>sha256:77763dd4...</code>) → OS-kernel-enforced <code>lo</code>-only air-gapped Linux <code>x86_64</code> (<code>navillus</code>) <code>[G0..G6]</code> verification (<code>G6</code> <code>sha256:c4be7eb2...</code>), mid-handoff crash/reopen survival, bit-exact <code>arm64</code> == <code>x86_64</code> parity, and <code>#![no_std]</code> <code>closure-evaluator.wasm</code> (<code>sha256:28550fbd...</code>) closure (<code>status: "closed"</code>, <code>sha256:782a86ea...</code>) with <strong><code>24/24</code> Wasm tamper rejections</strong> (<code>sha256:94fcc1cb...</code>).</td>
+              <td>Signed 22-node/34-alias <code>R4</code> release (<code>arm64</code> + <code>x86_64</code>, 2-of-3 governance, <code>17/17</code> tamper controls); <code>R5</code> 2PC <code>tlsn</code> MPC-TLS + GHCR/GitHub Releases (<code>operational_decision: "closed"</code>); <code>R6</code>–<code>R20</code> 25-node self-hosting, CA+CT TLS 1.3 rotation, post-<code>G0</code> warrant self-certification, &amp; <code>#![no_std]</code> zero-<code>rustc</code> multi-interface WIT compiler; <strong><code>R21</code>–<code>R23</code> (3-Act Biotic Genesis)</strong> custom-<code>.wit</code> 3-node DAG synthesis (<code>sha256:9e1d8bee...</code>), <code>13/25</code> (<code>52%</code>, <code>-86.68%</code> bytes) Ship-of-Theseus replacement with Byzantine <code>simplex-sentinel</code> rollback, and 2-host <code>tlsn</code> → air-gapped <code>x86_64</code> Linux closure (<code>sha256:782a86ea...</code>, <code>24/24</code> Wasm tampers); <strong><code>R24</code> (Continuous Kernel v2 &amp; 120h Open-Ended Marathon)</strong> 8-IF <code>Kernel v2</code> (<code>sha256:a399f123...</code>, <code>0</code> WIT drift) with <code>O(1)</code> WAL, transitive CAS blob GC, <code>120h</code> / <code>100,000</code>-gen <code>DelegatedCertifierWarrantV2</code> + <code>SignedReleaseCertificationV3</code>, <code>&lt;=10/hr</code> HTTP cap, <code>8</code>-family unbounded-tier <code>.wit</code> curriculum + <code>LibrarySnapshotV3</code> procedure &amp; <code>.wasm</code> subcomponent promotion, air-gapped <code>navillus</code> <code>x86_64</code> witness (<code>sha256:9e5a4317...</code>), and <code>status: "closed"</code> decision (<code>sha256:9669f4f1...</code>) with <strong><code>16/16</code> Wasm tamper rejections</strong> (<code>sha256:f07f5f1c...</code>).</td>
             </tr>
             <tr>
               <td><span class="pill pill-amber">TIER 2 · ARCHITECTURE</span></td>
@@ -389,10 +414,10 @@
         </div>
 
         <div class="cmd-box">
-          <code>python3 tools/test_r21_r23_biotic_genesis.py &amp;&amp; python3 tools/test_r22_ship_of_theseus.py &amp;&amp; python3 tools/test_r21_zero_toolchain_foundry.py &amp;&amp; python3 tools/test_r20_multi_interface_wit.py</code>
-          <button type="button" class="btn btn-ghost" data-cmd-id="verify_r20_r23_biotic_genesis"
-                  data-copy-cmd="python3 tools/test_r21_r23_biotic_genesis.py && python3 tools/test_r22_ship_of_theseus.py && python3 tools/test_r21_zero_toolchain_foundry.py && python3 tools/test_r20_multi_interface_wit.py">
-            Copy (R20–R23 3-Act Dossier &amp; 24/24 Tamper Audit)
+          <code>python3 tools/test_r24_continuous_marathon.py &amp;&amp; python3 tools/test_r21_r23_biotic_genesis.py &amp;&amp; python3 tools/test_r22_ship_of_theseus.py &amp;&amp; python3 tools/test_r21_zero_toolchain_foundry.py &amp;&amp; python3 tools/test_r20_multi_interface_wit.py</code>
+          <button type="button" class="btn btn-ghost" data-cmd-id="verify_r20_r24_biotic_genesis"
+                  data-copy-cmd="python3 tools/test_r24_continuous_marathon.py && python3 tools/test_r21_r23_biotic_genesis.py && python3 tools/test_r22_ship_of_theseus.py && python3 tools/test_r21_zero_toolchain_foundry.py && python3 tools/test_r20_multi_interface_wit.py">
+            Copy (R20–R24 Dossier &amp; 40/40 Tamper Audit)
           </button>
         </div>
 
@@ -434,7 +459,7 @@
         <a href="https://github.com/jacobrsullivan/wasm-biotic/blob/main/notes/ROADMAP.md" target="_blank" rel="noopener"><code>notes/ROADMAP.md</code></a>
       </div>
       <div style="font-family:var(--font-mono);font-size:0.8rem;">
-        Frozen WIT: <code>sha256:b7e64a6a...</code> · Frozen 8-IF TCB: <code>sha256:17da2604...</code>
+        Frozen WIT: <code>sha256:b7e64a6a...</code> · Certified 8-IF Kernel v2 TCB: <code>sha256:a399f123...</code>
       </div>
     </div>
   </footer>

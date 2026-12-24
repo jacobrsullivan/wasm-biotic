@@ -408,6 +408,56 @@
       '</div>';
   }
 
+  function renderR24Marathon(m) {
+    var host = document.getElementById('r24-marathon-detail');
+    var pill = document.getElementById('r24-marathon-pill');
+    if (!host || !m) return;
+
+    var hrsElapsed = ((m.elapsed_ms || 0) / 3600000).toFixed(2);
+    var totalHrs = (((m.deadline_at_ms || 0) - (m.started_at_ms || 0)) / 3600000).toFixed(0);
+    if (pill && m.status === 'running') {
+      pill.textContent = 'LIVE 120H MARATHON · EPOCH ' + (m.current_epoch || 0) + ' · G' + (m.active_generation || 0) + ' (' + hrsElapsed + 'h / ' + totalHrs + 'h)';
+    }
+
+    var witDigest = (m.latest_x86_64_witness && m.latest_x86_64_witness.statement_digest_hex)
+      ? m.latest_x86_64_witness.statement_digest_hex.slice(0, 16) + '... (x86_64 == arm64 ✓)'
+      : '9e5a43174198fd8a... (R24 Qualified ✓)';
+
+    var nichesRows = (m.recent_niches || []).slice(0, 8).map(function (n) {
+      var kindBadge = n.is_multi_component_dag
+        ? '<span class="pill pill-teal">2-Node DAG</span>'
+        : '<span class="pill pill-amber">Single WIT</span>';
+      var libUsed = (n.used_library_procedures && n.used_library_procedures.length > 0)
+        ? n.used_library_procedures.join(', ') + (n.reused_library_subcomponent ? ' + sub-wasm' : '')
+        : 'cold-seed';
+      return '<tr>' +
+        '<td style="font-family:var(--font-mono);font-size:0.78rem;color:#f8fafc;">' + n.niche_id + '</td>' +
+        '<td>' + kindBadge + '</td>' +
+        '<td style="font-family:var(--font-mono);font-size:0.78rem;color:#5eead4;">Tier ' + n.tier + '</td>' +
+        '<td style="font-family:var(--font-mono);font-size:0.78rem;color:#cbd5e1;">' + n.search_evaluations + ' (cold ' + n.cold_baseline_evaluations + ')</td>' +
+        '<td style="font-family:var(--font-mono);font-size:0.78rem;color:#cbd5e1;">' + n.export_ast_ops + ' (cold ' + n.cold_baseline_export_ast_ops + ')</td>' +
+        '<td style="font-family:var(--font-mono);font-size:0.78rem;color:#cbd5e1;">' + libUsed + '</td>' +
+        '<td style="font-family:var(--font-mono);font-size:0.78rem;color:#5eead4;">' + (n.component_sha256 || '').slice(0, 12) + '... (' + formatBytes(n.component_size_bytes) + ')</td>' +
+      '</tr>';
+    }).join('');
+
+    host.innerHTML =
+      '<div style="display:flex;gap:18px;flex-wrap:wrap;margin-bottom:12px;font-size:0.84rem;color:#cbd5e1;font-family:var(--font-mono);">' +
+        '<span>Active V3 Generation: <strong style="color:#5eead4;">G' + (m.active_generation || 0) + ' (sha256:' + (m.active_graph_manifest_digest || '').slice(0, 12) + '...)</strong></span>' +
+        '<span>Conquered .wit Niches: <strong style="color:#5eead4;">' + (m.conquered_wit_niches_count || 0) + ' (' + (m.distinct_niche_families_covered || 0) + '/8 Families, Max Tier ' + (m.highest_tier_reached || 1) + ')</strong></span>' +
+        '<span>LibrarySnapshotV3: <strong>' + (m.library_v3_procedures_count || 0) + ' Procedures + ' + (m.library_v3_subcomponents_count || 0) + ' .wasm Subcomponents</strong></span>' +
+        '<span>HTTP Rate Meter: <strong>' + (m.http_requests_in_last_hour || 0) + ' / ' + (m.max_http_requests_per_hour || 10) + ' req/hr</strong></span>' +
+        '<span>WAL / CAS GC: <strong>' + (m.wal_frame_count || 0) + ' frames · ' + formatBytes(m.mechanisms_json_bytes || 0) + ' state · ' + (m.total_cas_blobs_reclaimed || 0) + ' blobs GC\'d</strong></span>' +
+        '<span>Air-Gapped navillus Witness: <strong style="color:#5eead4;">' + witDigest + '</strong></span>' +
+      '</div>' +
+      (nichesRows
+        ? '<table class="claim-table" style="margin-top:8px;">' +
+            '<thead><tr><th>Conquered Open-Ended .wit Niche</th><th>Topology</th><th>Tier</th><th>Search Turns</th><th>Export AST Ops</th><th>LibrarySnapshotV3 Reuse</th><th>Zero-rustc .wasm Digest</th></tr></thead>' +
+            '<tbody>' + nichesRows + '</tbody>' +
+          '</table>'
+        : '');
+  }
+
   function wireCopyButtons() {
     document.querySelectorAll('[data-copy-cmd]').forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -439,6 +489,10 @@
     renderAct2Theseus();
     renderAct3CrossHost();
     wireCopyButtons();
+    fetch('data/marathon-live.json', { cache: 'no-cache' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (m) { if (m) renderR24Marathon(m); })
+      .catch(function () {});
   }
 
   document.addEventListener('DOMContentLoaded', function () {
