@@ -29,11 +29,19 @@ pub const PROVIDER_SYNTHESIS_ENVELOPE_V2_SCHEMA: &str =
 pub const OPENROUTER_SYNTHESIS_TURN_V2_SCHEMA: &str = "wasm-biotic.openrouter-synthesis-turn.v2";
 pub const DELEGATED_RELEASE_CERTIFICATION_REQUEST_V2_SCHEMA: &str =
     "wasm-biotic.delegated-release-certification-request.v2";
+pub const DELEGATED_RELEASE_CERTIFICATION_REQUEST_V3_SCHEMA: &str =
+    "wasm-biotic.delegated-release-certification-request.v3";
 pub const DELEGATED_CERTIFIER_WARRANT_V1_SCHEMA: &str =
     "wasm-biotic.delegated-certifier-warrant.v1";
+pub const DELEGATED_CERTIFIER_WARRANT_V2_SCHEMA: &str =
+    "wasm-biotic.delegated-certifier-warrant.v2";
 pub const RELEASE_CERTIFICATION_V2_SCHEMA: &str = "wasm-biotic.release-certification.v2";
 pub const RELEASE_CERTIFICATION_V2_PAYLOAD_SCHEMA: &str =
     "wasm-biotic.release-certification-signing-payload.v2";
+pub const RELEASE_CERTIFICATION_V3_SCHEMA: &str = "wasm-biotic.release-certification.v3";
+pub const RELEASE_CERTIFICATION_V3_PAYLOAD_SCHEMA: &str =
+    "wasm-biotic.release-certification-signing-payload.v3";
+pub const MAX_DELEGATED_GENERATIONS_V2_BOUND: u64 = 1_000_000;
 pub const PROGRAM_IR_V3_SCHEMA: &str = "wasm-biotic.program-ir.v3";
 pub const MULTI_INTERFACE_PROGRAM_IR_V3_SCHEMA: &str = "wasm-biotic.multi-interface-program-ir.v3";
 pub const JSON_MEDIA_TYPE: &str = "application/json";
@@ -292,6 +300,23 @@ pub struct DelegatedReleaseCertificationRequestV2 {
     pub idempotency_key: String,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DelegatedReleaseCertificationRequestV3 {
+    pub schema: String,
+    pub certification_request_id: String,
+    pub delegated_key_handle: String,
+    pub delegation_generation: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub certified_at_ms: Option<u64>,
+    pub warrant_blob: BlobPointer,
+    pub candidate_manifest_blob: BlobPointer,
+    pub candidate_profile_blob: BlobPointer,
+    pub statement_blob: BlobPointer,
+    pub admitted_lineage_digests: Vec<String>,
+    pub idempotency_key: String,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ExchangeWarrantAllowedGrantV1 {
@@ -335,6 +360,26 @@ pub struct ExchangeDelegatedWarrantV1 {
     pub wit_package_digest: String,
     pub lineage_anchor_graph_digest: String,
     pub max_delegated_generations: u32,
+    pub pinned_immutable_nodes: BTreeMap<String, String>,
+    pub allowed_consumer_grants: BTreeMap<String, Vec<ExchangeWarrantAllowedGrantV1>>,
+    pub max_ceilings: ExchangeWarrantCeilingsV1,
+    pub root_signature: ExchangeWarrantSignatureV1,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ExchangeDelegatedWarrantV2 {
+    pub schema: String,
+    pub warrant_id: String,
+    pub root_certifier_key_id: String,
+    pub delegated_key_id: String,
+    pub delegated_public_key_hex: String,
+    pub native_tcb_inventory_digest: String,
+    pub wit_package_digest: String,
+    pub lineage_anchor_graph_digest: String,
+    pub max_delegated_generations: u64,
+    pub not_before_ms: u64,
+    pub not_after_ms: u64,
     pub pinned_immutable_nodes: BTreeMap<String, String>,
     pub allowed_consumer_grants: BTreeMap<String, Vec<ExchangeWarrantAllowedGrantV1>>,
     pub max_ceilings: ExchangeWarrantCeilingsV1,
@@ -1340,6 +1385,14 @@ pub fn is_delegated_release_certification_v2_document(bytes: &[u8]) -> bool {
         .is_some_and(|schema| schema == DELEGATED_RELEASE_CERTIFICATION_REQUEST_V2_SCHEMA)
 }
 
+#[must_use]
+pub fn is_delegated_release_certification_v3_document(bytes: &[u8]) -> bool {
+    serde_json::from_slice::<EnvelopeDispatchPeek>(bytes)
+        .ok()
+        .and_then(|peek| peek.schema)
+        .is_some_and(|schema| schema == DELEGATED_RELEASE_CERTIFICATION_REQUEST_V3_SCHEMA)
+}
+
 fn exchange_scope_is_subset(capability: &str, requested: &str, admitted: &str) -> bool {
     match capability {
         "blob-store" => {
@@ -1608,6 +1661,272 @@ pub fn validate_and_prepare_delegated_release_v2(
     Ok((warrant, statement, payload_digest_hex))
 }
 
+/// Validates a time- and high-generation-bounded (`<= 1_000_000`) delegated v3 certification
+/// request inside `#![no_std]` Wasm and computes the 64-hex SHA-256 signing digest.
+pub fn validate_and_prepare_delegated_release_v3(
+    req: &DelegatedReleaseCertificationRequestV3,
+    certified_at_ms: u64,
+    warrant_bytes: &[u8],
+    manifest_bytes: &[u8],
+    profile_bytes: &[u8],
+    statement_bytes: &[u8],
+) -> Result<
+    (
+        ExchangeDelegatedWarrantV2,
+        ExchangeReleaseStatementV1,
+        String,
+    ),
+    ExchangeError,
+> {
+    if req.schema != DELEGATED_RELEASE_CERTIFICATION_REQUEST_V3_SCHEMA
+        || req.certification_request_id.trim().is_empty()
+        || req.delegated_key_handle.trim().is_empty()
+    {
+        return Err(ExchangeError::new(
+            "invalid-delegated-certification-request",
+            "delegated certification v3 request schema or identifiers are invalid",
+        ));
+    }
+    validate_digest("idempotency_key", &req.idempotency_key)?;
+
+    let warrant: ExchangeDelegatedWarrantV2 =
+        serde_json::from_slice(warrant_bytes).map_err(|e| {
+            ExchangeError::new(
+                "invalid-delegated-warrant",
+                format!("cannot decode DelegatedCertifierWarrantV2: {e}"),
+            )
+        })?;
+    if warrant.schema != DELEGATED_CERTIFIER_WARRANT_V2_SCHEMA
+        || canonical_sorted_json_bytes(&warrant)? != warrant_bytes
+    {
+        return Err(ExchangeError::new(
+            "noncanonical-delegated-warrant",
+            "warrant v2 bytes are not canonical sorted JSON",
+        ));
+    }
+    if !warrant
+        .pinned_immutable_nodes
+        .contains_key("simplex-sentinel")
+        || !warrant
+            .pinned_immutable_nodes
+            .contains_key("closure-evaluator")
+    {
+        return Err(ExchangeError::new(
+            "warrant-missing-mandatory-pinned-guardians",
+            "factory policy requires warrant v2 to pin simplex-sentinel and closure-evaluator",
+        ));
+    }
+    if warrant.max_delegated_generations == 0
+        || warrant.max_delegated_generations > MAX_DELEGATED_GENERATIONS_V2_BOUND
+        || req.delegation_generation == 0
+        || req.delegation_generation > warrant.max_delegated_generations
+    {
+        return Err(ExchangeError::new(
+            "delegation-generation-exceeded",
+            "delegation_generation is outside 1..=warrant.max_delegated_generations",
+        ));
+    }
+    if warrant.not_after_ms <= warrant.not_before_ms
+        || certified_at_ms < warrant.not_before_ms
+        || certified_at_ms > warrant.not_after_ms
+    {
+        return Err(ExchangeError::new(
+            "warrant-validity-window-expired",
+            "certified_at_ms is outside warrant v2 [not_before_ms, not_after_ms] window",
+        ));
+    }
+
+    let statement: ExchangeReleaseStatementV1 =
+        serde_json::from_slice(statement_bytes).map_err(|e| {
+            ExchangeError::new(
+                "invalid-release-statement",
+                format!("cannot decode ReleaseCertificationStatement: {e}"),
+            )
+        })?;
+    if statement.schema != "wasm-biotic.release-certification-statement.v1"
+        || canonical_sorted_json_bytes(&statement)? != statement_bytes
+    {
+        return Err(ExchangeError::new(
+            "noncanonical-release-statement",
+            "release certification statement bytes are not canonical sorted JSON",
+        ));
+    }
+
+    let actual_manifest_digest = format!("sha256:{}", sha256_hex(manifest_bytes));
+    let actual_profile_digest = format!("sha256:{}", sha256_hex(profile_bytes));
+    if statement.graph_manifest_digest != actual_manifest_digest
+        || statement.substrate_profile_digest != actual_profile_digest
+        || statement.native_tcb_inventory_digest != warrant.native_tcb_inventory_digest
+        || statement.wit_package_digest != warrant.wit_package_digest
+    {
+        return Err(ExchangeError::new(
+            "delegated-statement-digest-mismatch",
+            "statement does not match supplied manifest, profile, TCB, or WIT digest",
+        ));
+    }
+
+    let manifest_val: serde_json::Value = serde_json::from_slice(manifest_bytes)
+        .map_err(|e| ExchangeError::new("invalid-candidate-manifest", format!("{e}")))?;
+    let prev_graph = manifest_val
+        .get("previous_graph")
+        .and_then(|v| v.as_str())
+        .ok_or_else(|| {
+            ExchangeError::new(
+                "missing-previous-graph-lineage",
+                "delegated v3 candidate manifest must declare non-null previous_graph",
+            )
+        })?;
+    if prev_graph != warrant.lineage_anchor_graph_digest
+        && !req.admitted_lineage_digests.iter().any(|d| d == prev_graph)
+    {
+        return Err(ExchangeError::new(
+            "unadmitted-previous-graph-lineage",
+            "candidate previous_graph is not anchored in admitted warrant v2 lineage",
+        ));
+    }
+
+    let nodes = manifest_val
+        .get("nodes")
+        .and_then(|v| v.as_array())
+        .ok_or_else(|| {
+            ExchangeError::new("invalid-candidate-manifest", "manifest.nodes is missing")
+        })?;
+    let mut node_digests: BTreeMap<&str, &str> = BTreeMap::new();
+    for node in nodes {
+        let id = node
+            .get("id")
+            .and_then(|v| v.as_str())
+            .ok_or_else(|| ExchangeError::new("invalid-node-id", "missing node.id"))?;
+        let comp_digest = node
+            .get("component_digest")
+            .and_then(|v| v.as_str())
+            .ok_or_else(|| {
+                ExchangeError::new("invalid-node-digest", "missing node.component_digest")
+            })?;
+        node_digests.insert(id, comp_digest);
+        if let Some(grants) = node.get("grants").and_then(|v| v.as_array())
+            && !grants.is_empty()
+        {
+            let allowed = warrant.allowed_consumer_grants.get(id).ok_or_else(|| {
+                ExchangeError::new(
+                    "warrant-consumer-grant-escalation",
+                    format!("unauthorized grants on consumer {id}"),
+                )
+            })?;
+            for g in grants {
+                let cap = g.get("capability").and_then(|v| v.as_str()).unwrap_or("");
+                let scope = g.get("scope").and_then(|v| v.as_str()).unwrap_or("");
+                let cdig = g.get("constraints").and_then(|v| v.as_str()).unwrap_or("");
+                let ok = allowed.iter().any(|a| {
+                    a.capability == cap
+                        && exchange_scope_is_subset(cap, scope, &a.scope)
+                        && a.constraints == cdig
+                });
+                if !ok {
+                    return Err(ExchangeError::new(
+                        "warrant-capability-escalation",
+                        format!("consumer {id} escalated grant {cap} beyond warrant ceiling"),
+                    ));
+                }
+            }
+        }
+    }
+
+    for (pinned_id, pinned_digest) in &warrant.pinned_immutable_nodes {
+        if node_digests.get(pinned_id.as_str()) != Some(&pinned_digest.as_str())
+            || statement.raw_artifacts.get(pinned_id) != Some(pinned_digest)
+        {
+            return Err(ExchangeError::new(
+                "pinned-immutable-node-mutated",
+                format!("pinned immutable node {pinned_id} was modified or removed"),
+            ));
+        }
+    }
+
+    let profile_val: serde_json::Value = serde_json::from_slice(profile_bytes)
+        .map_err(|e| ExchangeError::new("invalid-candidate-profile", format!("{e}")))?;
+    let ceilings: ExchangeWarrantCeilingsV1 = serde_json::from_value(
+        profile_val
+            .get("ceilings")
+            .cloned()
+            .unwrap_or(serde_json::Value::Null),
+    )
+    .map_err(|e| ExchangeError::new("invalid-profile-ceilings", format!("{e}")))?;
+    let mc = &warrant.max_ceilings;
+    let allowed_ns: BTreeSet<&str> = mc
+        .transaction_namespaces
+        .iter()
+        .map(String::as_str)
+        .collect();
+    if ceilings.max_blob_bytes > mc.max_blob_bytes
+        || ceilings.max_total_blob_bytes > mc.max_total_blob_bytes
+        || ceilings.max_random_bytes > mc.max_random_bytes
+        || ceilings.max_wake_delay_ms > mc.max_wake_delay_ms
+        || ceilings.max_http_timeout_ms > mc.max_http_timeout_ms
+        || ceilings.max_component_fuel > mc.max_component_fuel
+        || ceilings.max_component_memory_bytes > mc.max_component_memory_bytes
+        || ceilings.max_component_output_bytes > mc.max_component_output_bytes
+        || ceilings.max_component_wall_time_ms > mc.max_component_wall_time_ms
+        || ceilings
+            .transaction_namespaces
+            .iter()
+            .any(|ns| !allowed_ns.contains(ns.as_str()))
+    {
+        return Err(ExchangeError::new(
+            "warrant-ceilings-exceeded",
+            "candidate profile ceilings exceed warrant max_ceilings",
+        ));
+    }
+
+    if let Some(principals) = profile_val.get("principals").and_then(|v| v.as_array()) {
+        for p in principals {
+            let consumer = p.get("consumer").and_then(|v| v.as_str()).unwrap_or("");
+            if let Some(imports) = p.get("host_imports").and_then(|v| v.as_array())
+                && !imports.is_empty()
+            {
+                let allowed = warrant
+                    .allowed_consumer_grants
+                    .get(consumer)
+                    .ok_or_else(|| {
+                        ExchangeError::new(
+                            "warrant-principal-escalation",
+                            format!("unauthorized host imports on principal {consumer}"),
+                        )
+                    })?;
+                for hi in imports {
+                    let cap = hi.get("capability").and_then(|v| v.as_str()).unwrap_or("");
+                    let scope = hi.get("scope").and_then(|v| v.as_str()).unwrap_or("");
+                    let cdig = hi.get("constraints").and_then(|v| v.as_str()).unwrap_or("");
+                    let ok = allowed.iter().any(|a| {
+                        a.capability == cap
+                            && exchange_scope_is_subset(cap, scope, &a.scope)
+                            && a.constraints == cdig
+                    });
+                    if !ok {
+                        return Err(ExchangeError::new(
+                            "warrant-host-import-escalation",
+                            format!("principal {consumer} escalated host import {cap}"),
+                        ));
+                    }
+                }
+            }
+        }
+    }
+
+    let warrant_digest = format!("sha256:{}", sha256_hex(warrant_bytes));
+    let signing_payload = serde_json::json!({
+        "certified_at_ms": certified_at_ms,
+        "delegated_key_id": warrant.delegated_key_id,
+        "delegation_generation": req.delegation_generation,
+        "schema": RELEASE_CERTIFICATION_V3_PAYLOAD_SCHEMA,
+        "statement": statement,
+        "warrant_digest": warrant_digest,
+    });
+    let payload_bytes = canonical_sorted_json_bytes(&signing_payload)?;
+    let payload_digest_hex = sha256_hex(&payload_bytes);
+    Ok((warrant, statement, payload_digest_hex))
+}
+
 #[cfg_attr(not(any(target_arch = "wasm32", test)), allow(dead_code))]
 fn sha256_hex(bytes: &[u8]) -> String {
     encode_hex(&Sha256::digest(bytes))
@@ -1759,6 +2078,9 @@ mod component {
             }
             if is_delegated_release_certification_v2_document(&bytes) {
                 return create_delegated_release_certification_v2(&bytes);
+            }
+            if is_delegated_release_certification_v3_document(&bytes) {
+                return create_delegated_release_certification_v3(&bytes);
             }
             let request = decode_transfer_document(&bytes).map_err(policy_failure)?;
             let now = wasm_biotic::factory::clock::now_ms();
@@ -2871,6 +3193,128 @@ mod component {
             &req.idempotency_key,
         )?;
         Ok(cert_v2_ref)
+    }
+
+    fn create_delegated_release_certification_v3(bytes: &[u8]) -> Result<BlobRef, Failure> {
+        let req: DelegatedReleaseCertificationRequestV3 =
+            serde_json::from_slice(bytes).map_err(|e| {
+                failure(
+                    "invalid-delegated-certification-request",
+                    format!("cannot decode DelegatedReleaseCertificationRequestV3: {e}"),
+                )
+            })?;
+        let certified_at_ms = req
+            .certified_at_ms
+            .unwrap_or_else(wasm_biotic::factory::clock::now_ms);
+        let req_canonical = canonical_sorted_json_bytes(&req).map_err(policy_failure)?;
+        let req_ref = wasm_biotic::factory::blob_store::put(JSON_MEDIA_TYPE, &req_canonical)?;
+        let req_key = format!("delegated-cert-req-v3/{}", req.certification_request_id);
+
+        let warrant_bytes = wasm_biotic::factory::blob_store::get(&blob_ref(&req.warrant_blob))?;
+        let manifest_bytes =
+            wasm_biotic::factory::blob_store::get(&blob_ref(&req.candidate_manifest_blob))?;
+        let profile_bytes =
+            wasm_biotic::factory::blob_store::get(&blob_ref(&req.candidate_profile_blob))?;
+        let statement_bytes =
+            wasm_biotic::factory::blob_store::get(&blob_ref(&req.statement_blob))?;
+
+        let (warrant, statement, signing_digest_hex) = validate_and_prepare_delegated_release_v3(
+            &req,
+            certified_at_ms,
+            &warrant_bytes,
+            &manifest_bytes,
+            &profile_bytes,
+            &statement_bytes,
+        )
+        .map_err(policy_failure)?;
+
+        let gen_key = format!(
+            "warrant-gen-v2/{}/{}",
+            warrant.warrant_id, req.delegation_generation
+        );
+        if let Some(existing_gen) =
+            wasm_biotic::factory::transaction_store::read("exchange-v1", &gen_key)?
+        {
+            let Some(existing_req) =
+                wasm_biotic::factory::transaction_store::read("exchange-v1", &req_key)?
+            else {
+                return Err(failure(
+                    "warrant-generation-already-consumed",
+                    "warrant v2 generation slot is already consumed by another certification request",
+                ));
+            };
+            validate_transfer_request_identity(&existing_req.value, &req_ref)?;
+            return Ok(existing_gen.value);
+        }
+
+        if req.delegation_generation > 1 {
+            let prev_gen_key = format!(
+                "warrant-gen-v2/{}/{}",
+                warrant.warrant_id,
+                req.delegation_generation - 1
+            );
+            if wasm_biotic::factory::transaction_store::read("exchange-v1", &prev_gen_key)?
+                .is_none()
+            {
+                return Err(failure(
+                    "non-monotonic-warrant-generation",
+                    "prior warrant v2 generation slot has not been committed in exchange-v1",
+                ));
+            }
+        }
+
+        let signature = wasm_biotic::factory::key_service::sign_digest(
+            &req.delegated_key_handle,
+            &digest(&signing_digest_hex),
+        )?;
+        if signature.algorithm != WitSignatureAlgorithm::Ed25519
+            || signature.key_id != warrant.delegated_key_id
+        {
+            return Err(failure(
+                "delegated-key-mismatch",
+                "key-service handle did not produce an Ed25519 signature for warrant.delegated_key_id",
+            ));
+        }
+
+        let cert_v3_json = serde_json::json!({
+            "certified_at_ms": certified_at_ms,
+            "delegated_signature": {
+                "algorithm": "ed25519",
+                "signature_hex": encode_hex(&signature.bytes),
+            },
+            "delegation_generation": req.delegation_generation,
+            "schema": RELEASE_CERTIFICATION_V3_SCHEMA,
+            "statement": statement,
+            "warrant": warrant,
+        });
+        let cert_v3_bytes = canonical_sorted_json_bytes(&cert_v3_json).map_err(policy_failure)?;
+        let cert_v3_ref = wasm_biotic::factory::blob_store::put(JSON_MEDIA_TYPE, &cert_v3_bytes)?;
+
+        let req_marker_idem = sha256_hex(
+            format!(
+                "wasm-biotic.delegated-cert-req.v3|{}|{}",
+                req.certification_request_id, req.idempotency_key
+            )
+            .as_bytes(),
+        );
+        commit_pointer(
+            &format!("delegated-cert-req-v3/{}", req.certification_request_id),
+            &req_key,
+            None,
+            req_ref,
+            &req_marker_idem,
+        )?;
+        commit_pointer(
+            &format!(
+                "delegated-cert-gen-v2/{}/{}",
+                warrant.warrant_id, req.delegation_generation
+            ),
+            &gen_key,
+            None,
+            cert_v3_ref.clone(),
+            &req.idempotency_key,
+        )?;
+        Ok(cert_v3_ref)
     }
 
     fn persist_transport_outbox(

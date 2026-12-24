@@ -156,6 +156,8 @@ fn operator(port: u16, credential_handles: Vec<String>) -> HttpOperatorCapacity 
         max_response_header_bytes: 4096,
         max_timeout_ms: 2_000,
         max_concurrency: 2,
+        max_requests_per_hour: None,
+        max_total_bytes_per_hour: None,
     }
 }
 
@@ -1020,4 +1022,95 @@ fn r17_v2_ca_chain_and_ct_sct_survives_leaf_key_rotation_and_rejects_rogue_ca_or
             "credential secret leaked during rejected handshake for {label}!"
         );
     }
+}
+
+#[test]
+fn operator_hourly_http_request_window_blocks_excess_and_recovers_after_one_hour() {
+    use std::sync::atomic::AtomicU64;
+
+    struct ManualClock(AtomicU64);
+    impl TimeSource for ManualClock {
+        fn now_ms(&self) -> u64 {
+            self.0.load(Ordering::SeqCst)
+        }
+    }
+
+    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let port = listener.local_addr().unwrap().port();
+    drop(listener);
+
+    let cert_params = rcgen::CertificateParams::new(vec!["localhost".to_string()]).unwrap();
+    let key_pair = rcgen::KeyPair::generate().unwrap();
+    let cert = cert_params.self_signed(&key_pair).unwrap();
+    let dir = HttpTestDirectory::new("hourly-rate-cap", cert.der());
+
+    let mut op_cap = operator(port, Vec::new());
+    op_cap.max_requests_per_hour = Some(2);
+    let cfg = config(op_cap);
+
+    let clock = Arc::new(ManualClock(AtomicU64::new(10_000_000)));
+    let mech = LocalMechanisms::open_with_http_fault_injection(
+        &dir.state,
+        cfg,
+        &dir.materials,
+        clock.clone(),
+        DurabilityFaultController::default(),
+    )
+    .unwrap();
+
+    let c_bytes = crate::canonical_json_bytes(&constraints(port, cert.der(), Vec::new())).unwrap();
+    let c_blob = mech
+        .put_blob("application/json".to_string(), c_bytes)
+        .unwrap();
+    let c_digest = Sha256Digest::from_bytes(&mech.get_blob(c_blob).unwrap());
+    let auth = HttpAuthority {
+        graph_manifest_digest: Sha256Digest::from_bytes(b"graph-rate"),
+        principal_seed: Sha256Digest::from_bytes(b"seed-rate"),
+        alias: "wasm-biotic:factory/host-rate@0.1.0".to_string(),
+        constraint_digest: c_digest,
+    };
+
+    let make_req = |n: u32| http_transport::Request {
+        request_id: format!("rate-req-{n}"),
+        idempotency_key: digest_value(Sha256Digest::from_bytes(
+            format!("rate-idemp-{n}").as_bytes(),
+        )),
+        method: http_transport::Method::Get,
+        url: format!("https://127.0.0.1:{port}/ping"),
+        headers: Vec::new(),
+        body: None,
+        timeout_ms: 500,
+        credential_handle: None,
+    };
+
+    let op1 = mech
+        .start_http_for_authority(make_req(1), auth.clone())
+        .unwrap();
+    while matches!(mech.poll_http_for_authority(&op1, &auth), Ok(None)) {
+        thread::sleep(Duration::from_millis(5));
+    }
+    let op2 = mech
+        .start_http_for_authority(make_req(2), auth.clone())
+        .unwrap();
+    while matches!(mech.poll_http_for_authority(&op2, &auth), Ok(None)) {
+        thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(mech.http_requests_in_last_hour().unwrap(), 2);
+
+    let err3 = mech
+        .start_http_for_authority(make_req(3), auth.clone())
+        .expect_err("3rd HTTP request in 1h window must fail closed");
+    assert_eq!(err3.code, "limit-exceeded");
+
+    let _ = mech.compact_and_gc_unreferenced_blobs(0).unwrap();
+    let err3_after_gc = mech
+        .start_http_for_authority(make_req(3), auth.clone())
+        .expect_err("GC must not reset <1h rolling HTTP rate window");
+    assert_eq!(err3_after_gc.code, "limit-exceeded");
+
+    clock.0.fetch_add(3_600_001, Ordering::SeqCst);
+    assert_eq!(mech.http_requests_in_last_hour().unwrap(), 0);
+    let _op4 = mech
+        .start_http_for_authority(make_req(4), auth)
+        .expect("request after 1h rolling window should be admitted");
 }

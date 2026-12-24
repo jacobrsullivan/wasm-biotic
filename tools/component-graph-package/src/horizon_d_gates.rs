@@ -676,13 +676,10 @@ pub(crate) fn read_blob_by_hex_from_state(
     digest_hex: &str,
     media_type: &str,
 ) -> Result<Vec<u8>> {
-    let journal: serde_json::Value =
-        serde_json::from_slice(&fs::read(state_dir.join("mechanisms.json"))?)?;
-    let size_bytes = journal
-        .get("blobs")
-        .and_then(|b| b.get(digest_hex))
-        .and_then(serde_json::Value::as_u64)
-        .ok_or_else(|| format!("blob {digest_hex} missing from mechanism journal"))?;
+    let blob_path = state_dir.join("blobs").join(digest_hex);
+    let size_bytes = fs::metadata(&blob_path)
+        .map(|m| m.len())
+        .map_err(|_| format!("blob {digest_hex} missing from CAS directory"))?;
     let out_bytes = mechanisms
         .get_blob(KernelBlobRef {
             content_digest: KernelDigest {

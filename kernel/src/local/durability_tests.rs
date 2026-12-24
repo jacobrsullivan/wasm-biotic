@@ -1237,3 +1237,110 @@ fn boot_recovery_faults_restore_graph_and_opaque_state_as_one_tuple() {
         assert!(state.last_known_good_state.is_none(), "{point:?}");
     }
 }
+
+#[test]
+fn wal_append_replay_torn_tail_recovery_and_transitive_blob_gc_preserve_live_closure() {
+    let dir = TestDirectory::new(DurabilityFaultPoint::BeforeStateCommit);
+    let mut cfg = LocalConfig::default();
+    cfg.allowed_namespaces.insert("marathon".to_string());
+    let mut mech = LocalMechanisms::open(&dir.0, cfg.clone()).unwrap();
+
+    // Put a leaf blob referenced only indirectly via 64-hex string inside a transaction-store JSON blob
+    let leaf_blob = mech
+        .put_blob(
+            "application/wasm".to_string(),
+            b"transitive-child-organ".to_vec(),
+        )
+        .unwrap();
+    let root_doc = format!("{{\"organ_ptr\":\"{}\"}}", leaf_blob.content_digest.hex);
+    let root_blob = mech
+        .put_blob("application/json".to_string(), root_doc.into_bytes())
+        .unwrap();
+    // Put 3 orphan scratch candidate blobs that are never committed to transaction-store
+    let orphan_a = mech
+        .put_blob(
+            "application/wasm".to_string(),
+            b"rejected-candidate-a".to_vec(),
+        )
+        .unwrap();
+    let orphan_b = mech
+        .put_blob(
+            "application/wasm".to_string(),
+            b"rejected-candidate-b".to_vec(),
+        )
+        .unwrap();
+
+    use crate::bindings::root::wasm_biotic::factory::transaction_store::Host as _;
+    let _ = mech
+        .commit(transaction_store::CommitRequest {
+            transaction_id: "tx-wal-1".to_string(),
+            idempotency_key: digest_value(Sha256Digest::from_bytes(b"tx-wal-1-key")),
+            assertions: Vec::new(),
+            mutations: vec![transaction_store::Mutation::Put((
+                "marathon".to_string(),
+                "active_root".to_string(),
+                root_blob.clone(),
+            ))],
+        })
+        .unwrap();
+
+    assert!(mech.wal_frame_count().unwrap() >= 5);
+
+    // Append a torn partial trailing byte line to mechanisms.wal.jsonl to simulate power loss mid-write
+    {
+        let wal_path = dir.0.join(WAL_FILE);
+        let mut f = OpenOptions::new().append(true).open(&wal_path).unwrap();
+        f.write_all(b"{\"generation\":999,\"prev_generation\":")
+            .unwrap();
+        f.sync_all().unwrap();
+    }
+
+    // Reopen cold before compaction: WAL replays cleanly, truncates torn tail, preserves all 4 blobs + tx value
+    drop(mech);
+    let mut reopened = LocalMechanisms::open(&dir.0, cfg.clone()).unwrap();
+    let read_back = reopened
+        .read("marathon".to_string(), "active_root".to_string())
+        .unwrap()
+        .expect("committed tx value survived WAL replay");
+    assert_eq!(
+        read_back.value.content_digest.hex,
+        root_blob.content_digest.hex
+    );
+    assert!(reopened.has_blob(leaf_blob.content_digest.clone()).unwrap());
+    assert!(reopened.has_blob(orphan_a.content_digest.clone()).unwrap());
+
+    // Run compaction + transitive CAS blob GC: orphan_a and orphan_b must be unlinked, while root_blob & leaf_blob survive!
+    let report = reopened.compact_and_gc_unreferenced_blobs(16).unwrap();
+    assert_eq!(report.reclaimed_blobs, 2);
+    assert_eq!(report.retained_blobs, 2);
+    assert_eq!(reopened.wal_frame_count().unwrap(), 0);
+    assert!(reopened.has_blob(root_blob.content_digest).unwrap());
+    assert!(reopened.has_blob(leaf_blob.content_digest).unwrap());
+    assert!(!reopened.has_blob(orphan_a.content_digest).unwrap());
+    assert!(!reopened.has_blob(orphan_b.content_digest).unwrap());
+
+    // Mid-WAL corruption followed by a valid frame must fail closed!
+    let _ = reopened
+        .put_blob(
+            "application/octet-stream".to_string(),
+            b"post-gc-1".to_vec(),
+        )
+        .unwrap();
+    let _ = reopened
+        .put_blob(
+            "application/octet-stream".to_string(),
+            b"post-gc-2".to_vec(),
+        )
+        .unwrap();
+    drop(reopened);
+    {
+        let wal_path = dir.0.join(WAL_FILE);
+        let text = String::from_utf8(fs::read(&wal_path).unwrap()).unwrap();
+        let mut lines: Vec<&str> = text.lines().collect();
+        assert_eq!(lines.len(), 2);
+        let corrupted_first = lines[0].replace("\"blob-put\"", "\"tampered\"");
+        lines[0] = &corrupted_first;
+        fs::write(&wal_path, format!("{}\n{}\n", lines[0], lines[1])).unwrap();
+    }
+    assert!(LocalMechanisms::open(&dir.0, cfg).is_err());
+}

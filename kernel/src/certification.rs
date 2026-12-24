@@ -14,9 +14,14 @@ use std::collections::{BTreeMap, BTreeSet};
 pub const RELEASE_CERTIFICATION_SCHEMA: &str = "wasm-biotic.release-certification.v1";
 /// Canonical delegated release-certification v2 envelope schema.
 pub const RELEASE_CERTIFICATION_V2_SCHEMA: &str = "wasm-biotic.release-certification.v2";
+/// Canonical time- and high-generation-bounded delegated release-certification v3 envelope schema.
+pub const RELEASE_CERTIFICATION_V3_SCHEMA: &str = "wasm-biotic.release-certification.v3";
 /// Canonical capability-attenuated delegated certifier warrant v1 schema.
 pub const DELEGATED_CERTIFIER_WARRANT_V1_SCHEMA: &str =
     "wasm-biotic.delegated-certifier-warrant.v1";
+/// Canonical time-bounded, high-generation capability-attenuated delegated certifier warrant v2 schema.
+pub const DELEGATED_CERTIFIER_WARRANT_V2_SCHEMA: &str =
+    "wasm-biotic.delegated-certifier-warrant.v2";
 /// Canonical signed statement schema accepted by this kernel release.
 pub const RELEASE_CERTIFICATION_STATEMENT_SCHEMA: &str =
     "wasm-biotic.release-certification-statement.v1";
@@ -24,8 +29,12 @@ const RELEASE_CERTIFICATION_PAYLOAD_SCHEMA: &str =
     "wasm-biotic.release-certification-signing-payload.v1";
 const RELEASE_CERTIFICATION_V2_PAYLOAD_SCHEMA: &str =
     "wasm-biotic.release-certification-signing-payload.v2";
+const RELEASE_CERTIFICATION_V3_PAYLOAD_SCHEMA: &str =
+    "wasm-biotic.release-certification-signing-payload.v3";
 const DELEGATED_WARRANT_PAYLOAD_SCHEMA: &str =
     "wasm-biotic.delegated-certifier-warrant-signing-payload.v1";
+const DELEGATED_WARRANT_V2_PAYLOAD_SCHEMA: &str =
+    "wasm-biotic.delegated-certifier-warrant-signing-payload.v2";
 const WARRANT_CAPABILITY_CONSTRAINTS_SCHEMA: &str = "wasm-biotic.capability-constraints.v1";
 const ED25519_ALGORITHM: &str = "ed25519";
 const ED25519_PUBLIC_KEY_BYTES: usize = 32;
@@ -33,6 +42,8 @@ const ED25519_SIGNATURE_BYTES: usize = 64;
 const MAX_OPAQUE_IDENTITY_BYTES: usize = 512;
 const MAX_WARRANT_ID_BYTES: usize = 128;
 const MAX_DELEGATED_GENERATIONS_BOUND: u32 = 1024;
+/// Upper bound on `DelegatedCertifierWarrantV2::max_delegated_generations` for multi-day continuous evolution.
+pub const MAX_DELEGATED_GENERATIONS_V2_BOUND: u64 = 1_000_000;
 
 /// Digest of the machine inventory compiled alongside this kernel source.
 #[must_use]
@@ -605,17 +616,377 @@ impl SignedReleaseCertificationV2 {
     }
 }
 
-/// Version-dispatched release certification envelope (`v1` direct root or `v2` warrant-delegated).
+/// Offline root-signed capability-attenuated warrant (v2) with wall-clock validity window
+/// and high-generation quota (`<= 1_000_000`) for multi-day continuous evolution.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DelegatedCertifierWarrantV2 {
+    /// Closed warrant v2 schema identifier.
+    pub schema: String,
+    /// Opaque bounded identifier for this warrant epoch.
+    pub warrant_id: String,
+    /// SHA-256 identity of the operator-pinned root certifier public key.
+    pub root_certifier_key_id: Sha256Digest,
+    /// SHA-256 identity of the delegated Ed25519 public key.
+    pub delegated_key_id: Sha256Digest,
+    /// Canonical lowercase 32-byte raw Ed25519 public key hex of the delegated key.
+    pub delegated_public_key_hex: String,
+    /// Exact native TCB inventory digest pinned for this warrant epoch.
+    pub native_tcb_inventory_digest: Sha256Digest,
+    /// Exact WIT package digest pinned for this warrant epoch.
+    pub wit_package_digest: Sha256Digest,
+    /// Admitted root-certified graph manifest digest anchoring lineage.
+    pub lineage_anchor_graph_digest: Sha256Digest,
+    /// Maximum 1-based generational index permitted under this warrant (`1..=1_000_000`).
+    pub max_delegated_generations: u64,
+    /// Inclusive earliest Unix timestamp in milliseconds at which this warrant is valid.
+    pub not_before_ms: u64,
+    /// Inclusive latest Unix timestamp in milliseconds at which this warrant expires.
+    pub not_after_ms: u64,
+    /// Non-empty map of node identifiers whose raw component digests are immutable.
+    pub pinned_immutable_nodes: BTreeMap<String, Sha256Digest>,
+    /// Per-consumer upper-bound host capability grant sets.
+    pub allowed_consumer_grants: BTreeMap<String, Vec<WarrantAllowedGrantV1>>,
+    /// Upper-bound shared substrate ceilings.
+    pub max_ceilings: WarrantMaxCeilingsV1,
+    /// Detached root certifier Ed25519 signature over the canonical warrant v2 payload.
+    pub root_signature: ReleaseCertificationSignature,
+}
+
+#[derive(Serialize)]
+struct WarrantSigningPayloadV2<'a> {
+    allowed_consumer_grants: &'a BTreeMap<String, Vec<WarrantAllowedGrantV1>>,
+    delegated_key_id: Sha256Digest,
+    delegated_public_key_hex: &'a str,
+    lineage_anchor_graph_digest: Sha256Digest,
+    max_ceilings: &'a WarrantMaxCeilingsV1,
+    max_delegated_generations: u64,
+    native_tcb_inventory_digest: Sha256Digest,
+    not_after_ms: u64,
+    not_before_ms: u64,
+    pinned_immutable_nodes: &'a BTreeMap<String, Sha256Digest>,
+    root_certifier_key_id: Sha256Digest,
+    schema: &'static str,
+    warrant_id: &'a str,
+    wit_package_digest: Sha256Digest,
+}
+
+impl DelegatedCertifierWarrantV2 {
+    /// Canonical bytes signed by the offline root certifier when issuing a v2 warrant.
+    pub fn signing_payload_bytes(&self) -> Result<Vec<u8>, KernelError> {
+        self.validate_shape_unsigned()?;
+        canonical_json_bytes(&WarrantSigningPayloadV2 {
+            allowed_consumer_grants: &self.allowed_consumer_grants,
+            delegated_key_id: self.delegated_key_id,
+            delegated_public_key_hex: &self.delegated_public_key_hex,
+            lineage_anchor_graph_digest: self.lineage_anchor_graph_digest,
+            max_ceilings: &self.max_ceilings,
+            max_delegated_generations: self.max_delegated_generations,
+            native_tcb_inventory_digest: self.native_tcb_inventory_digest,
+            not_after_ms: self.not_after_ms,
+            not_before_ms: self.not_before_ms,
+            pinned_immutable_nodes: &self.pinned_immutable_nodes,
+            root_certifier_key_id: self.root_certifier_key_id,
+            schema: DELEGATED_WARRANT_V2_PAYLOAD_SCHEMA,
+            warrant_id: &self.warrant_id,
+            wit_package_digest: self.wit_package_digest,
+        })
+    }
+
+    /// Parses exact canonical v2 warrant bytes.
+    pub fn from_canonical_bytes(bytes: &[u8]) -> Result<Self, KernelError> {
+        let warrant: Self = parse_canonical_json(bytes, "delegated certifier warrant v2")?;
+        warrant.validate_shape()?;
+        Ok(warrant)
+    }
+
+    /// Returns exact canonical v2 warrant bytes.
+    pub fn canonical_bytes(&self) -> Result<Vec<u8>, KernelError> {
+        self.validate_shape()?;
+        canonical_json_bytes(self)
+    }
+
+    /// Content digest of the canonical signed v2 warrant document.
+    pub fn content_digest(&self) -> Result<Sha256Digest, KernelError> {
+        Ok(Sha256Digest::from_bytes(&self.canonical_bytes()?))
+    }
+
+    /// Verifies the root certifier signature and returns the raw 32-byte delegated public key.
+    pub fn verify_root_signature(&self, trust: &TrustedCertifier) -> Result<Vec<u8>, KernelError> {
+        self.validate_shape()?;
+        if self.root_certifier_key_id != trust.key_id() {
+            return Err(KernelError::InvalidConfiguration(
+                "delegated warrant v2 root signer does not match operator trust".to_string(),
+            ));
+        }
+        let root_public_key = trust.public_key_bytes()?;
+        let root_sig = decode_lower_hex(
+            &self.root_signature.signature_hex,
+            ED25519_SIGNATURE_BYTES,
+            "delegated warrant v2 root signature",
+        )?;
+        let payload = self.signing_payload_bytes()?;
+        UnparsedPublicKey::new(&ED25519, root_public_key)
+            .verify(&payload, &root_sig)
+            .map_err(|_| {
+                KernelError::InvalidConfiguration(
+                    "delegated warrant v2 root signature verification failed".to_string(),
+                )
+            })?;
+        decode_lower_hex(
+            &self.delegated_public_key_hex,
+            ED25519_PUBLIC_KEY_BYTES,
+            "delegated public key",
+        )
+    }
+
+    fn validate_shape_unsigned(&self) -> Result<(), KernelError> {
+        if self.schema != DELEGATED_CERTIFIER_WARRANT_V2_SCHEMA
+            || self.warrant_id.trim().is_empty()
+            || self.warrant_id.len() > MAX_WARRANT_ID_BYTES
+            || self.warrant_id.chars().any(char::is_control)
+            || self.max_delegated_generations == 0
+            || self.max_delegated_generations > MAX_DELEGATED_GENERATIONS_V2_BOUND
+            || self.not_after_ms <= self.not_before_ms
+            || self.pinned_immutable_nodes.is_empty()
+            || self
+                .pinned_immutable_nodes
+                .keys()
+                .any(|node_id| !valid_opaque_identity(node_id))
+        {
+            return Err(KernelError::InvalidConfiguration(
+                "delegated certifier warrant v2 metadata, generation bound, or time window is invalid"
+                    .to_string(),
+            ));
+        }
+        let delegated_pub = decode_lower_hex(
+            &self.delegated_public_key_hex,
+            ED25519_PUBLIC_KEY_BYTES,
+            "delegated public key",
+        )?;
+        if Sha256Digest::from_bytes(&delegated_pub) != self.delegated_key_id {
+            return Err(KernelError::InvalidConfiguration(
+                "delegated warrant v2 key_id does not match delegated_public_key_hex".to_string(),
+            ));
+        }
+        if self.max_ceilings.schema != WARRANT_CAPABILITY_CONSTRAINTS_SCHEMA
+            || self.max_ceilings.max_blob_bytes == 0
+            || self.max_ceilings.max_total_blob_bytes < self.max_ceilings.max_blob_bytes
+            || self.max_ceilings.max_random_bytes == 0
+            || self.max_ceilings.max_wake_delay_ms == 0
+            || self.max_ceilings.max_http_timeout_ms == 0
+            || self.max_ceilings.max_component_fuel == 0
+            || self.max_ceilings.max_component_memory_bytes == 0
+            || self.max_ceilings.max_component_output_bytes == 0
+            || self.max_ceilings.max_component_wall_time_ms == 0
+            || self
+                .max_ceilings
+                .transaction_namespaces
+                .windows(2)
+                .any(|pair| pair[0] >= pair[1])
+            || self
+                .max_ceilings
+                .transaction_namespaces
+                .iter()
+                .any(|ns| !valid_opaque_identity(ns))
+        {
+            return Err(KernelError::InvalidConfiguration(
+                "delegated warrant v2 max_ceilings are invalid".to_string(),
+            ));
+        }
+        let allowed_primitives: BTreeSet<&str> =
+            crate::HOST_INTERFACE_ALLOWLIST.iter().copied().collect();
+        for (consumer, grants) in &self.allowed_consumer_grants {
+            if !valid_opaque_identity(consumer) {
+                return Err(KernelError::InvalidConfiguration(
+                    "delegated warrant v2 consumer identifier is invalid".to_string(),
+                ));
+            }
+            if grants.windows(2).any(|pair| pair[0] >= pair[1]) {
+                return Err(KernelError::InvalidConfiguration(
+                    "delegated warrant v2 consumer grants must be strictly sorted and unique"
+                        .to_string(),
+                ));
+            }
+            for grant in grants {
+                if !allowed_primitives.contains(grant.capability.as_str())
+                    || !valid_opaque_identity(&grant.scope)
+                {
+                    return Err(KernelError::InvalidConfiguration(
+                        "delegated warrant v2 grant names an unknown primitive or invalid scope"
+                            .to_string(),
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn validate_shape(&self) -> Result<(), KernelError> {
+        self.validate_shape_unsigned()?;
+        if self.root_signature.algorithm != ED25519_ALGORITHM {
+            return Err(KernelError::InvalidConfiguration(
+                "delegated warrant v2 signature algorithm is unsupported".to_string(),
+            ));
+        }
+        decode_lower_hex(
+            &self.root_signature.signature_hex,
+            ED25519_SIGNATURE_BYTES,
+            "delegated warrant v2 root signature",
+        )?;
+        Ok(())
+    }
+}
+
+/// Canonical time- and high-generation-bounded delegated release certificate (v3).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SignedReleaseCertificationV3 {
+    /// Closed v3 certificate envelope schema identifier.
+    pub schema: String,
+    /// Root-signed capability-attenuated v2 warrant authorizing the delegated key.
+    pub warrant: DelegatedCertifierWarrantV2,
+    /// 1-based monotonic generation index under `warrant` (`1..=warrant.max_delegated_generations`).
+    pub delegation_generation: u64,
+    /// Unix timestamp in milliseconds recorded at delegated signing (`not_before_ms <= certified_at_ms <= not_after_ms`).
+    pub certified_at_ms: u64,
+    /// Exact content-set statement covered by the delegated signature.
+    pub statement: ReleaseCertificationStatement,
+    /// Detached Ed25519 signature by `warrant.delegated_key_id` over the SHA-256 signing digest.
+    pub delegated_signature: ReleaseCertificationSignature,
+}
+
+#[derive(Serialize)]
+struct DelegatedSigningPayloadV3<'a> {
+    certified_at_ms: u64,
+    delegated_key_id: Sha256Digest,
+    delegation_generation: u64,
+    schema: &'static str,
+    statement: &'a ReleaseCertificationStatement,
+    warrant_digest: Sha256Digest,
+}
+
+impl SignedReleaseCertificationV3 {
+    /// Computes the canonical JSON bytes whose SHA-256 digest is signed via `key-service`.
+    pub fn signing_payload_bytes(
+        warrant: &DelegatedCertifierWarrantV2,
+        delegation_generation: u64,
+        certified_at_ms: u64,
+        statement: &ReleaseCertificationStatement,
+    ) -> Result<Vec<u8>, KernelError> {
+        if delegation_generation == 0 || delegation_generation > warrant.max_delegated_generations {
+            return Err(KernelError::InvalidConfiguration(
+                "delegated v3 release generation is outside the warrant quota".to_string(),
+            ));
+        }
+        if certified_at_ms < warrant.not_before_ms || certified_at_ms > warrant.not_after_ms {
+            return Err(KernelError::InvalidConfiguration(
+                "delegated v3 release certified_at_ms is outside the warrant validity window"
+                    .to_string(),
+            ));
+        }
+        validate_statement(statement)?;
+        let warrant_digest = warrant.content_digest()?;
+        canonical_json_bytes(&DelegatedSigningPayloadV3 {
+            certified_at_ms,
+            delegated_key_id: warrant.delegated_key_id,
+            delegation_generation,
+            schema: RELEASE_CERTIFICATION_V3_PAYLOAD_SCHEMA,
+            statement,
+            warrant_digest,
+        })
+    }
+
+    /// Computes the 32-byte SHA-256 digest signed by `key_service::sign_digest`.
+    pub fn signing_payload_digest(
+        warrant: &DelegatedCertifierWarrantV2,
+        delegation_generation: u64,
+        certified_at_ms: u64,
+        statement: &ReleaseCertificationStatement,
+    ) -> Result<Sha256Digest, KernelError> {
+        let bytes = Self::signing_payload_bytes(
+            warrant,
+            delegation_generation,
+            certified_at_ms,
+            statement,
+        )?;
+        Ok(Sha256Digest::from_bytes(&bytes))
+    }
+
+    /// Parses exact canonical v3 certificate bytes.
+    pub fn from_canonical_bytes(bytes: &[u8]) -> Result<Self, KernelError> {
+        let certificate: Self = parse_canonical_json(bytes, "release certification v3")?;
+        certificate.validate_shape()?;
+        Ok(certificate)
+    }
+
+    /// Returns exact canonical v3 certificate bytes.
+    pub fn canonical_bytes(&self) -> Result<Vec<u8>, KernelError> {
+        self.validate_shape()?;
+        canonical_json_bytes(self)
+    }
+
+    /// Verifies both the root certifier signature on `warrant` and the delegated signature on the statement digest.
+    pub fn verify_signatures(&self, trust: &TrustedCertifier) -> Result<(), KernelError> {
+        self.validate_shape()?;
+        let delegated_public_key = self.warrant.verify_root_signature(trust)?;
+        let sig_bytes = decode_lower_hex(
+            &self.delegated_signature.signature_hex,
+            ED25519_SIGNATURE_BYTES,
+            "delegated release certification v3 signature",
+        )?;
+        let payload_digest = Self::signing_payload_digest(
+            &self.warrant,
+            self.delegation_generation,
+            self.certified_at_ms,
+            &self.statement,
+        )?;
+        UnparsedPublicKey::new(&ED25519, delegated_public_key)
+            .verify(payload_digest.as_bytes(), &sig_bytes)
+            .map_err(|_| {
+                KernelError::InvalidConfiguration(
+                    "delegated release certification v3 signature verification failed".to_string(),
+                )
+            })
+    }
+
+    fn validate_shape(&self) -> Result<(), KernelError> {
+        if self.schema != RELEASE_CERTIFICATION_V3_SCHEMA
+            || self.delegated_signature.algorithm != ED25519_ALGORITHM
+            || self.delegation_generation == 0
+            || self.delegation_generation > self.warrant.max_delegated_generations
+            || self.certified_at_ms < self.warrant.not_before_ms
+            || self.certified_at_ms > self.warrant.not_after_ms
+        {
+            return Err(KernelError::InvalidConfiguration(
+                "release certification v3 schema, algorithm, generation bound, or time window is invalid"
+                    .to_string(),
+            ));
+        }
+        self.warrant.validate_shape()?;
+        validate_statement(&self.statement)?;
+        decode_lower_hex(
+            &self.delegated_signature.signature_hex,
+            ED25519_SIGNATURE_BYTES,
+            "delegated release certification v3 signature",
+        )?;
+        Ok(())
+    }
+}
+
+/// Version-dispatched release certification envelope (`v1` direct root, `v2` warrant-delegated, or `v3` time-bounded warrant-delegated).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ReleaseCertificationEnvelope {
     /// Direct offline root-certified package (`v1`).
     V1(SignedReleaseCertification),
     /// Capability-attenuated warrant-delegated package (`v2`).
     V2(SignedReleaseCertificationV2),
+    /// Time- and high-generation-bounded capability-attenuated warrant-delegated package (`v3`).
+    V3(SignedReleaseCertificationV3),
 }
 
 impl ReleaseCertificationEnvelope {
-    /// Parses canonical `v1` or `v2` release certification bytes.
+    /// Parses canonical `v1`, `v2`, or `v3` release certification bytes.
     pub fn from_canonical_bytes(bytes: &[u8]) -> Result<Self, KernelError> {
         let peek: serde_json::Value = serde_json::from_slice(bytes).map_err(|error| {
             KernelError::ManifestDecode(format!("release certification: {error}"))
@@ -631,6 +1002,9 @@ impl ReleaseCertificationEnvelope {
             RELEASE_CERTIFICATION_V2_SCHEMA => Ok(Self::V2(
                 SignedReleaseCertificationV2::from_canonical_bytes(bytes)?,
             )),
+            RELEASE_CERTIFICATION_V3_SCHEMA => Ok(Self::V3(
+                SignedReleaseCertificationV3::from_canonical_bytes(bytes)?,
+            )),
             _ => Err(KernelError::InvalidConfiguration(
                 "release certification schema is unsupported".to_string(),
             )),
@@ -643,6 +1017,7 @@ impl ReleaseCertificationEnvelope {
         match self {
             Self::V1(cert) => &cert.statement,
             Self::V2(cert) => &cert.statement,
+            Self::V3(cert) => &cert.statement,
         }
     }
 }
@@ -906,7 +1281,9 @@ mod tests {
         let parsed = ReleaseCertificationEnvelope::from_canonical_bytes(&bytes).unwrap();
         match parsed {
             ReleaseCertificationEnvelope::V2(v2) => v2.verify_signatures(&trust).unwrap(),
-            ReleaseCertificationEnvelope::V1(_) => panic!("expected V2 envelope"),
+            ReleaseCertificationEnvelope::V1(_) | ReleaseCertificationEnvelope::V3(_) => {
+                panic!("expected V2 envelope")
+            }
         }
 
         // Tamper generation quota -> must fail signature/quota verification
@@ -921,5 +1298,64 @@ mod tests {
             TrustedCertifier::from_public_key_hex(&hex_lower(rogue_pair.public_key().as_ref()))
                 .unwrap();
         assert!(cert_v2.verify_signatures(&rogue_trust).is_err());
+
+        // Verify Warrant V2 + Certificate V3 beyond the 1024 V1 bound and enforce time window
+        let mut warrant_v2 = DelegatedCertifierWarrantV2 {
+            schema: DELEGATED_CERTIFIER_WARRANT_V2_SCHEMA.to_string(),
+            warrant_id: "warrant-v2-5day-marathon".to_string(),
+            root_certifier_key_id: warrant.root_certifier_key_id,
+            delegated_key_id: warrant.delegated_key_id,
+            delegated_public_key_hex: warrant.delegated_public_key_hex.clone(),
+            native_tcb_inventory_digest: warrant.native_tcb_inventory_digest,
+            wit_package_digest: warrant.wit_package_digest,
+            lineage_anchor_graph_digest: warrant.lineage_anchor_graph_digest,
+            max_delegated_generations: 100_000,
+            not_before_ms: 1_000_000,
+            not_after_ms: 1_000_000 + 432_000_000,
+            pinned_immutable_nodes: warrant.pinned_immutable_nodes.clone(),
+            allowed_consumer_grants: warrant.allowed_consumer_grants.clone(),
+            max_ceilings: warrant.max_ceilings.clone(),
+            root_signature: ReleaseCertificationSignature {
+                algorithm: ED25519_ALGORITHM.to_string(),
+                signature_hex: "00".repeat(ED25519_SIGNATURE_BYTES),
+            },
+        };
+        let root_pair_v2 = Ed25519KeyPair::from_pkcs8(root_pkcs8.as_ref()).unwrap();
+        let w2_payload = warrant_v2.signing_payload_bytes().unwrap();
+        warrant_v2.root_signature.signature_hex =
+            hex_lower(root_pair_v2.sign(&w2_payload).as_ref());
+
+        let v3_digest = SignedReleaseCertificationV3::signing_payload_digest(
+            &warrant_v2,
+            2_500,
+            1_050_000,
+            &cert_v2.statement,
+        )
+        .unwrap();
+        let cert_v3 = SignedReleaseCertificationV3 {
+            schema: RELEASE_CERTIFICATION_V3_SCHEMA.to_string(),
+            warrant: warrant_v2.clone(),
+            delegation_generation: 2_500,
+            certified_at_ms: 1_050_000,
+            statement: cert_v2.statement.clone(),
+            delegated_signature: ReleaseCertificationSignature {
+                algorithm: ED25519_ALGORITHM.to_string(),
+                signature_hex: hex_lower(del_pair.sign(v3_digest.as_bytes()).as_ref()),
+            },
+        };
+        let v3_bytes = cert_v3.canonical_bytes().unwrap();
+        match ReleaseCertificationEnvelope::from_canonical_bytes(&v3_bytes).unwrap() {
+            ReleaseCertificationEnvelope::V3(v3) => v3.verify_signatures(&trust).unwrap(),
+            _ => panic!("expected V3 envelope"),
+        }
+        assert!(
+            SignedReleaseCertificationV3::signing_payload_digest(
+                &warrant_v2,
+                2_500,
+                1_000_000 + 432_000_001,
+                &cert_v2.statement,
+            )
+            .is_err()
+        );
     }
 }

@@ -33,6 +33,11 @@ use wasm_biotic_service_policy_core::{
         eval_macro_slice_fast, fold_library_macromolecules, fuse_pure_cells_and_isolate_organelles,
     },
     hex_sha256,
+    open_ended_evolution::{
+        EPOCH_COMPRESSION_REQUEST_V3_SCHEMA, EpochCompressionRequestV3,
+        NICHE_EVOLUTION_STEP_REQUEST_V3_SCHEMA, NicheEvolutionStepRequestV3,
+        compress_program_ir_epoch_v3, propose_and_evolve_niche_local_v3,
+    },
     wasm_codegen::{
         AtomOpV1, GenomeDagV1, LIBRARY_SNAPSHOT_SCHEMA, LibrarySnapshotV1, MacromoleculeDefV1,
         canonicalize_genome,
@@ -973,6 +978,37 @@ pub fn execute_tool_payload(bytes: &[u8]) -> Result<Vec<u8>, PolicyError> {
                 PolicyError::new(
                     "compression-v2-encode-failed",
                     format!("cannot encode compression v2 result: {err}"),
+                )
+            })
+        }
+        EPOCH_COMPRESSION_REQUEST_V3_SCHEMA => {
+            let req: EpochCompressionRequestV3 = serde_json::from_slice(bytes).map_err(|err| {
+                PolicyError::new(
+                    "invalid-compression-v3-request",
+                    format!("cannot decode epoch compression v3 request: {err}"),
+                )
+            })?;
+            let result = compress_program_ir_epoch_v3(&req)?;
+            serde_json::to_vec(&result).map_err(|err| {
+                PolicyError::new(
+                    "compression-v3-encode-failed",
+                    format!("cannot encode compression v3 result: {err}"),
+                )
+            })
+        }
+        NICHE_EVOLUTION_STEP_REQUEST_V3_SCHEMA => {
+            let req: NicheEvolutionStepRequestV3 =
+                serde_json::from_slice(bytes).map_err(|err| {
+                    PolicyError::new(
+                        "invalid-niche-evolution-v3-request",
+                        format!("cannot decode niche evolution v3 request: {err}"),
+                    )
+                })?;
+            let result = propose_and_evolve_niche_local_v3(&req)?;
+            serde_json::to_vec(&result).map_err(|err| {
+                PolicyError::new(
+                    "niche-evolution-v3-encode-failed",
+                    format!("cannot encode niche evolution v3 result: {err}"),
                 )
             })
         }

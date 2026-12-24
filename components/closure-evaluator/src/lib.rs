@@ -10,6 +10,7 @@ pub mod biotic_genesis;
 pub mod ed25519;
 pub mod horizon_c;
 pub mod horizon_d;
+pub mod r24_marathon;
 
 use alloc::{
     collections::{BTreeMap, BTreeSet},
@@ -459,6 +460,8 @@ where
         horizon_d::evaluate_horizon_d_with_resolver(bytes, resolve_blob)
     } else if peek.schema == biotic_genesis::BIOTIC_GENESIS_DOSSIER_SCHEMA {
         biotic_genesis::evaluate_biotic_genesis_with_resolver(bytes, resolve_blob)
+    } else if peek.schema == r24_marathon::R24_MARATHON_DOSSIER_SCHEMA {
+        r24_marathon::evaluate_r24_marathon_with_resolver(bytes, resolve_blob)
     } else {
         evaluate_policy(bytes)
     }

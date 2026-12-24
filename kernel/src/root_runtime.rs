@@ -18,7 +18,7 @@ use crate::local::{
 };
 use crate::{
     KernelError, RELEASE_CERTIFICATION_STATEMENT_SCHEMA, ReleaseCertificationStatement,
-    ResourceLimits, Sha256Digest, SignedReleaseCertification, compiled_native_tcb_inventory_digest,
+    ResourceLimits, Sha256Digest, compiled_native_tcb_inventory_digest,
 };
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -1535,6 +1535,15 @@ fn verify_release_certification(
             certificate_v2.verify_signatures(&trust)?;
             verify_delegated_warrant_attenuation(admission, validated, mechanisms, certificate_v2)?;
         }
+        crate::ReleaseCertificationEnvelope::V3(certificate_v3) => {
+            certificate_v3.verify_signatures(&trust)?;
+            verify_delegated_warrant_v3_attenuation(
+                admission,
+                validated,
+                mechanisms,
+                certificate_v3,
+            )?;
+        }
     }
     let statement = envelope.statement();
     if statement.native_tcb_inventory_digest
@@ -1582,10 +1591,65 @@ fn verify_delegated_warrant_attenuation(
     mechanisms: &LocalMechanisms,
     certificate: &crate::SignedReleaseCertificationV2,
 ) -> Result<(), KernelError> {
-    let warrant = &certificate.warrant;
+    let w = &certificate.warrant;
+    verify_delegated_warrant_common(
+        admission,
+        validated,
+        mechanisms,
+        w.native_tcb_inventory_digest,
+        w.wit_package_digest,
+        w.lineage_anchor_graph_digest,
+        &w.pinned_immutable_nodes,
+        &w.max_ceilings,
+        &w.allowed_consumer_grants,
+    )
+}
+
+fn verify_delegated_warrant_v3_attenuation(
+    admission: &RootAdmission,
+    validated: &ValidatedLaunch,
+    mechanisms: &LocalMechanisms,
+    certificate: &crate::SignedReleaseCertificationV3,
+) -> Result<(), KernelError> {
+    let w = &certificate.warrant;
+    let now = mechanisms.now_ms();
+    if certificate.certified_at_ms < w.not_before_ms
+        || certificate.certified_at_ms > w.not_after_ms
+        || now < w.not_before_ms
+        || now > w.not_after_ms
+    {
+        return Err(KernelError::InvalidConfiguration(
+            "delegated warrant v2 validity window is expired or not yet active".to_string(),
+        ));
+    }
+    verify_delegated_warrant_common(
+        admission,
+        validated,
+        mechanisms,
+        w.native_tcb_inventory_digest,
+        w.wit_package_digest,
+        w.lineage_anchor_graph_digest,
+        &w.pinned_immutable_nodes,
+        &w.max_ceilings,
+        &w.allowed_consumer_grants,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn verify_delegated_warrant_common(
+    admission: &RootAdmission,
+    validated: &ValidatedLaunch,
+    mechanisms: &LocalMechanisms,
+    native_tcb_inventory_digest: Sha256Digest,
+    wit_package_digest: Sha256Digest,
+    lineage_anchor_graph_digest: Sha256Digest,
+    pinned_immutable_nodes: &BTreeMap<String, Sha256Digest>,
+    ceiling_cap: &crate::WarrantMaxCeilingsV1,
+    allowed_consumer_grants: &BTreeMap<String, Vec<crate::WarrantAllowedGrantV1>>,
+) -> Result<(), KernelError> {
     let artifact_set = &validated.certification_closure;
-    if warrant.native_tcb_inventory_digest != compiled_native_tcb_inventory_digest()
-        || warrant.wit_package_digest != artifact_set.wit_package_digest
+    if native_tcb_inventory_digest != compiled_native_tcb_inventory_digest()
+        || wit_package_digest != artifact_set.wit_package_digest
     {
         return Err(KernelError::InvalidConfiguration(
             "delegated warrant TCB or WIT package digest differs from admitted target".to_string(),
@@ -1598,9 +1662,7 @@ fn verify_delegated_warrant_attenuation(
             "delegated release manifest must declare a non-null previous_graph lineage".to_string(),
         )
     })?;
-    if previous != warrant.lineage_anchor_graph_digest
-        && !mechanisms.has_admitted_graph(previous)?
-    {
+    if previous != lineage_anchor_graph_digest && !mechanisms.has_admitted_graph(previous)? {
         return Err(KernelError::InvalidConfiguration(
             "delegated release previous_graph is neither the warrant lineage anchor nor an admitted graph"
                 .to_string(),
@@ -1612,7 +1674,7 @@ fn verify_delegated_warrant_attenuation(
         .iter()
         .map(|node| (node.id.as_str(), node))
         .collect();
-    for (pinned_id, pinned_digest) in &warrant.pinned_immutable_nodes {
+    for (pinned_id, pinned_digest) in pinned_immutable_nodes {
         let Some(node) = node_by_id.get(pinned_id.as_str()) else {
             return Err(KernelError::InvalidConfiguration(format!(
                 "delegated release removed warrant-pinned immutable node '{pinned_id}'"
@@ -1629,7 +1691,6 @@ fn verify_delegated_warrant_attenuation(
 
     let profile = admission.verified_substrate_profile()?;
     let ceilings = &profile.ceilings;
-    let ceiling_cap = &warrant.max_ceilings;
     let allowed_ns: BTreeSet<&str> = ceiling_cap
         .transaction_namespaces
         .iter()
@@ -1658,7 +1719,7 @@ fn verify_delegated_warrant_attenuation(
         if node.grants.is_empty() {
             continue;
         }
-        let Some(allowed_grants) = warrant.allowed_consumer_grants.get(&node.id) else {
+        let Some(allowed_grants) = allowed_consumer_grants.get(&node.id) else {
             return Err(KernelError::InvalidConfiguration(format!(
                 "delegated release grants capabilities to unauthorized consumer '{}'",
                 node.id
@@ -1683,7 +1744,7 @@ fn verify_delegated_warrant_attenuation(
         if principal.host_imports.is_empty() {
             continue;
         }
-        let Some(allowed_grants) = warrant.allowed_consumer_grants.get(&principal.consumer) else {
+        let Some(allowed_grants) = allowed_consumer_grants.get(&principal.consumer) else {
             return Err(KernelError::InvalidConfiguration(format!(
                 "delegated release binds host imports to unauthorized principal '{}'",
                 principal.consumer

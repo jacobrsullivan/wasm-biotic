@@ -50,6 +50,7 @@ pub mod horizon_c_gates;
 pub mod horizon_d_gates;
 pub mod multi_interface_r20_gates;
 pub mod north_star_gates;
+pub mod r24_continuous_marathon;
 pub mod r5_gate;
 
 type DynError = Box<dyn Error + Send + Sync>;
@@ -499,6 +500,18 @@ pub fn run_from_env() -> Result<()> {
     if peek_args.peek().map(String::as_str) == Some("r23-reverify-retained-dossier") {
         let _ = peek_args.next();
         return biotic_genesis_r23_cross_host::run_r23_reverify_retained_dossier(peek_args);
+    }
+    if peek_args.peek().map(String::as_str) == Some("r24-continuous-qualify") {
+        let _ = peek_args.next();
+        return r24_continuous_marathon::run_r24_continuous_qualify(peek_args);
+    }
+    if peek_args.peek().map(String::as_str) == Some("r24-witness-epoch") {
+        let _ = peek_args.next();
+        return r24_continuous_marathon::run_r24_witness_epoch(peek_args);
+    }
+    if peek_args.peek().map(String::as_str) == Some("r24-marathon-daemon") {
+        let _ = peek_args.next();
+        return r24_continuous_marathon::run_r24_marathon_daemon(peek_args);
     }
     let mut args = peek_args;
     let mut output = PathBuf::from("/tmp/wasm-biotic-component-graph");

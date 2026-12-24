@@ -16,12 +16,18 @@ const PACKAGE_SCHEMA: &str = "wasm-biotic.component-graph-package.v1";
 const MANIFEST_SCHEMA: &str = "wasm-biotic.factory-graph.v1";
 const CERTIFICATE_SCHEMA: &str = "wasm-biotic.release-certification.v1";
 const CERTIFICATE_V2_SCHEMA: &str = "wasm-biotic.release-certification.v2";
+const CERTIFICATE_V3_SCHEMA: &str = "wasm-biotic.release-certification.v3";
 const WARRANT_V1_SCHEMA: &str = "wasm-biotic.delegated-certifier-warrant.v1";
+const WARRANT_V2_SCHEMA: &str = "wasm-biotic.delegated-certifier-warrant.v2";
 const STATEMENT_SCHEMA: &str = "wasm-biotic.release-certification-statement.v1";
 const SIGNING_PAYLOAD_SCHEMA: &str = "wasm-biotic.release-certification-signing-payload.v1";
 const SIGNING_PAYLOAD_V2_SCHEMA: &str = "wasm-biotic.release-certification-signing-payload.v2";
+const SIGNING_PAYLOAD_V3_SCHEMA: &str = "wasm-biotic.release-certification-signing-payload.v3";
 const WARRANT_SIGNING_PAYLOAD_SCHEMA: &str =
     "wasm-biotic.delegated-certifier-warrant-signing-payload.v1";
+const WARRANT_V2_SIGNING_PAYLOAD_SCHEMA: &str =
+    "wasm-biotic.delegated-certifier-warrant-signing-payload.v2";
+const MAX_WARRANT_V2_GENERATIONS: u64 = 1_000_000;
 const WIT_PACKAGE: &str = "wasm-biotic:factory@0.1.0";
 const TASK_EXPORT: &str = "wasm-biotic:factory/component-task@0.1.0";
 const PROFILE_V1: &str = "wasm-biotic.factory-substrate-profile.v1";
@@ -158,6 +164,26 @@ impl LoadedRelease {
                     signature: cert_v2.delegated_signature.clone(),
                 };
                 (synth_cert, Some(cert_v2))
+            }
+            CERTIFICATE_V3_SCHEMA => {
+                let cert_v3: CertificateV3 =
+                    parse_canonical(&certificate_bytes, "release certification v3")?;
+                verify_delegated_certificate_v3(
+                    &cert_v3,
+                    certifier_public_key_hex,
+                    &manifest,
+                    &profile,
+                    &metadata,
+                    &index,
+                    admitted_lineage,
+                )?;
+                let synth_cert = Certificate {
+                    schema: cert_v3.schema.clone(),
+                    certifier_key_id: cert_v3.warrant.root_certifier_key_id,
+                    statement: cert_v3.statement.clone(),
+                    signature: cert_v3.delegated_signature.clone(),
+                };
+                (synth_cert, None)
             }
             _ => return Err("unsupported certificate schema".into()),
         };
@@ -1655,6 +1681,202 @@ fn verify_delegated_certificate_v2(
                 .iter()
                 .all(|ns| allowed_ns.contains(ns.as_str())),
         "delegated release profile ceilings exceed warrant max_ceilings",
+    )?;
+
+    for node in &manifest.nodes {
+        if node.grants.is_empty() {
+            continue;
+        }
+        let allowed = warrant
+            .allowed_consumer_grants
+            .get(&node.id)
+            .ok_or_else(|| format!("unauthorized capability grant on consumer {}", node.id))?;
+        for g in &node.grants {
+            require(
+                allowed.iter().any(|a| {
+                    a.capability == g.capability
+                        && scope_is_subset_independent(&g.capability, &g.scope, &a.scope)
+                        && a.constraints == g.constraints
+                }),
+                &format!(
+                    "delegated release escalates capability {} on consumer {}",
+                    g.capability, node.id
+                ),
+            )?;
+        }
+    }
+    for principal in &profile.principals {
+        if principal.host_imports.is_empty() {
+            continue;
+        }
+        let allowed = warrant
+            .allowed_consumer_grants
+            .get(&principal.consumer)
+            .ok_or_else(|| {
+                format!(
+                    "unauthorized host import on principal {}",
+                    principal.consumer
+                )
+            })?;
+        for hi in &principal.host_imports {
+            require(
+                allowed.iter().any(|a| {
+                    a.capability == hi.capability
+                        && scope_is_subset_independent(&hi.capability, &hi.scope, &a.scope)
+                        && a.constraints == hi.constraints
+                }),
+                &format!(
+                    "delegated release escalates host import {} on principal {}",
+                    hi.capability, principal.consumer
+                ),
+            )?;
+        }
+    }
+    Ok(())
+}
+
+fn verify_delegated_certificate_v3(
+    cert_v3: &CertificateV3,
+    root_public_key_hex: &str,
+    manifest: &Manifest,
+    profile: &Profile,
+    metadata: &Metadata,
+    index: &PackageIndex,
+    admitted_lineage: Option<&BTreeSet<Digest>>,
+) -> Result<()> {
+    let warrant = &cert_v3.warrant;
+    require(
+        cert_v3.schema == CERTIFICATE_V3_SCHEMA && warrant.schema == WARRANT_V2_SCHEMA,
+        "unsupported v3 certificate or v2 warrant schema",
+    )?;
+    require(
+        warrant.root_signature.algorithm == "ed25519"
+            && cert_v3.delegated_signature.algorithm == "ed25519",
+        "unsupported signature algorithm in v3 certification",
+    )?;
+    require(
+        !warrant.warrant_id.trim().is_empty()
+            && warrant.warrant_id.len() <= 128
+            && warrant.max_delegated_generations >= 1
+            && warrant.max_delegated_generations <= MAX_WARRANT_V2_GENERATIONS
+            && warrant.not_after_ms > warrant.not_before_ms
+            && cert_v3.delegation_generation >= 1
+            && cert_v3.delegation_generation <= warrant.max_delegated_generations
+            && cert_v3.certified_at_ms >= warrant.not_before_ms
+            && cert_v3.certified_at_ms <= warrant.not_after_ms
+            && !warrant.pinned_immutable_nodes.is_empty(),
+        "delegated v2 warrant bounds, generation index, or certified_at_ms window out of range",
+    )?;
+
+    let root_pub = decode_hex(root_public_key_hex, 32, "root certifier public key")?;
+    require(
+        Digest::of(&root_pub) == warrant.root_certifier_key_id,
+        "warrant v2 root certifier key identity mismatch",
+    )?;
+    let delegated_pub = decode_hex(
+        &warrant.delegated_public_key_hex,
+        32,
+        "delegated certifier public key",
+    )?;
+    require(
+        Digest::of(&delegated_pub) == warrant.delegated_key_id,
+        "warrant v2 delegated key identity mismatch",
+    )?;
+
+    let warrant_root_sig = decode_hex(
+        &warrant.root_signature.signature_hex,
+        64,
+        "warrant v2 root signature",
+    )?;
+    let warrant_payload = canonical_json(&WarrantSigningPayloadV2 {
+        allowed_consumer_grants: &warrant.allowed_consumer_grants,
+        delegated_key_id: warrant.delegated_key_id,
+        delegated_public_key_hex: &warrant.delegated_public_key_hex,
+        lineage_anchor_graph_digest: warrant.lineage_anchor_graph_digest,
+        max_ceilings: &warrant.max_ceilings,
+        max_delegated_generations: warrant.max_delegated_generations,
+        native_tcb_inventory_digest: warrant.native_tcb_inventory_digest,
+        not_after_ms: warrant.not_after_ms,
+        not_before_ms: warrant.not_before_ms,
+        pinned_immutable_nodes: &warrant.pinned_immutable_nodes,
+        root_certifier_key_id: warrant.root_certifier_key_id,
+        schema: WARRANT_V2_SIGNING_PAYLOAD_SCHEMA,
+        warrant_id: &warrant.warrant_id,
+        wit_package_digest: warrant.wit_package_digest,
+    })?;
+    UnparsedPublicKey::new(&ED25519, root_pub)
+        .verify(&warrant_payload, &warrant_root_sig)
+        .map_err(|_| "delegated warrant v2 root signature verification failed")?;
+
+    let warrant_digest = Digest::of(&canonical_json(warrant)?);
+    let delegated_sig = decode_hex(
+        &cert_v3.delegated_signature.signature_hex,
+        64,
+        "delegated v3 release signature",
+    )?;
+    let v3_payload_bytes = canonical_json(&DelegatedSigningPayloadV3 {
+        certified_at_ms: cert_v3.certified_at_ms,
+        delegated_key_id: warrant.delegated_key_id,
+        delegation_generation: cert_v3.delegation_generation,
+        schema: SIGNING_PAYLOAD_V3_SCHEMA,
+        statement: &cert_v3.statement,
+        warrant_digest,
+    })?;
+    let v3_payload_digest = Digest::of(&v3_payload_bytes);
+    UnparsedPublicKey::new(&ED25519, delegated_pub)
+        .verify(&v3_payload_digest.0, &delegated_sig)
+        .map_err(|_| "delegated release certification v3 signature verification failed")?;
+
+    require(
+        warrant.native_tcb_inventory_digest == index.certified_kernel_tcb_inventory_digest
+            && warrant.wit_package_digest == metadata.wit_package_digest,
+        "warrant v2 TCB or WIT package digest mismatch",
+    )?;
+
+    let previous = manifest
+        .previous_graph
+        .ok_or("delegated v3 release must declare a non-null previous_graph")?;
+    if let Some(admitted_set) = admitted_lineage {
+        require(
+            previous == warrant.lineage_anchor_graph_digest || admitted_set.contains(&previous),
+            "delegated v3 release previous_graph is not in admitted lineage",
+        )?;
+    }
+
+    let node_by_id: BTreeMap<&str, &Node> =
+        manifest.nodes.iter().map(|n| (n.id.as_str(), n)).collect();
+    for (pinned_id, pinned_digest) in &warrant.pinned_immutable_nodes {
+        let node = node_by_id
+            .get(pinned_id.as_str())
+            .ok_or_else(|| format!("warrant-pinned node {pinned_id} missing from manifest"))?;
+        require(
+            node.component_digest == *pinned_digest
+                && cert_v3.statement.raw_artifacts.get(pinned_id) == Some(pinned_digest),
+            &format!("warrant-pinned immutable node {pinned_id} was modified"),
+        )?;
+    }
+
+    let c = &profile.ceilings;
+    let mc = &warrant.max_ceilings;
+    let allowed_ns: BTreeSet<&str> = mc
+        .transaction_namespaces
+        .iter()
+        .map(String::as_str)
+        .collect();
+    require(
+        c.max_blob_bytes <= mc.max_blob_bytes
+            && c.max_total_blob_bytes <= mc.max_total_blob_bytes
+            && c.max_random_bytes <= mc.max_random_bytes
+            && c.max_wake_delay_ms <= mc.max_wake_delay_ms
+            && c.max_http_timeout_ms <= mc.max_http_timeout_ms
+            && c.max_component_fuel <= mc.max_component_fuel
+            && c.max_component_memory_bytes <= mc.max_component_memory_bytes
+            && c.max_component_output_bytes <= mc.max_component_output_bytes
+            && c.max_component_wall_time_ms <= mc.max_component_wall_time_ms
+            && c.transaction_namespaces
+                .iter()
+                .all(|ns| allowed_ns.contains(ns.as_str())),
+        "delegated v3 release profile ceilings exceed warrant max_ceilings",
     )?;
 
     for node in &manifest.nodes {

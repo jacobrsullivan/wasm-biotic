@@ -465,6 +465,27 @@ pub fn measure_six_worker_pipeline_wasmtime_fuel(
 /// supervisor-reducer -> worker-router -> component-runner -> 6 workers -> 6 services`),
 /// verifies `ControlStatus::Completed`, checks durable `wasm-biotic.schedule.v1`
 /// `transaction-store` & `clock` wake entries in `mechanisms.json`, and returns
+fn has_durable_schedule_entry(state_dir: &Path, job_id: &str) -> Result<bool> {
+    let journal: serde_json::Value =
+        serde_json::from_slice(&fs::read(state_dir.join("mechanisms.json"))?)?;
+    if journal
+        .get("values")
+        .and_then(|v| v.get("wasm-biotic.schedule.v1"))
+        .and_then(|ns| ns.get(job_id))
+        .is_some()
+    {
+        return Ok(true);
+    }
+    if let Ok(wal) = fs::read_to_string(state_dir.join("mechanisms.wal.jsonl")) {
+        for line in wal.lines() {
+            if line.contains("\"wasm-biotic.schedule.v1\"") && line.contains(job_id) {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
+}
+
 /// `(job_id, final_output_hex, wall_time_us, has_schedule_commit, has_clock_wake)`.
 pub(crate) fn submit_live_six_worker_factory_job(
     manager: &mut OpaqueRootManager,
@@ -523,14 +544,10 @@ pub(crate) fn submit_live_six_worker_factory_job(
         .hex
         .clone();
 
+    let has_schedule_commit = has_durable_schedule_entry(state_dir, &job_id)?;
     let journal: serde_json::Value =
         serde_json::from_slice(&fs::read(state_dir.join("mechanisms.json"))?)?;
-    let has_schedule_commit = journal
-        .get("values")
-        .and_then(|v| v.get("wasm-biotic.schedule.v1"))
-        .and_then(|ns| ns.get(&job_id))
-        .is_some();
-    let has_clock_wake = journal
+    let wake_in_ckpt = journal
         .get("wakes")
         .and_then(serde_json::Value::as_object)
         .is_some_and(|w_map| {
@@ -544,6 +561,13 @@ pub(crate) fn submit_live_six_worker_factory_job(
                     })
             })
         });
+    let wake_in_wal = fs::read_to_string(state_dir.join("mechanisms.wal.jsonl"))
+        .map(|wal| {
+            wal.lines()
+                .any(|line| line.contains(&job_id) && line.contains(":3:scheduling:schedule-job"))
+        })
+        .unwrap_or(false);
+    let has_clock_wake = wake_in_ckpt || wake_in_wal;
 
     Ok((
         job_id,
@@ -560,8 +584,6 @@ pub(crate) fn verify_prior_jobs_intact(
     state_dir: &Path,
     expected_jobs: &[(String, String)],
 ) -> Result<bool> {
-    let journal: serde_json::Value =
-        serde_json::from_slice(&fs::read(state_dir.join("mechanisms.json"))?)?;
     for (job_id, exp_out_hex) in expected_jobs {
         let inspect_ref = manager.root().inspect(job_id)?.map_err(failure_message)?;
         let inspect_bytes = mechanisms.get_blob(inspect_ref).map_err(failure_message)?;
@@ -577,12 +599,7 @@ pub(crate) fn verify_prior_jobs_intact(
         if actual_hex != exp_out_hex {
             return Ok(false);
         }
-        let sched_present = journal
-            .get("values")
-            .and_then(|v| v.get("wasm-biotic.schedule.v1"))
-            .and_then(|ns| ns.get(job_id))
-            .is_some();
-        if !sched_present {
+        if !has_durable_schedule_entry(state_dir, job_id)? {
             return Ok(false);
         }
     }

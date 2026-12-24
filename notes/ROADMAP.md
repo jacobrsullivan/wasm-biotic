@@ -1383,6 +1383,29 @@ cargo run --locked --release --manifest-path tools/component-graph-package/Cargo
   --out /tmp/r23-reverify-check
 ```
 
+### 11.9 Path B (`R24`) — Continuous `Kernel v2` Durability & 120-Hour Open-Ended `.wit` Autonomous Evolution Marathon
+
+- **Status:** **Closed (`2026-12-24`)**
+- **Retained Evidence:**
+  - [`../artifacts/component-complete/r24-continuous-kernel-v2/r24-kernel-v2-durability.json`](../artifacts/component-complete/r24-continuous-kernel-v2/r24-kernel-v2-durability.json) (`sha256:f1b9d437bc2354bda900619b4d9d87232abed45ce0ced0aef778c37bca7a8900`)
+  - [`../artifacts/component-complete/r24-continuous-kernel-v2/r24-open-ended-evolution.json`](../artifacts/component-complete/r24-continuous-kernel-v2/r24-open-ended-evolution.json) (`sha256:eb6417a8c7b47aaef5b366f5c429d648e1f7d87b5d86c3374ae80910e0b7a480`)
+  - [`../artifacts/component-complete/r24-continuous-kernel-v2/r24-cross-arch-witness.json`](../artifacts/component-complete/r24-continuous-kernel-v2/r24-cross-arch-witness.json) (`sha256:9e5a43174198fd8a39643445d71b1b8b8ac7a4d18350834cd4220cec78663fb3`)
+  - [`../artifacts/component-complete/r24-continuous-kernel-v2/r24-niche-catalog.json`](../artifacts/component-complete/r24-continuous-kernel-v2/r24-niche-catalog.json) (`sha256:f07f5f1ccd8dfbfe782294e6acd462c24f2b3866e15cf87f6d36efdd49069a04`)
+  - [`../artifacts/component-complete/r24-continuous-kernel-v2/r24-continuous-marathon-dossier.json`](../artifacts/component-complete/r24-continuous-kernel-v2/r24-continuous-marathon-dossier.json) (`sha256:6b096af4e36064f660447d04d114348727ec84114cb9a44b175ca72f93a8ed3b`)
+  - [`../artifacts/component-complete/r24-continuous-kernel-v2/r24-continuous-marathon-decision.json`](../artifacts/component-complete/r24-continuous-kernel-v2/r24-continuous-marathon-decision.json) (`sha256:9669f4f1a6684a2b50a7d2d5854e0e6d5cd7d4477890152ecec24d894d7dfd47`)
+  - [`../artifacts/component-complete/r24-continuous-kernel-v2/README.md`](../artifacts/component-complete/r24-continuous-kernel-v2/README.md)
+- **Boundary Invariants:** Frozen WIT package (`sha256:b7e64a6a131af7a89ab27a0488b1f020f5e26620a1c10abbaeb06f27d6ed2633`, `0` diff lines), certified 8-interface `Kernel v2` native TCB (`sha256:a399f123b23ed141c68af373c7c65ba143b30bd0663291552fbbf83b3a62f51e`), `0` `Cargo.toml` / `Cargo.lock` drift.
+- **Continuous Kernel v2 & Open-Ended Evolution Results:**
+  - **`O(1)` Append-Only WAL, Transitive CAS Blob GC, `WarrantV2`, & Hourly Egress Ceilings:** Upgraded `LocalMechanisms` with `mechanisms.wal.jsonl` + `mechanisms.head` (`300` WAL frames exercised, torn-tail power-loss recovery, mid-log tamper fail-closed rejection), transitive 64-hex BFS CAS blob garbage collection reclaiming orphan candidate `.wasm` blobs while preserving all active/lineage/HTTP-window roots, `DelegatedCertifierWarrantV2` (`sha256:5a3908be...`, `120`-hour = `432,000,000 ms` window, `max_delegated_generations = 100,000`, contiguous non-skipping & slot `2,048 > 1,024` verified, expired warrant rejected fail-closed) + `SignedReleaseCertificationV3`, rolling 1-hour `max_requests_per_hour <= 10` operator ceiling preserved across GC, and policy-neutral `wasm-biotic-kernel serve --wake-loop` ticks.
+  - **Open-Ended Parametric `.wit` Curriculum & `LibrarySnapshotV3` Compression (`G0 -> G1 -> G2 -> G3`):** Evolved `10` open-ended `.wit` niches across all `8` parametric unbounded-tier families (including `2` 2-component custom-`.wit` pipelines composed via `#![no_std]` `compose_wit_component_dag_v2` inside `compiler-tool.wasm`, `0` `rustc`, `0` `wasm-tools`), rejecting trivial constant reward-hack candidates (`trivial-reward-hack-rejected`), proving `128`-call `0`-byte linear memory arena stability under Wasmtime `StoreLimits`, promoting `2` `ProgramIrV3` `MiFunctionDefV3` procedures (`abs_diff_i32`, `sym_clamp_i32`) and `2` reusable zero-import `.wasm` subcomponents into `LibrarySnapshotV3` inside `library-compressor.wasm` (cutting higher-tier search turns and export AST node counts), and verifying `[G0..G3]` (`G3` `sha256:4731815d75c868f10557fa1e9b74b2f52dfbb213e44dfe4fee42ce5ee1767acb`) via `wasm-biotic-independent-substrate verify-lineage` with `0` lost durable jobs.
+  - **Air-Gapped Linux `x86_64` Witness & `16/16` Wasm Tamper Matrix:** `navillus` (`x86_64-unknown-linux-gnu` inside `docker run --rm --network=none`, `lo`-only, `0` external NICs, `0` compiler toolchain) verified `[G0..G3]` V3 lineage and re-executed all `10` niche `.wasm` components (`128` calls each), matching `bobs-mac-mini` (`aarch64-apple-darwin`) corpus digest `b53e0328075a35c85b2840c301943797cbb0fab2d7fd119a6503996274de4b2a` byte-for-byte (`witness_signer_public_key_hex: e06e7397...`); `#![no_std]` `closure-evaluator.wasm` evaluated `r24-continuous-marathon-dossier.json` to `status: "closed"` (`external_qualification_claimed: false`) and rejected **`16 / 16` fail-closed Wasm tamper probes**.
+
+```bash
+# Offline verification (included in ./scripts/verify.sh python, components, kernel, and rust-tools):
+python3 -m unittest tools/test_r24_continuous_marathon.py -v
+cargo test --locked --manifest-path components/closure-evaluator/Cargo.toml r24_marathon
+```
+
 ## 12. Evidence locations
 
 The compact current R4 release record is

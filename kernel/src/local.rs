@@ -21,6 +21,11 @@ use std::time::{SystemTime, UNIX_EPOCH};
 const STATE_SCHEMA: u32 = 1;
 const STATE_FILE: &str = "mechanisms.json";
 const STATE_TEMP_FILE: &str = "mechanisms.json.tmp";
+const WAL_FILE: &str = "mechanisms.wal.jsonl";
+const HEAD_FILE: &str = "mechanisms.head";
+const HEAD_TEMP_FILE: &str = "mechanisms.head.tmp";
+const WAL_COMPACT_MAX_FRAMES: usize = 256;
+const HTTP_RATE_WINDOW_MS: u64 = 3_600_000;
 const STATE_LOCK_FILE: &str = "mechanisms.lock";
 const HTTP_DISPATCH_LOCK_FILE: &str = "http-dispatch.lock";
 const BLOBS_DIR: &str = "blobs";
@@ -437,6 +442,14 @@ impl DurabilityFaultController {
             .expect("fault controller lock is not poisoned")
             .fired
             .clone()
+    }
+
+    pub(crate) fn is_armed(&self) -> bool {
+        self.state
+            .lock()
+            .expect("fault controller lock is not poisoned")
+            .armed
+            .is_some()
     }
 
     fn inject(&self, point: DurabilityFaultPoint, operation: &str) -> Result<(), KernelError> {
@@ -1287,7 +1300,13 @@ impl LocalMechanisms {
                 return Err(wit_persistence(error));
             }
         }
-        if let Err(error) = persist_state(&self.inner.root, &state, &self.inner.faults) {
+        if let Err(error) = persist_state_transition(
+            &self.inner.root,
+            &previous,
+            &state,
+            "blob-index-commit",
+            &self.inner.faults,
+        ) {
             *state = previous;
             return Err(wit_persistence(error));
         }
@@ -1904,7 +1923,8 @@ impl LocalMechanisms {
         Ok(state.admitted_graphs.contains(&key) || state.root_bindings.contains_key(&key))
     }
 
-    pub(crate) fn now_ms(&self) -> u64 {
+    /// Returns the current mechanism clock timestamp in milliseconds.
+    pub fn now_ms(&self) -> u64 {
         self.inner.time.now_ms()
     }
 
@@ -2542,6 +2562,48 @@ impl LocalMechanisms {
                     "HTTP concurrency exceeds the signed or operator bound",
                 ));
             }
+            let window_start_ms = now.saturating_sub(HTTP_RATE_WINDOW_MS);
+            if let Some(max_req_per_hour) = operator.max_requests_per_hour {
+                let recent_requests = state
+                    .http_operations
+                    .values()
+                    .filter(|op| {
+                        op.started_at_ms >= window_start_ms
+                            && !matches!(op.state, StoredHttpState::CancelledBeforeDispatch { .. })
+                    })
+                    .count();
+                if recent_requests >= usize::try_from(max_req_per_hour).unwrap_or(usize::MAX) {
+                    return Err(failure(
+                        "limit-exceeded",
+                        "HTTP hourly request rate exceeds the operator window ceiling",
+                    ));
+                }
+            }
+            if let Some(max_bytes_per_hour) = operator.max_total_bytes_per_hour {
+                let recent_bytes = state
+                    .http_operations
+                    .values()
+                    .filter(|op| {
+                        op.started_at_ms >= window_start_ms
+                            && !matches!(op.state, StoredHttpState::CancelledBeforeDispatch { .. })
+                    })
+                    .fold(0_u64, |acc, op| {
+                        let sent = op.request.body.as_ref().map_or(0, |b| b.size_bytes);
+                        let recv = match &op.state {
+                            StoredHttpState::Completed { response, .. } => {
+                                response.body.as_ref().map_or(0, |b| b.size_bytes)
+                            }
+                            _ => 0,
+                        };
+                        acc.saturating_add(sent).saturating_add(recv)
+                    });
+                if recent_bytes.saturating_add(body_size) > max_bytes_per_hour {
+                    return Err(failure(
+                        "limit-exceeded",
+                        "HTTP hourly byte budget exceeds the operator window ceiling",
+                    ));
+                }
+            }
             let operation = StoredHttpOperation {
                 owner: owner.clone(),
                 request_digest,
@@ -3088,14 +3150,333 @@ impl LocalMechanisms {
 
     fn fence_writer(&self, state: &DurableState) -> Result<StateFileLock, KernelError> {
         let writer_lock = StateFileLock::acquire(&self.inner.root)?;
-        let durable = load_state(&self.inner.root, &DurabilityFaultController::default())?;
-        if durable.generation != state.generation {
+        let durable_generation = if self.inner.faults.is_armed() {
+            load_state(&self.inner.root, &DurabilityFaultController::default())?.generation
+        } else {
+            read_durable_generation_fast(&self.inner.root)?
+        };
+        if durable_generation != state.generation {
             return Err(KernelError::Persistence(format!(
                 "stale writer fenced: in-memory generation {} differs from durable generation {}",
-                state.generation, durable.generation
+                state.generation, durable_generation
             )));
         }
         Ok(writer_lock)
+    }
+
+    /// Returns the earliest `not_before_ms` deadline across all unfired, non-cancelled wakes.
+    pub fn next_due_wake_deadline_ms(&self) -> Result<Option<u64>, KernelError> {
+        let state = self.inner.state.lock().map_err(|_| {
+            KernelError::Persistence("persistent state lock is poisoned".to_string())
+        })?;
+        Ok(state
+            .wakes
+            .values()
+            .filter(|record| !record.cancelled && record.fired_at_ms.is_none())
+            .map(|record| record.request.not_before_ms)
+            .min())
+    }
+
+    /// Returns the number of non-cancelled HTTP operations initiated in the trailing 1-hour window.
+    pub fn http_requests_in_last_hour(&self) -> Result<usize, KernelError> {
+        let now = self.inner.time.now_ms();
+        let window_start = now.saturating_sub(HTTP_RATE_WINDOW_MS);
+        let state = self.inner.state.lock().map_err(|_| {
+            KernelError::Persistence("persistent state lock is poisoned".to_string())
+        })?;
+        Ok(state
+            .http_operations
+            .values()
+            .filter(|op| {
+                op.started_at_ms >= window_start
+                    && !matches!(op.state, StoredHttpState::CancelledBeforeDispatch { .. })
+            })
+            .count())
+    }
+
+    /// Returns the current number of uncompacted WAL frames in `mechanisms.wal.jsonl`.
+    pub fn wal_frame_count(&self) -> Result<usize, KernelError> {
+        let wal_path = self.inner.root.join(WAL_FILE);
+        if !wal_path.is_file() {
+            return Ok(0);
+        }
+        let bytes = fs::read(wal_path).map_err(persistence)?;
+        Ok(bytes.iter().filter(|&&b| b == b'\n').count())
+    }
+
+    /// Compacts `mechanisms.wal.jsonl` into `mechanisms.json`, prunes terminal operation
+    /// history beyond `max_retained_terminal_records` (preserving all `< 1h` HTTP rate-window
+    /// records and active handles), and garbage-collects unreferenced CAS blobs via transitive
+    /// 64-hex reachability from active/LKG state, admitted graphs, wakes, and `transaction-store`.
+    pub fn compact_and_gc_unreferenced_blobs(
+        &self,
+        max_retained_terminal_records: usize,
+    ) -> Result<CompactionReportV1, KernelError> {
+        let mut state = self.inner.state.lock().map_err(|_| {
+            KernelError::Persistence("persistent state lock is poisoned".to_string())
+        })?;
+        let _writer_lock = self.fence_writer(&state)?;
+        let wal_frames_compacted = {
+            let wal_path = self.inner.root.join(WAL_FILE);
+            if wal_path.is_file() {
+                fs::read(&wal_path)
+                    .map(|b| b.iter().filter(|&&c| c == b'\n').count())
+                    .unwrap_or(0)
+            } else {
+                0
+            }
+        };
+        let now_ms = self.inner.time.now_ms();
+        let http_window_start_ms = now_ms.saturating_sub(HTTP_RATE_WINDOW_MS);
+
+        // 1. Prune excess terminal component-runner records
+        let mut pruned_runs = 0_usize;
+        if state.runs.len() > max_retained_terminal_records {
+            let mut by_finish: Vec<(u64, String)> = state
+                .runs
+                .iter()
+                .map(|(k, r)| (r.completion.receipt.finished_at_ms, k.clone()))
+                .collect();
+            by_finish.sort();
+            let remove_count = state
+                .runs
+                .len()
+                .saturating_sub(max_retained_terminal_records);
+            let removed_keys: BTreeSet<String> = by_finish
+                .into_iter()
+                .take(remove_count)
+                .map(|(_, k)| k)
+                .collect();
+            for k in &removed_keys {
+                state.runs.remove(k);
+            }
+            state
+                .operation_runs
+                .retain(|_, idemp_key| !removed_keys.contains(idemp_key));
+            pruned_runs = removed_keys.len();
+        }
+
+        // 2. Prune excess transaction idempotency cache entries
+        let mut pruned_commits = 0_usize;
+        if state.commits.len() > max_retained_terminal_records {
+            let mut by_ver: Vec<(u64, String)> = state
+                .commits
+                .iter()
+                .map(|(k, c)| (c.receipt.commit_version, k.clone()))
+                .collect();
+            by_ver.sort();
+            let remove_count = state
+                .commits
+                .len()
+                .saturating_sub(max_retained_terminal_records);
+            for (_, k) in by_ver.into_iter().take(remove_count) {
+                state.commits.remove(&k);
+                pruned_commits += 1;
+            }
+        }
+
+        // 3. Prune terminal HTTP records older than 1 hour beyond retention cap
+        let mut pruned_http_operations = 0_usize;
+        if state.http_operations.len() > max_retained_terminal_records {
+            let mut prune_candidates: Vec<(u64, String)> = state
+                .http_operations
+                .iter()
+                .filter(|(_, op)| {
+                    op.started_at_ms < http_window_start_ms
+                        && !matches!(
+                            op.state,
+                            StoredHttpState::Prepared | StoredHttpState::Dispatching { .. }
+                        )
+                })
+                .map(|(k, op)| (op.started_at_ms, k.clone()))
+                .collect();
+            prune_candidates.sort();
+            let max_removable = state
+                .http_operations
+                .len()
+                .saturating_sub(max_retained_terminal_records);
+            let removed_http: BTreeSet<String> = prune_candidates
+                .into_iter()
+                .take(max_removable)
+                .map(|(_, k)| k)
+                .collect();
+            for k in &removed_http {
+                state.http_operations.remove(k);
+            }
+            state
+                .http_idempotency
+                .retain(|_, op_id| !removed_http.contains(op_id));
+            pruned_http_operations = removed_http.len();
+        }
+
+        // 4. Prune cancelled or already-fired wakes beyond retention cap
+        if state.wakes.len() > max_retained_terminal_records {
+            let mut done_wakes: Vec<String> = state
+                .wakes
+                .iter()
+                .filter(|(_, w)| w.cancelled || w.fired_at_ms.is_some())
+                .map(|(k, _)| k.clone())
+                .collect();
+            let max_removable = state
+                .wakes
+                .len()
+                .saturating_sub(max_retained_terminal_records);
+            done_wakes.truncate(max_removable);
+            let removed_set: BTreeSet<String> = done_wakes.into_iter().collect();
+            for k in &removed_set {
+                state.wakes.remove(k);
+            }
+            state
+                .wake_idempotency
+                .retain(|_, wk| !removed_set.contains(wk));
+        }
+
+        // 5. Transitive BFS mark-and-sweep over state.blobs
+        let mut reachable: BTreeSet<String> = BTreeSet::new();
+        let mut queue: Vec<String> = Vec::new();
+        let mark = |hex: &str, reach: &mut BTreeSet<String>, q: &mut Vec<String>| {
+            if state.blobs.contains_key(hex) && reach.insert(hex.to_string()) {
+                q.push(hex.to_string());
+            }
+        };
+
+        if let Some(d) = &state.active_manifest {
+            mark(&d.hex, &mut reachable, &mut queue);
+        }
+        if let Some(b) = &state.active_state {
+            mark(&b.content_digest.hex, &mut reachable, &mut queue);
+        }
+        if let Some(d) = &state.last_known_good_manifest {
+            mark(&d.hex, &mut reachable, &mut queue);
+        }
+        if let Some(b) = &state.last_known_good_state {
+            mark(&b.content_digest.hex, &mut reachable, &mut queue);
+        }
+        for g in &state.admitted_graphs {
+            mark(g, &mut reachable, &mut queue);
+        }
+        for c in state.admitted_components.keys() {
+            mark(c, &mut reachable, &mut queue);
+        }
+        for rb in state.root_bindings.values() {
+            mark(&rb.composed_root_digest, &mut reachable, &mut queue);
+            mark(&rb.validation_report_digest, &mut reachable, &mut queue);
+            mark(&rb.release_certification_digest, &mut reachable, &mut queue);
+            for d in &rb.source_component_digests {
+                mark(d, &mut reachable, &mut queue);
+            }
+            for d in &rb.scoped_component_digests {
+                mark(d, &mut reachable, &mut queue);
+            }
+            for eb in rb.execution_bindings.values() {
+                mark(&eb.executable_digest, &mut reachable, &mut queue);
+                for d in &eb.source_component_digests {
+                    mark(d, &mut reachable, &mut queue);
+                }
+                for g in &eb.grants {
+                    mark(&g.constraint_digest, &mut reachable, &mut queue);
+                }
+            }
+            for p in rb.principals.values() {
+                mark(&p.authority_component_digest, &mut reachable, &mut queue);
+                mark(&p.scoped_component_digest, &mut reachable, &mut queue);
+                for hi in &p.host_imports {
+                    mark(&hi.constraint_digest, &mut reachable, &mut queue);
+                }
+            }
+        }
+        for act in state.activations.values() {
+            mark(&act.target_graph.hex, &mut reachable, &mut queue);
+            if let Some(ts) = &act.target_state {
+                mark(&ts.content_digest.hex, &mut reachable, &mut queue);
+            }
+            if let Some(ag) = &act.status.active_graph {
+                mark(&ag.hex, &mut reachable, &mut queue);
+            }
+        }
+        for w in state.wakes.values() {
+            mark(&w.request.target_component.hex, &mut reachable, &mut queue);
+            mark(&w.request.payload_digest.hex, &mut reachable, &mut queue);
+        }
+        for ns_map in state.values.values() {
+            for vv in ns_map.values() {
+                mark(&vv.value.content_digest.hex, &mut reachable, &mut queue);
+            }
+        }
+        for run in state.runs.values() {
+            match &run.completion.outcome {
+                foundation::TerminalOutcome::Succeeded(blob) => {
+                    mark(&blob.content_digest.hex, &mut reachable, &mut queue);
+                }
+                foundation::TerminalOutcome::Rejected(err) => {
+                    if let Some(ev) = &err.evidence {
+                        mark(&ev.content_digest.hex, &mut reachable, &mut queue);
+                    }
+                }
+                _ => {}
+            }
+        }
+        for op in state.http_operations.values() {
+            mark(
+                &digest_hex(op.owner.constraint_digest),
+                &mut reachable,
+                &mut queue,
+            );
+            if let Some(req_b) = &op.request.body {
+                mark(&req_b.content_digest.hex, &mut reachable, &mut queue);
+            }
+            if let StoredHttpState::Completed { response, .. } = &op.state
+                && let Some(resp_b) = &response.body
+            {
+                mark(&resp_b.content_digest.hex, &mut reachable, &mut queue);
+            }
+        }
+
+        while let Some(hex) = queue.pop() {
+            let blob_file = self.inner.root.join(BLOBS_DIR).join(&hex);
+            if let Ok(bytes) = fs::read(&blob_file) {
+                scan_ascii_hex64_tokens(&bytes, |candidate_hex| {
+                    if state.blobs.contains_key(candidate_hex)
+                        && reachable.insert(candidate_hex.to_string())
+                    {
+                        queue.push(candidate_hex.to_string());
+                    }
+                });
+            }
+        }
+
+        let unreachable: Vec<(String, u64)> = state
+            .blobs
+            .iter()
+            .filter(|(hex, _)| !reachable.contains(*hex))
+            .map(|(hex, sz)| (hex.clone(), *sz))
+            .collect();
+        let mut reclaimed_blob_bytes = 0_u64;
+        for (hex, sz) in &unreachable {
+            let _ = fs::remove_file(self.inner.root.join(BLOBS_DIR).join(hex));
+            state.blobs.remove(hex);
+            reclaimed_blob_bytes = reclaimed_blob_bytes.saturating_add(*sz);
+        }
+        state.total_blob_bytes = state
+            .blobs
+            .values()
+            .fold(0_u64, |acc, &sz| acc.saturating_add(sz));
+        state.generation = state.generation.checked_add(1).ok_or_else(|| {
+            KernelError::Persistence("mechanism-state generation exhausted".to_string())
+        })?;
+        persist_state(&self.inner.root, &state, &self.inner.faults)?;
+
+        Ok(CompactionReportV1 {
+            generation: state.generation,
+            reclaimed_blobs: unreachable.len(),
+            reclaimed_blob_bytes,
+            retained_blobs: state.blobs.len(),
+            total_blob_bytes_after: state.total_blob_bytes,
+            pruned_runs,
+            pruned_commits,
+            pruned_http_operations,
+            wal_frames_compacted,
+        })
     }
 
     fn mutate_state<T>(
@@ -3131,7 +3512,13 @@ impl LocalMechanisms {
                 return Err(error);
             }
         }
-        if let Err(error) = persist_state(&self.inner.root, &state, &self.inner.faults) {
+        if let Err(error) = persist_state_transition(
+            &self.inner.root,
+            &previous,
+            &state,
+            operation,
+            &self.inner.faults,
+        ) {
             *state = previous;
             return Err(error);
         }
@@ -3178,7 +3565,13 @@ impl LocalMechanisms {
                 return Err(wit_persistence(error));
             }
         }
-        if let Err(error) = persist_state(&self.inner.root, &state, &self.inner.faults) {
+        if let Err(error) = persist_state_transition(
+            &self.inner.root,
+            &previous,
+            &state,
+            operation,
+            &self.inner.faults,
+        ) {
             *state = previous;
             return Err(wit_persistence(error));
         }
@@ -4306,6 +4699,541 @@ fn write_canonical_config_value(
     Ok(())
 }
 
+/// Summary returned by `LocalMechanisms::compact_and_gc_unreferenced_blobs`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CompactionReportV1 {
+    /// Post-compaction durable mechanism generation.
+    pub generation: u64,
+    /// Count of unreferenced CAS blobs unlinked from `blobs/`.
+    pub reclaimed_blobs: usize,
+    /// Total bytes reclaimed from unlinked CAS blobs.
+    pub reclaimed_blob_bytes: u64,
+    /// Count of reachable CAS blobs retained after GC.
+    pub retained_blobs: usize,
+    /// Total CAS blob byte footprint after GC.
+    pub total_blob_bytes_after: u64,
+    /// Terminal component-runner records pruned during compaction.
+    pub pruned_runs: usize,
+    /// Old transaction idempotency records pruned during compaction.
+    pub pruned_commits: usize,
+    /// Old (`> 1h`) terminal HTTP operation records pruned during compaction.
+    pub pruned_http_operations: usize,
+    /// WAL frames folded into the compacted `mechanisms.json` checkpoint.
+    pub wal_frames_compacted: usize,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+struct HeadCheckpointMetaV1 {
+    checkpoint_generation: u64,
+    schema: u32,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "kebab-case")]
+enum WalDeltaV1 {
+    NoOpTick,
+    BlobPut {
+        key: String,
+        size: u64,
+        total_blob_bytes: u64,
+    },
+    AuditAppend {
+        idempotency_updates: Vec<(String, u64)>,
+        stored: StoredAudit,
+    },
+    TransactionCommit {
+        transaction_version: u64,
+        writes: Vec<(String, String, Option<transaction_store::VersionedValue>)>,
+        commit_entry: Option<(String, IdempotentCommit)>,
+    },
+    WakeMutation {
+        wake_updates: Vec<(String, WakeRecord)>,
+        idempotency_updates: Vec<(String, String)>,
+    },
+    RunMutation {
+        run_updates: Vec<(String, StoredRun)>,
+        op_run_updates: Vec<(String, String)>,
+    },
+    HttpMutation {
+        http_updates: Vec<(String, StoredHttpOperation)>,
+        idempotency_updates: Vec<(String, String)>,
+    },
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+struct WalFrameV1 {
+    generation: u64,
+    prev_generation: u64,
+    frame_sha256: Sha256Digest,
+    delta: WalDeltaV1,
+}
+
+fn compute_wal_frame_digest(
+    generation: u64,
+    prev_generation: u64,
+    delta: &WalDeltaV1,
+) -> Result<Sha256Digest, KernelError> {
+    let bytes = serde_json::to_vec(&(generation, prev_generation, delta)).map_err(persistence)?;
+    Ok(Sha256Digest::from_bytes(&bytes))
+}
+
+fn scan_ascii_hex64_tokens(bytes: &[u8], mut visit: impl FnMut(&str)) {
+    let mut run_start: Option<usize> = None;
+    for (idx, &b) in bytes.iter().enumerate() {
+        let is_lower_hex = b.is_ascii_digit() || (b'a'..=b'f').contains(&b);
+        match (run_start, is_lower_hex) {
+            (None, true) => run_start = Some(idx),
+            (Some(start), false) => {
+                if idx - start == 64
+                    && let Ok(token) = std::str::from_utf8(&bytes[start..idx])
+                {
+                    visit(token);
+                }
+                run_start = None;
+            }
+            _ => {}
+        }
+    }
+    if let Some(start) = run_start
+        && bytes.len() - start == 64
+        && let Ok(token) = std::str::from_utf8(&bytes[start..])
+    {
+        visit(token);
+    }
+}
+
+fn compute_wal_delta(
+    operation: &str,
+    previous: &DurableState,
+    current: &DurableState,
+) -> Option<WalDeltaV1> {
+    match operation {
+        "blob-index-commit" => {
+            let mut inserted = current
+                .blobs
+                .iter()
+                .filter(|(k, v)| previous.blobs.get(*k) != Some(*v));
+            let Some((key, size)) = inserted.next() else {
+                return Some(WalDeltaV1::NoOpTick);
+            };
+            if inserted.next().is_some() || current.blobs.len() < previous.blobs.len() {
+                return None;
+            }
+            Some(WalDeltaV1::BlobPut {
+                key: key.clone(),
+                size: *size,
+                total_blob_bytes: current.total_blob_bytes,
+            })
+        }
+        "audit-append" => {
+            if current.audit.len() == previous.audit.len() {
+                return Some(WalDeltaV1::NoOpTick);
+            }
+            if current.audit.len() != previous.audit.len() + 1 {
+                return None;
+            }
+            let idempotency_updates: Vec<(String, u64)> = current
+                .audit_idempotency
+                .iter()
+                .filter(|(k, v)| previous.audit_idempotency.get(*k) != Some(*v))
+                .map(|(k, v)| (k.clone(), *v))
+                .collect();
+            Some(WalDeltaV1::AuditAppend {
+                idempotency_updates,
+                stored: current.audit.last()?.clone(),
+            })
+        }
+        "transaction-commit" => {
+            let mut writes = Vec::new();
+            let all_ns: BTreeSet<&String> = previous
+                .values
+                .keys()
+                .chain(current.values.keys())
+                .collect();
+            for ns in all_ns {
+                let prev_ns = previous.values.get(ns);
+                let curr_ns = current.values.get(ns);
+                let all_keys: BTreeSet<&String> = prev_ns
+                    .into_iter()
+                    .flat_map(BTreeMap::keys)
+                    .chain(curr_ns.into_iter().flat_map(BTreeMap::keys))
+                    .collect();
+                for k in all_keys {
+                    let pv = prev_ns.and_then(|m| m.get(k));
+                    let cv = curr_ns.and_then(|m| m.get(k));
+                    let same = match (pv, cv) {
+                        (None, None) => true,
+                        (Some(a), Some(b)) => {
+                            a.version == b.version
+                                && a.value.content_digest.hex == b.value.content_digest.hex
+                                && a.value.size_bytes == b.value.size_bytes
+                                && a.value.media_type == b.value.media_type
+                        }
+                        _ => false,
+                    };
+                    if !same {
+                        writes.push((ns.clone(), k.clone(), cv.cloned()));
+                    }
+                }
+            }
+            let mut new_commits = current
+                .commits
+                .iter()
+                .filter(|(k, _)| !previous.commits.contains_key(*k));
+            let commit_entry = new_commits.next().map(|(k, v)| (k.clone(), v.clone()));
+            if new_commits.next().is_some() {
+                return None;
+            }
+            if writes.is_empty()
+                && commit_entry.is_none()
+                && current.transaction_version == previous.transaction_version
+            {
+                return Some(WalDeltaV1::NoOpTick);
+            }
+            Some(WalDeltaV1::TransactionCommit {
+                transaction_version: current.transaction_version,
+                writes,
+                commit_entry,
+            })
+        }
+        "wake-schedule" | "wake-fire" | "wake-cancel" => {
+            let wake_updates: Vec<(String, WakeRecord)> = current
+                .wakes
+                .iter()
+                .filter(|(k, v)| {
+                    previous
+                        .wakes
+                        .get(*k)
+                        .is_none_or(|pv| serde_json::to_vec(pv).ok() != serde_json::to_vec(v).ok())
+                })
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .collect();
+            let idempotency_updates: Vec<(String, String)> = current
+                .wake_idempotency
+                .iter()
+                .filter(|(k, v)| previous.wake_idempotency.get(*k) != Some(*v))
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .collect();
+            if wake_updates.is_empty() && idempotency_updates.is_empty() {
+                return Some(WalDeltaV1::NoOpTick);
+            }
+            Some(WalDeltaV1::WakeMutation {
+                wake_updates,
+                idempotency_updates,
+            })
+        }
+        "run-receipt" => {
+            let run_updates: Vec<(String, StoredRun)> = current
+                .runs
+                .iter()
+                .filter(|(k, v)| {
+                    previous
+                        .runs
+                        .get(*k)
+                        .is_none_or(|pv| serde_json::to_vec(pv).ok() != serde_json::to_vec(v).ok())
+                })
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .collect();
+            let op_run_updates: Vec<(String, String)> = current
+                .operation_runs
+                .iter()
+                .filter(|(k, v)| previous.operation_runs.get(*k) != Some(*v))
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .collect();
+            if run_updates.is_empty() && op_run_updates.is_empty() {
+                return Some(WalDeltaV1::NoOpTick);
+            }
+            Some(WalDeltaV1::RunMutation {
+                run_updates,
+                op_run_updates,
+            })
+        }
+        "http-prepare" | "http-dispatch" | "http-outcome" | "http-cancel" => {
+            let http_updates: Vec<(String, StoredHttpOperation)> = current
+                .http_operations
+                .iter()
+                .filter(|(k, v)| {
+                    previous
+                        .http_operations
+                        .get(*k)
+                        .is_none_or(|pv| serde_json::to_vec(pv).ok() != serde_json::to_vec(v).ok())
+                })
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .collect();
+            let idempotency_updates: Vec<(String, String)> = current
+                .http_idempotency
+                .iter()
+                .filter(|(k, v)| previous.http_idempotency.get(*k) != Some(*v))
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .collect();
+            if http_updates.is_empty() && idempotency_updates.is_empty() {
+                return Some(WalDeltaV1::NoOpTick);
+            }
+            Some(WalDeltaV1::HttpMutation {
+                http_updates,
+                idempotency_updates,
+            })
+        }
+        _ => None,
+    }
+}
+
+fn apply_wal_delta(state: &mut DurableState, delta: WalDeltaV1) {
+    match delta {
+        WalDeltaV1::NoOpTick => {}
+        WalDeltaV1::BlobPut {
+            key,
+            size,
+            total_blob_bytes,
+        } => {
+            state.blobs.insert(key, size);
+            state.total_blob_bytes = total_blob_bytes;
+        }
+        WalDeltaV1::AuditAppend {
+            idempotency_updates,
+            stored,
+        } => {
+            for (k, v) in idempotency_updates {
+                state.audit_idempotency.insert(k, v);
+            }
+            state.audit.push(stored);
+        }
+        WalDeltaV1::TransactionCommit {
+            transaction_version,
+            writes,
+            commit_entry,
+        } => {
+            state.transaction_version = transaction_version;
+            for (ns, key, val_opt) in writes {
+                match val_opt {
+                    Some(vv) => {
+                        state.values.entry(ns).or_default().insert(key, vv);
+                    }
+                    None => {
+                        if let Some(ns_map) = state.values.get_mut(&ns) {
+                            ns_map.remove(&key);
+                        }
+                    }
+                }
+            }
+            if let Some((k, commit)) = commit_entry {
+                state.commits.insert(k, commit);
+            }
+        }
+        WalDeltaV1::WakeMutation {
+            wake_updates,
+            idempotency_updates,
+        } => {
+            for (k, v) in wake_updates {
+                state.wakes.insert(k, v);
+            }
+            for (k, v) in idempotency_updates {
+                state.wake_idempotency.insert(k, v);
+            }
+        }
+        WalDeltaV1::RunMutation {
+            run_updates,
+            op_run_updates,
+        } => {
+            for (k, v) in run_updates {
+                state.runs.insert(k, v);
+            }
+            for (k, v) in op_run_updates {
+                state.operation_runs.insert(k, v);
+            }
+        }
+        WalDeltaV1::HttpMutation {
+            http_updates,
+            idempotency_updates,
+        } => {
+            for (k, v) in http_updates {
+                state.http_operations.insert(k, v);
+            }
+            for (k, v) in idempotency_updates {
+                state.http_idempotency.insert(k, v);
+            }
+        }
+    }
+}
+
+fn parse_and_verify_wal_line(line: &[u8]) -> Result<WalFrameV1, KernelError> {
+    let frame: WalFrameV1 = serde_json::from_slice(line).map_err(persistence)?;
+    let expected = compute_wal_frame_digest(frame.generation, frame.prev_generation, &frame.delta)?;
+    if frame.frame_sha256 != expected {
+        return Err(KernelError::Persistence(
+            "WAL frame failed SHA-256 integrity verification".to_string(),
+        ));
+    }
+    Ok(frame)
+}
+
+fn replay_wal_into(root: &Path, state: &mut DurableState) -> Result<(), KernelError> {
+    let wal_path = root.join(WAL_FILE);
+    if !wal_path.exists() {
+        return Ok(());
+    }
+    let raw = fs::read(&wal_path).map_err(persistence)?;
+    if raw.is_empty() {
+        return Ok(());
+    }
+    let mut offset = 0_usize;
+    let mut pending_corrupt_offset: Option<usize> = None;
+    while offset < raw.len() {
+        let rel_end = raw[offset..].iter().position(|&b| b == b'\n');
+        let Some(nl_pos) = rel_end else {
+            // Torn unterminated trailing frame at EOF after power loss: truncate cleanly.
+            if pending_corrupt_offset.is_none() {
+                pending_corrupt_offset = Some(offset);
+            }
+            break;
+        };
+        let line = &raw[offset..offset + nl_pos];
+        let next_offset = offset + nl_pos + 1;
+        if line.is_empty() {
+            offset = next_offset;
+            continue;
+        }
+        match parse_and_verify_wal_line(line) {
+            Ok(frame) => {
+                if pending_corrupt_offset.is_some() {
+                    return Err(KernelError::Persistence(
+                        "WAL integrity check failed: corrupted frame precedes committed frame"
+                            .to_string(),
+                    ));
+                }
+                if frame.generation <= state.generation {
+                    offset = next_offset;
+                    continue;
+                }
+                if frame.prev_generation != state.generation
+                    || frame.generation != state.generation + 1
+                {
+                    return Err(KernelError::Persistence(format!(
+                        "WAL generation discontinuity: expected {} -> {}, found {} -> {}",
+                        state.generation,
+                        state.generation + 1,
+                        frame.prev_generation,
+                        frame.generation
+                    )));
+                }
+                apply_wal_delta(state, frame.delta);
+                state.generation = frame.generation;
+            }
+            Err(_) => {
+                if pending_corrupt_offset.is_none() {
+                    pending_corrupt_offset = Some(offset);
+                }
+            }
+        }
+        offset = next_offset;
+    }
+    if let Some(trunc_len) = pending_corrupt_offset {
+        let file = OpenOptions::new()
+            .write(true)
+            .open(&wal_path)
+            .map_err(persistence)?;
+        file.set_len(u64::try_from(trunc_len).unwrap_or(0))
+            .map_err(persistence)?;
+        file.sync_all().map_err(persistence)?;
+    }
+    Ok(())
+}
+
+fn read_durable_generation_fast(root: &Path) -> Result<u64, KernelError> {
+    let head_path = root.join(HEAD_FILE);
+    let wal_path = root.join(WAL_FILE);
+    let Some(head_bytes) = fs::read(&head_path).ok() else {
+        return Ok(load_state(root, &DurabilityFaultController::default())?.generation);
+    };
+    let Ok(head) = serde_json::from_slice::<HeadCheckpointMetaV1>(&head_bytes) else {
+        return Ok(load_state(root, &DurabilityFaultController::default())?.generation);
+    };
+    if head.schema != STATE_SCHEMA {
+        return Ok(load_state(root, &DurabilityFaultController::default())?.generation);
+    }
+    let mut latest_gen = head.checkpoint_generation;
+    if wal_path.is_file() {
+        let raw = fs::read(&wal_path).map_err(persistence)?;
+        let mut offset = 0_usize;
+        let mut saw_corrupt = false;
+        while offset < raw.len() {
+            let Some(nl_pos) = raw[offset..].iter().position(|&b| b == b'\n') else {
+                break;
+            };
+            let line = &raw[offset..offset + nl_pos];
+            offset += nl_pos + 1;
+            if line.is_empty() {
+                continue;
+            }
+            match parse_and_verify_wal_line(line) {
+                Ok(frame) => {
+                    if saw_corrupt {
+                        return Err(KernelError::Persistence(
+                            "WAL integrity check failed during writer fence".to_string(),
+                        ));
+                    }
+                    if frame.generation > latest_gen {
+                        if frame.prev_generation != latest_gen || frame.generation != latest_gen + 1
+                        {
+                            return Err(KernelError::Persistence(
+                                "WAL generation gap detected during writer fence".to_string(),
+                            ));
+                        }
+                        latest_gen = frame.generation;
+                    }
+                }
+                Err(_) => {
+                    saw_corrupt = true;
+                }
+            }
+        }
+    }
+    Ok(latest_gen)
+}
+
+fn persist_state_transition(
+    root: &Path,
+    previous: &DurableState,
+    current: &DurableState,
+    operation: &'static str,
+    faults: &DurabilityFaultController,
+) -> Result<(), KernelError> {
+    if faults.is_armed() || current.generation != previous.generation.saturating_add(1) {
+        return persist_state(root, current, faults);
+    }
+    let Some(delta) = compute_wal_delta(operation, previous, current) else {
+        return persist_state(root, current, faults);
+    };
+    let wal_path = root.join(WAL_FILE);
+    let existing_frames = if wal_path.is_file() {
+        fs::read(&wal_path)
+            .map(|b| b.iter().filter(|&&c| c == b'\n').count())
+            .unwrap_or(0)
+    } else {
+        0
+    };
+    if existing_frames >= WAL_COMPACT_MAX_FRAMES {
+        return persist_state(root, current, faults);
+    }
+    let frame_sha256 = compute_wal_frame_digest(current.generation, previous.generation, &delta)?;
+    let frame = WalFrameV1 {
+        generation: current.generation,
+        prev_generation: previous.generation,
+        frame_sha256,
+        delta,
+    };
+    let mut line = serde_json::to_vec(&frame).map_err(persistence)?;
+    line.push(b'\n');
+    let mut options = OpenOptions::new();
+    options.create(true).append(true).write(true);
+    #[cfg(unix)]
+    options.mode(0o600);
+    let mut file = options.open(&wal_path).map_err(persistence)?;
+    file.write_all(&line).map_err(persistence)?;
+    file.sync_all().map_err(persistence)?;
+    Ok(())
+}
+
 fn load_state(
     root: &Path,
     faults: &DurabilityFaultController,
@@ -4317,13 +5245,14 @@ fn load_state(
         return Ok(state);
     }
     let bytes = fs::read(&path).map_err(persistence)?;
-    let state: DurableState = serde_json::from_slice(&bytes).map_err(persistence)?;
+    let mut state: DurableState = serde_json::from_slice(&bytes).map_err(persistence)?;
     if state.schema != STATE_SCHEMA {
         return Err(KernelError::Persistence(format!(
             "unsupported mechanism state schema {}",
             state.schema
         )));
     }
+    replay_wal_into(root, &mut state)?;
     Ok(state)
 }
 
@@ -4333,7 +5262,32 @@ fn persist_state(
     faults: &DurabilityFaultController,
 ) -> Result<(), KernelError> {
     let bytes = serde_json::to_vec(state).map_err(persistence)?;
-    write_atomic(&root.join(STATE_FILE), &bytes, faults, "mechanism-state")
+    write_atomic(&root.join(STATE_FILE), &bytes, faults, "mechanism-state")?;
+    if !faults.is_armed() {
+        let wal_path = root.join(WAL_FILE);
+        if wal_path.exists() {
+            let _ = fs::remove_file(&wal_path);
+        }
+        let head = HeadCheckpointMetaV1 {
+            checkpoint_generation: state.generation,
+            schema: STATE_SCHEMA,
+        };
+        if let Ok(head_bytes) = serde_json::to_vec(&head) {
+            let head_tmp = root.join(HEAD_TEMP_FILE);
+            let head_dst = root.join(HEAD_FILE);
+            let mut options = OpenOptions::new();
+            options.create(true).truncate(true).write(true);
+            #[cfg(unix)]
+            options.mode(0o600);
+            if let Ok(mut f) = options.open(&head_tmp)
+                && f.write_all(&head_bytes).is_ok()
+                && f.sync_all().is_ok()
+            {
+                let _ = fs::rename(&head_tmp, &head_dst);
+            }
+        }
+    }
+    Ok(())
 }
 
 fn write_atomic(

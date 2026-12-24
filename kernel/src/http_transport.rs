@@ -76,6 +76,10 @@ pub(crate) struct HttpOperatorCapacity {
     pub(crate) max_response_header_bytes: u64,
     pub(crate) max_timeout_ms: u64,
     pub(crate) max_concurrency: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) max_requests_per_hour: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) max_total_bytes_per_hour: Option<u64>,
 }
 
 impl HttpOperatorCapacity {
@@ -107,6 +111,11 @@ impl HttpOperatorCapacity {
         if self.max_concurrency > MAX_NATIVE_HTTP_CONCURRENCY {
             return Err(invalid_config(
                 "HTTP operator concurrency exceeds the native dispatch bound",
+            ));
+        }
+        if self.max_requests_per_hour == Some(0) || self.max_total_bytes_per_hour == Some(0) {
+            return Err(invalid_config(
+                "HTTP operator hourly rate or byte ceiling must be positive when set",
             ));
         }
         require_sorted_unique(&self.allowed_origins, "operator HTTP origins")?;
