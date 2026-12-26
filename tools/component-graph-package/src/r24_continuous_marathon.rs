@@ -581,6 +581,46 @@ fn compress_library_v3_in_wasm(
 }
 
 #[allow(clippy::too_many_arguments)]
+fn compress_library_v3_in_wasm_marathon(
+    mgr: &mut OpaqueRootManager,
+    mechs: &LocalMechanisms,
+    state_dir: &Path,
+    compressor_hex: &str,
+    epoch_from: u32,
+    epoch_to: u32,
+    niche_cursor: u64,
+    prev_lib: &LibrarySnapshotV3,
+    solved_programs: &[MultiInterfaceProgramIrV3],
+    solved_subcomponents: &[MultiInterfaceProgramIrV3],
+) -> Result<EpochCompressionResultV3> {
+    let prog_window = &solved_programs[solved_programs.len().saturating_sub(8)..];
+    let sub_window = &solved_subcomponents[solved_subcomponents.len().saturating_sub(1)..];
+    let req = EpochCompressionRequestV3 {
+        schema: EPOCH_COMPRESSION_REQUEST_V3_SCHEMA.to_string(),
+        epoch_from,
+        epoch_to,
+        max_procedures_quota: 8,
+        max_subcomponents_quota: 2,
+        min_occurrence_count: 2,
+        previous_library: prev_lib.clone(),
+        solved_programs: prog_window.to_vec(),
+        solved_subcomponents: sub_window.to_vec(),
+    };
+    let out_bytes = invoke_admitted_tool_via_shadow_custom(
+        mgr,
+        mechs,
+        state_dir,
+        &format!("r24-compress-v3-e{epoch_to}-n{niche_cursor}"),
+        compressor_hex,
+        &canonical_json_bytes(&req)?,
+        49_500_000,
+        67_108_864,
+        15_000,
+    )?;
+    Ok(serde_json::from_slice(&out_bytes)?)
+}
+
+#[allow(clippy::too_many_arguments)]
 fn self_certify_and_write_v3(
     mgr: &mut OpaqueRootManager,
     mechs: &LocalMechanisms,
@@ -2727,12 +2767,15 @@ pub fn run_r24_marathon_daemon(mut args: impl Iterator<Item = String>) -> Result
         if let Some(ref s1) = pkg.stage1_subcomponent_ir {
             ckpt.solved_subcomponents.push(s1.clone());
         }
-        // Keep solved program sliding window bounded (`<= 64`) for `O(1)` checkpoint size across 120 hours!
-        if ckpt.solved_programs.len() > 64 {
-            ckpt.solved_programs.remove(0);
+        // Keep solved program & subcomponent sliding windows O(1)-bounded (`<= 8` / `<= 2`)
+        // so both `library-compressor.wasm` shadow fuel (< 49.5M) and checkpoint size stay bounded across 120 hours!
+        if ckpt.solved_programs.len() > 8 {
+            let drain_n = ckpt.solved_programs.len() - 8;
+            ckpt.solved_programs.drain(0..drain_n);
         }
-        if ckpt.solved_subcomponents.len() > 16 {
-            ckpt.solved_subcomponents.remove(0);
+        if ckpt.solved_subcomponents.len() > 2 {
+            let drain_n = ckpt.solved_subcomponents.len() - 2;
+            ckpt.solved_subcomponents.drain(0..drain_n);
         }
 
         ckpt.conquered_niches.push(ExportedNicheRecordV1 {
@@ -2756,18 +2799,27 @@ pub fn run_r24_marathon_daemon(mut args: impl Iterator<Item = String>) -> Result
         ckpt.next_niche_cursor += 1;
 
         // Epoch boundary promotion (`LibrarySnapshotV3` compression + `SignedReleaseCertificationV3` `G_{k+1}` + CAS GC + epoch export)!
+        let epoch_bundle_stale =
+            fs::metadata(work_dir.join("latest-epoch-bundle/epoch-manifest.json"))
+                .and_then(|m| m.modified())
+                .ok()
+                .and_then(|t| t.elapsed().ok())
+                .map(|d| d.as_secs() >= epoch_seconds)
+                .unwrap_or(false);
         let should_promote_epoch = last_epoch_instant.elapsed().as_secs() >= epoch_seconds
+            || epoch_bundle_stale
             || (ckpt.current_epoch == 0 && ckpt.next_niche_cursor >= 4);
 
         if should_promote_epoch {
             let next_epoch = ckpt.current_epoch + 1;
-            let comp = compress_library_v3_in_wasm(
+            let comp = compress_library_v3_in_wasm_marathon(
                 &mut mgr,
                 &mechs,
                 &state_dir,
                 &compressor_hex,
                 ckpt.current_epoch,
                 next_epoch,
+                ckpt.next_niche_cursor,
                 &ckpt.library_v3,
                 &ckpt.solved_programs,
                 &ckpt.solved_subcomponents,
@@ -2781,7 +2833,10 @@ pub fn run_r24_marathon_daemon(mut args: impl Iterator<Item = String>) -> Result
                 &mut mgr,
                 &mechs,
                 &state_dir,
-                &format!("marathon-organ-{node_id}-e{next_epoch}"),
+                &format!(
+                    "marathon-organ-{node_id}-e{next_epoch}-n{}",
+                    ckpt.next_niche_cursor
+                ),
                 &compiler_hex,
                 &canonical_json_bytes(&serde_json::json!({
                     "program": worker_ir,
@@ -3046,5 +3101,66 @@ mod tests {
             assert_eq!(sha.len(), 64);
             assert!(fuel > 0);
         }
+    }
+
+    #[test]
+    fn bounded_marathon_compression_window_drains_legacy_buffers_and_promotes_subcomponents() {
+        use wasm_biotic_service_policy_core::open_ended_evolution::compress_program_ir_epoch_v3;
+
+        let empty = LibrarySnapshotV3::empty();
+        let mut solved_programs = Vec::new();
+        let mut solved_subcomponents = Vec::new();
+        for cursor in 0..24_u32 {
+            let fam = NicheFamilyV3::ALL[(cursor as usize) % NicheFamilyV3::ALL.len()];
+            let tier = (cursor / (NicheFamilyV3::ALL.len() as u32)) + 788;
+            let pkg = propose_and_evolve_niche_local_v3(&NicheEvolutionStepRequestV3 {
+                schema: NICHE_EVOLUTION_STEP_REQUEST_V3_SCHEMA.to_string(),
+                family: fam,
+                tier,
+                library: empty.clone(),
+                include_wasm_bytes: false,
+            })
+            .expect("evolve high-tier niche");
+            solved_programs.push(pkg.primary_program_ir);
+            if let Some(s1) = pkg.stage1_subcomponent_ir {
+                solved_subcomponents.push(s1);
+            }
+        }
+        assert_eq!(solved_programs.len(), 24);
+        assert_eq!(solved_subcomponents.len(), 3);
+
+        let drain_p = solved_programs.len() - 8;
+        solved_programs.drain(0..drain_p);
+        let drain_s = solved_subcomponents.len() - 2;
+        solved_subcomponents.drain(0..drain_s);
+        assert_eq!(solved_programs.len(), 8);
+        assert_eq!(solved_subcomponents.len(), 2);
+
+        let comp = compress_program_ir_epoch_v3(&EpochCompressionRequestV3 {
+            schema: EPOCH_COMPRESSION_REQUEST_V3_SCHEMA.to_string(),
+            epoch_from: 1,
+            epoch_to: 2,
+            max_procedures_quota: 8,
+            max_subcomponents_quota: 2,
+            min_occurrence_count: 2,
+            previous_library: empty,
+            solved_programs: solved_programs[solved_programs.len().saturating_sub(8)..].to_vec(),
+            solved_subcomponents: solved_subcomponents
+                [solved_subcomponents.len().saturating_sub(1)..]
+                .to_vec(),
+        })
+        .expect("bounded marathon epoch compression");
+        assert!(comp.total_procedures >= 2);
+        assert_eq!(comp.total_subcomponents, 1);
+
+        let warm_dag = propose_and_evolve_niche_local_v3(&NicheEvolutionStepRequestV3 {
+            schema: NICHE_EVOLUTION_STEP_REQUEST_V3_SCHEMA.to_string(),
+            family: NicheFamilyV3::MultiComponentPipelineDag,
+            tier: 792,
+            library: comp.next_library,
+            include_wasm_bytes: true,
+        })
+        .expect("warm high-tier DAG niche");
+        assert!(warm_dag.reused_library_subcomponent);
     }
 }
