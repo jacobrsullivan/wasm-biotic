@@ -415,8 +415,13 @@
 
     var hrsElapsed = ((m.elapsed_ms || 0) / 3600000).toFixed(2);
     var totalHrs = (((m.deadline_at_ms || 0) - (m.started_at_ms || 0)) / 3600000).toFixed(0);
-    if (pill && m.status === 'running') {
-      pill.textContent = 'LIVE 120H MARATHON · EPOCH ' + (m.current_epoch || 0) + ' · G' + (m.active_generation || 0) + ' (' + hrsElapsed + 'h / ' + totalHrs + 'h)';
+    if (pill) {
+      if (m.status === 'completed') {
+        var nichesFmt = (m.conquered_wit_niches_count || 0).toLocaleString('en-US');
+        pill.textContent = 'COMPLETED 120H MARATHON · G' + (m.active_generation || 0) + ' · ' + nichesFmt + ' NICHES';
+      } else if (m.status === 'running') {
+        pill.textContent = 'LIVE 120H MARATHON · EPOCH ' + (m.current_epoch || 0) + ' · G' + (m.active_generation || 0) + ' (' + hrsElapsed + 'h / ' + totalHrs + 'h)';
+      }
     }
 
     var witDigest = (m.latest_x86_64_witness && m.latest_x86_64_witness.statement_digest_hex)
