@@ -1,0 +1,45 @@
+{
+  "schema": "wasm-biotic.daily-build-evidence.v1",
+  "ok": true,
+  "date_utc": "2027-01-01",
+  "completed_at": "2027-01-01T15:00:45.104386+00:00",
+  "attempt": 1,
+  "model": "openai/gpt-4.1",
+  "slug": "session-mail-guard",
+  "title": "Session Mail Guard: Preventing Cross-Session Message Leaks in WebAssembly Components",
+  "plain_summary": "This component checks if a message can be delivered between two sessions. It only allows delivery if the sender and receiver are the same session, or if a special sealed channel token is present. It also enforces a maximum payload size. This prevents accidental or malicious cross-session message leaks, similar to the Lean web editor sandbox escape.",
+  "analogy": "Imagine a secure mailroom where letters can only be delivered if both the sender and receiver are in the same room, unless they have a special sealed envelope. The mailroom also checks that no letter is too big to fit in the mailbox.",
+  "morning_slug": "lean-sandbox-shared-ipc-2027-01-01",
+  "morning_article_title": "Escaping the Lean web editor's sandbox",
+  "morning_article_url": "https://blog.trailofbits.com/2026/12/22/escaping-the-lean-web-editors-sandbox/",
+  "morning_post_urls": {
+    "bluesky": "https://bsky.app/profile/wasmbiotic.bsky.social/post/3n5ztrbthej2f",
+    "threads": "https://www.threads.com/@wasmbiotic/post/DhpcEwpAuzO",
+    "instagram": "https://www.instagram.com/reel/DhpcN8QxnqA/",
+    "youtube": "https://www.youtube.com/watch?v=7c9rLWROllE"
+  },
+  "wit_package": "biotic:session-mail-guard@1.0.0",
+  "wit_source": "package biotic:session-mail-guard@1.0.0;\n\ninterface mail-guard {\n  validate-mail-delivery: func(\n    sender-session-id: u32,\n    receiver-session-id: u32,\n    sealed-channel-token: u32,\n    payload-bytes: u32,\n    max-payload-bytes: u32\n  ) -> bool;\n}\n\nworld session-mail-guard {\n  export mail-guard;\n}",
+  "component_nodes": [
+    {
+      "id": "mail-guard",
+      "role": "validator",
+      "zone": "session"
+    },
+    {
+      "id": "session-mail-guard",
+      "role": "isolation-gateway",
+      "zone": "component"
+    }
+  ],
+  "test_summary": "Tests should verify that messages are only allowed if the sender and receiver session IDs match or if a sealed channel token is present, and that payload size never exceeds the maximum.",
+  "claim_tier": "tier_1_implemented",
+  "wit_path": "projects/daily-state/2027-01-01/build-artifacts/world.wit",
+  "wasm_path": "projects/daily-state/2027-01-01/build-artifacts/module.wasm",
+  "wasm_bytes": 139,
+  "wasm_sha256": "sha256:a1f944d23a76c691a363a5a41311d222adf9c9208b63532159342192ef7d8f5a",
+  "wit_sha256": "sha256:01360d661f2d55717130be00d55ba09ef142b9963a439fd9917079feff98b6b6",
+  "zero_rustc": true,
+  "zero_network_replay_bit_exact": true,
+  "arena_drift_bytes_128_calls": 0
+}

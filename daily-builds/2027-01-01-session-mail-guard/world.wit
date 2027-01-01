@@ -1,0 +1,15 @@
+package biotic:session-mail-guard@1.0.0;
+
+interface mail-guard {
+  validate-mail-delivery: func(
+    sender-session-id: u32,
+    receiver-session-id: u32,
+    sealed-channel-token: u32,
+    payload-bytes: u32,
+    max-payload-bytes: u32
+  ) -> bool;
+}
+
+world session-mail-guard {
+  export mail-guard;
+}
