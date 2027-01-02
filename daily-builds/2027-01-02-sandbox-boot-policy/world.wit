@@ -1,0 +1,17 @@
+package biotic:sandbox-boot-policy@1.0.0;
+
+interface policy {
+  evaluate-boot-request: func(
+    requested-memory-mib: u32,
+    max-memory-mib: u32,
+    allow-network: bool,
+    allowed-host-count: u32,
+    timeout-ms: u32,
+    max-timeout-ms: u32
+  ) -> bool;
+  check-offline-default: func(allow-network: bool) -> bool;
+}
+
+world sandbox-boot-policy {
+  export policy;
+}

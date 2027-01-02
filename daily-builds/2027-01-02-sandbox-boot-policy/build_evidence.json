@@ -1,0 +1,45 @@
+{
+  "schema": "wasm-biotic.daily-build-evidence.v1",
+  "ok": true,
+  "date_utc": "2027-01-02",
+  "completed_at": "2027-01-02T15:00:44.512359+00:00",
+  "attempt": 1,
+  "model": "openai/gpt-4.1",
+  "slug": "sandbox-boot-policy",
+  "title": "Sandbox Boot Policy: Bounded Admission for Disposable Wasm Sandboxes",
+  "plain_summary": "This component checks if a request to start a disposable WebAssembly sandbox stays within strict memory and runtime limits, and ensures network access is denied by default unless specifically allowed. It enforces that sandboxes start offline, with capped memory and execution time, and only permit network access if the request is tightly bounded.",
+  "analogy": "Think of this like a bouncer at a club who only lets people in if they\u2019re on the list, not too many friends, and promise to leave after a set time\u2014plus, everyone starts in a quiet room unless they\u2019ve got a special pass for the dance floor (network).",
+  "morning_slug": "unkernel-linux-wasm-sandbox-2027-01-02",
+  "morning_article_title": "unkernel",
+  "morning_article_url": "https://simonwillison.net/2026/Dec/31/unkernel/",
+  "morning_post_urls": {
+    "bluesky": "https://bsky.app/profile/wasmbiotic.bsky.social/post/3n64e6ye3ja2p",
+    "threads": "https://www.threads.com/@wasmbiotic/post/DhsAyemjAlc",
+    "instagram": "https://www.instagram.com/reel/DhsA7Cvx8b4/",
+    "youtube": "https://www.youtube.com/watch?v=hwniSrUyybU"
+  },
+  "wit_package": "biotic:sandbox-boot-policy@1.0.0",
+  "wit_source": "package biotic:sandbox-boot-policy@1.0.0;\n\ninterface policy {\n  evaluate-boot-request: func(\n    requested-memory-mib: u32,\n    max-memory-mib: u32,\n    allow-network: bool,\n    allowed-host-count: u32,\n    timeout-ms: u32,\n    max-timeout-ms: u32\n  ) -> bool;\n  check-offline-default: func(allow-network: bool) -> bool;\n}\n\nworld sandbox-boot-policy {\n  export policy;\n}",
+  "component_nodes": [
+    {
+      "id": "policy-admission",
+      "role": "Admission controller for sandbox launch requests",
+      "zone": "isolation-boundary"
+    },
+    {
+      "id": "network-default-check",
+      "role": "Enforces offline-by-default policy",
+      "zone": "network-guard"
+    }
+  ],
+  "test_summary": "Tests should verify that requests exceeding memory or timeout limits are rejected, network access is denied unless specifically allowed with a bounded host count, and sandboxes start offline by default.",
+  "claim_tier": "tier_1_implemented",
+  "wit_path": "projects/daily-state/2027-01-02/build-artifacts/world.wit",
+  "wasm_path": "projects/daily-state/2027-01-02/build-artifacts/module.wasm",
+  "wasm_bytes": 285,
+  "wasm_sha256": "sha256:1b6282d91e17924c4bffbe5dc3adbdf811e4af32a7f46492093596e7f5b9cb56",
+  "wit_sha256": "sha256:6d6758d75aba409f12206eaba7f7087b829900c32327f476bc66f165adf0a272",
+  "zero_rustc": true,
+  "zero_network_replay_bit_exact": true,
+  "arena_drift_bytes_128_calls": 0
+}
